@@ -235,7 +235,9 @@
   };
   UI.selected = () => (bubble ? bubble.f || bubble.o || null : null);
   UI.panelOpen = () => !!panel;
+  UI.panelKind = () => (panel ? panel.kind : null);
   UI.paused = () => !!panel && (panel.kind === 'intro');
+  UI.icon = icon;
 
   UI.openSeeds = function (f) {
     const c = R.iso(f.x + 0.5, f.y + 0.5);
@@ -482,6 +484,7 @@
     render($('panelBody'));
     $('panelBody').scrollTop = 0;
   }
+  UI.openPanel = openPanel; // ให้ cloud.js เปิดหน้าเลือกเมืองได้
   UI.closePanel = function () {
     const was = panel && panel.kind;
     panel = null;
@@ -938,10 +941,13 @@
     let armed = false;
     openPanel('settings', 'ตั้งค่า', (body) => {
       const on = FC.A.on;
+      const cloud = !!(FC.C && FC.C.signedIn());
       body.innerHTML =
+        '<div id="acctBox"></div>' +
         `<div class="card row"><img class="big" src="${icon(on ? 'sound' : 'mute')}" alt=""><div class="grow1"><b>เสียง</b><small>${on ? 'เปิดอยู่' : 'ปิดอยู่'}</small></div><button class="btn yellow" id="sndBtn">${on ? 'ปิดเสียง' : 'เปิดเสียง'}</button></div>` +
-        `<div class="card row"><img class="big" src="${icon('field')}" alt=""><div class="grow1"><b>เริ่มเกมใหม่</b><small>ลบความคืบหน้าทั้งหมด</small></div><button class="btn red" id="resetBtn">เริ่มใหม่</button></div>` +
-        `<p class="hint">Farm City เวอร์ชันต้นแบบ ${D.VERSION} · เกมบันทึกอัตโนมัติในเบราว์เซอร์นี้<br>เก็บเกี่ยวไปแล้ว ${G.S.stats.harvested} ครั้ง · ส่งของแล้ว ${G.S.stats.ordersDone} ครั้ง</p>`;
+        `<div class="card row"><img class="big" src="${icon('field')}" alt=""><div class="grow1"><b>เริ่มเกมใหม่</b><small>${cloud ? 'ลบความคืบหน้าทั้งหมด รวมเซฟบนคลาวด์ของบัญชีนี้' : 'ลบความคืบหน้าทั้งหมด'}</small></div><button class="btn red" id="resetBtn">เริ่มใหม่</button></div>` +
+        `<p class="hint">Farm City เวอร์ชันต้นแบบ ${D.VERSION} · ${cloud ? 'เกมบันทึกอัตโนมัติในเบราว์เซอร์นี้ และขึ้นคลาวด์ทุก 1 นาที' : 'เกมบันทึกอัตโนมัติในเบราว์เซอร์นี้'}<br>เก็บเกี่ยวไปแล้ว ${G.S.stats.harvested} ครั้ง · ส่งของแล้ว ${G.S.stats.ordersDone} ครั้ง</p>`;
+      if (FC.C) FC.C.renderAccount($('acctBox'));
       $('sndBtn').onclick = () => {
         FC.A.on = !FC.A.on;
         G.S.sound = FC.A.on;
@@ -955,6 +961,7 @@
           $('resetBtn').textContent = 'กดอีกครั้งเพื่อยืนยัน';
           return;
         }
+        if (FC.C) FC.C.backupLocal('reset'); // เก็บเมืองเดิมสำรองไว้ 1 ชุดในเครื่อง
         G.reset();
       };
     }, false);

@@ -410,7 +410,10 @@
     migrateZones(s);
     return s;
   }
+  let saveLocked = false;
+  G.lockSave = () => { saveLocked = true; }; // ใช้ตอนสลับไปเซฟจากคลาวด์แล้วกำลังรีเฟรชหน้า (cloud.js) กันเกมเซฟทับ
   G.save = function () {
+    if (saveLocked || !S) return;
     try {
       S.savedAt = now();
       localStorage.setItem(D.SAVE_KEY, JSON.stringify(S));

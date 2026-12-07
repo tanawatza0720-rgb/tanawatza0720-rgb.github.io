@@ -851,6 +851,29 @@
       c.strokeStyle = '#d9483c'; c.lineWidth = 5; c.lineCap = 'round';
       line(c, [42, 24], [56, 40]); line(c, [56, 24], [42, 40]);
     },
+    // เซฟบนคลาวด์ (0.9): เมฆมีลูกศรขึ้น
+    cloud(c) {
+      const puff = (dy, col) => {
+        circle(c, 21, 37 + dy, 12, col); circle(c, 34, 28 + dy, 16, col); circle(c, 47, 38 + dy, 11, col);
+        rrect(c, 10, 36 + dy, 46, 15, 7.5); c.fillStyle = col; c.fill();
+      };
+      puff(4, '#5f9fd4');
+      puff(0, '#f2f9ff');
+      ell(c, 27, 21, 6.5, 3, -0.5, 'rgba(255,255,255,.95)');
+      c.strokeStyle = '#2f86d1'; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round';
+      line(c, [34, 46], [34, 31]);
+      c.beginPath(); c.moveTo(27, 37); c.lineTo(34, 30); c.lineTo(41, 37); c.stroke();
+    },
+    // เซฟในเครื่องนี้ (0.9): มือถือที่มีเกาะเล็ก ๆ บนจอ
+    device(c) {
+      rrect(c, 17, 7, 30, 52, 7); c.fillStyle = '#6b4a31'; c.fill();
+      rrect(c, 20, 13, 24, 38, 3); c.fillStyle = '#9fd8f5'; c.fill();
+      ell(c, 32, 38, 10, 5.5, 0, '#e8d08a');
+      ell(c, 32, 36.5, 8.5, 4.5, 0, '#78c24a');
+      rrect(c, 28, 28, 8, 7, 1); c.fillStyle = '#ffffff'; c.fill();
+      fillPoly(c, [[26.5, 29], [32, 24], [37.5, 29]], '#e8504a');
+      circle(c, 32, 55, 1.8, '#c9a67f');
+    },
   };
   FACES.forEach((f, i) => {
     ICONS['face' + i] = function (c) {
