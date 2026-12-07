@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Farm City · เมืองฟาร์มของฉัน</title>
+  <meta name="description" content="เกมบริหารเมืองเล็ก ๆ แสนน่ารัก ปลูกผักเลี้ยงชาวเมือง ดูแลความสุข แล้วดูชุมชนของคุณเติบโต">
+  <meta name="theme-color" content="#2b88cf">
+  <link rel="icon" id="favicon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=0.8">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="lvl" class="pill">
+      <div id="lvlStar"><span id="lvlNum">1</span></div>
+      <div class="xpbar"><div id="xpFill"></div><span id="xpText"></span></div>
+    </div>
+    <div id="coins" class="pill"><img id="coinImg" alt="เหรียญ"><span id="coinText">0</span></div>
+  </div>
+  <button id="town" class="pill" aria-label="ศาลาว่าการ">
+    <img id="moodImg" alt="ความสุข"><span id="moodText">0</span>
+    <img id="popImg" alt="ประชากร"><span id="popText">0</span>
+    <span class="daybox"><span id="dayText">วันที่ 1</span><span class="daybar"><span id="dayFill"></span></span></span>
+  </button>
+
+  <div id="dock">
+    <button id="btnOrders" class="dockbtn"><img alt=""><span>คำสั่งซื้อ</span><b class="badge" id="ordBadge"></b></button>
+    <button id="btnMarket" class="dockbtn"><img alt=""><span>ตลาด</span></button>
+    <button id="btnBarn" class="dockbtn"><img alt=""><span>โกดัง</span></button>
+    <button id="btnShop" class="dockbtn"><img alt=""><span>ร้านค้า</span></button>
+  </div>
+  <button id="btnSettings" aria-label="ตั้งค่า"><img alt=""></button>
+
+  <div id="bubble" class="hidden"></div>
+  <div id="placeBar" class="hidden"><span id="placeText"></span><button id="placePan" class="btn ghost sm hidden">เลื่อนจอ</button><button id="placeCancel" class="btn red sm">ยกเลิก</button></div>
+
+  <div id="overlay" class="hidden">
+    <div id="panel">
+      <div id="panelTitle" class="ribbon"></div>
+      <button id="panelClose" aria-label="ปิด">×</button>
+      <div id="panelBody"></div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <canvas id="fx"></canvas>
+  <div id="loading">
+    <div class="load-box">
+      <div class="load-title">Farm City</div>
+      <div class="load-bar"><div id="loadFill"></div></div>
+      <div class="load-text">กำลังเตรียมเกาะ...</div>
+    </div>
+  </div>
+
+  <script src="assets/sprites.js?v=0.8"></script>
+  <script src="js/assets.js?v=0.8"></script>
+  <script src="js/data.js?v=0.8"></script>
+  <script src="js/econ.js?v=0.8"></script>
+  <script src="js/game.js?v=0.8"></script>
+  <script src="js/draw.js?v=0.8"></script>
+  <script src="js/draw-town.js?v=0.8"></script>
+  <script src="js/draw-farm.js?v=0.8"></script>
+  <script src="js/world.js?v=0.8"></script>
+  <script src="js/town.js?v=0.8"></script>
+  <script src="js/ui.js?v=0.8"></script>
+  <script src="js/main.js?v=0.8"></script>
+  <script>
+    FC.ASSETS.load(function () {
+      FC.G.init();
+      FC.UI.init();
+      FC.M.start();
+    });
+  </script>
+</body>
+</html>
