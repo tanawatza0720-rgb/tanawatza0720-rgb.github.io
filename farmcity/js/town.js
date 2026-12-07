@@ -6,7 +6,8 @@
   const D = FC.D, G = FC.G, TC = D.town;
   const T = (FC.T = {});
   const vs = new Map();
-  const SPEED = 1.5; // ช่องต่อวินาที
+  const SPEED = 0.8; // ช่องต่อวินาที (0.16 เดินช้าลง เดิม 1.5)
+  const PACE = 1.6;  // (0.16) ยืนเล่น/พักบ้านนานขึ้น เมืองดูสบาย ๆ
 
   const LINES = {
     happy: ['เมืองเราน่าอยู่จัง', 'วันนี้อากาศดีนะ', 'ตลาดของเยอะดี!', 'ขอบคุณนายกนะ!', 'อยากชวนญาติมาอยู่ด้วย', 'ผักสดอร่อยมาก', 'บ้านใหม่สวยจัง'],
@@ -25,6 +26,7 @@
     leisure: ['อยากมีที่เดินเล่นแถวบ้าน', 'เด็ก ๆ ไม่มีที่วิ่งเล่นเลย', 'อยากมีสวนสาธารณะ'],
     edu: ['ลูกยังไม่มีโรงเรียนใกล้บ้าน', 'อยากให้ลูกได้เรียนหนังสือ', 'ขอโรงเรียนให้เด็ก ๆ หน่อย'],
     clothing: ['เสื้อผ้าเก่าจนขาดแล้ว', 'ตลาดไม่มีเสื้อผ้าขายเลย', 'อยากได้เสื้อตัวใหม่จัง', 'ไม่มีชุดใหม่ใส่ไปงานวัด'],
+    power: ['บ้านไม่มีไฟฟ้าใช้เลย', 'กลางคืนมืดมาก', 'อยากเปิดพัดลมจัง ร้อน', 'ไฟฟ้าไปไม่ถึงบ้านฉัน', 'ต้องจุดเทียนอ่านหนังสือ'],
   };
   // พูดถึงการเวนคืน (0.14): จ่ายตามที่ขอ = พอเข้าใจ · กดราคา = ไม่พอใจ
   const EXPRO = ['ได้ข่าวว่ามีบ้านโดนเวนคืน', 'ไม่รู้บ้านเราจะโดนเวนคืนไหมนะ', 'เวนคืนก็จ่ายให้คุ้มหน่อยนะ', 'สงสารครอบครัวที่ต้องย้ายบ้าน'];
@@ -35,9 +37,9 @@
   const PROTEST = {
     food: 'เราต้องการอาหาร!', tax: 'ลดภาษีเดี๋ยวนี้!', beauty: 'เมืองต้องน่าอยู่กว่านี้!', water: 'ขอน้ำสะอาด!',
     price: 'ของแพงเกินไปแล้ว!', farm: 'ช่วยชาวนาด้วย!', jobs: 'เราต้องการงาน!', health: 'ขอหมอด้วย!',
-    safety: 'เราต้องการความปลอดภัย!', clean: 'เก็บขยะด้วย!', housing: 'ขอที่สร้างบ้าน!', leisure: 'ขอที่พักผ่อน!', edu: 'ขอโรงเรียน!', clothing: 'ขอเสื้อผ้าใหม่!', none: 'นายกช่วยด้วย!',
+    safety: 'เราต้องการความปลอดภัย!', clean: 'เก็บขยะด้วย!', housing: 'ขอที่สร้างบ้าน!', leisure: 'ขอที่พักผ่อน!', edu: 'ขอโรงเรียน!', clothing: 'ขอเสื้อผ้าใหม่!', power: 'ขอไฟฟ้าเข้าบ้าน!', none: 'นายกช่วยด้วย!',
   };
-  const SIGNS = { food: 'หิว!', tax: 'ลดภาษี!', beauty: 'ขอสวน!', water: 'ขอน้ำ!', price: 'ของแพง!', farm: 'ประกันราคา!', jobs: 'ขอมีงาน!', health: 'ขอหมอ!', safety: 'ขอตำรวจ!', clean: 'ขยะล้น!', housing: 'ขอบ้าน!', leisure: 'ขอสวน!', edu: 'ขอโรงเรียน!', clothing: 'ขอเสื้อผ้า!', none: 'ช่วยด้วย!' };
+  const SIGNS = { food: 'หิว!', tax: 'ลดภาษี!', beauty: 'ขอสวน!', water: 'ขอน้ำ!', price: 'ของแพง!', farm: 'ประกันราคา!', jobs: 'ขอมีงาน!', health: 'ขอหมอ!', safety: 'ขอตำรวจ!', clean: 'ขยะล้น!', housing: 'ขอบ้าน!', leisure: 'ขอสวน!', edu: 'ขอโรงเรียน!', clothing: 'ขอเสื้อผ้า!', power: 'ขอไฟฟ้า!', none: 'ช่วยด้วย!' };
   T.SIGNS = SIGNS;
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const key = (x, y) => x + ',' + y;
@@ -216,6 +218,7 @@
     const marketDoor = doorTile(find('market'));
     const festDoor = G.festivalToday && G.festivalToday() ? doorTile(find('temple')) : null;
     const plaza = mood === 'protest' ? spots() : null;
+    const bedNow = G.bedtime ? G.bedtime() : false;
     let idx = 0;
     vs.forEach((v) => {
       const myIdx = idx++;
@@ -224,14 +227,16 @@
       // ป่วย (0.10): ไม่ไปทำงาน ไม่ไปตลาด ไม่ไปประท้วง พักที่บ้าน หรือไปนอนโรงพยาบาล
       const sick = !!(v.c && G.isSick(v.c));
       const hosp = sick && v.c.care === 'hospital' ? find('hospital') : null;
-      const wantMarket = !sick && ((!!buy && buy.t - town.time < 14) || (!!cbuy && cbuy.t - town.time < 14));
+      const wantMarket = !sick && ((!!buy && buy.t - town.time < 26) || (!!cbuy && cbuy.t - town.time < 26)); // เดินช้าลง ออกจากบ้านเร็วขึ้น
       const job = mood === 'protest' || sick ? null : workPlot(v, town);
       const shift = mood === 'protest' || sick ? null : workShift(v, town);
       v.mood = sick ? 'sick' : mood === 'protest' || mood === 'complain' ? 'sad' : 'ok';
+      const bed = bedNow && !(sick && hosp) && !wantMarket; // (0.16) ดึกแล้ว นอนที่บ้าน
 
       if (v.state === 'home') {
         v.wait -= dt;
         if (sick && !hosp) { v.rest = true; return; } // นอนพักอยู่บ้าน
+        if (bed) { v.rest = false; v.wait = Math.max(v.wait, 1 + Math.random() * 4); return; } // (0.16) หลับอยู่ ตื่นตอนเช้า
         if (v.rest) { v.rest = false; v.wait = Math.min(v.wait, 1 + Math.random() * 3); } // หายแล้ว ออกมาได้
         if (!sick && v.wait > 0 && !wantMarket && mood !== 'protest' && !job && !shift) return;
         v.state = 'idle';
@@ -256,7 +261,7 @@
           v.tile = v.path[v.seg].slice();
           if (v.seg >= v.path.length - 1) {
             v.path = null; v.moving = false; v.prog = 0;
-            if (v.goingHome) { v.goingHome = false; v.state = 'home'; v.wait = 6 + Math.random() * 8; }
+            if (v.goingHome) { v.goingHome = false; v.state = 'home'; v.wait = (6 + Math.random() * 8) * PACE; }
           }
         }
       }
@@ -278,6 +283,13 @@
           if (dest && eq(v.tile, dest)) { v.state = hosp ? 'hospital' : 'home'; v.rest = true; v.wait = 3; v.bubble = null; }
           else if (dest && !v.path) { if (goTo(v, dest) && !hosp) v.goingHome = true; }
           else if (!dest) { v.state = 'home'; v.rest = true; v.wait = 3; }
+        } else if (bed) {
+          // (0.16) ดึกแล้ว กลับบ้านนอน (ประท้วง/เดินเล่นต่อพรุ่งนี้)
+          v.sign = null;
+          const home = doorTile(G.byId(v.c.home));
+          if (home && eq(v.tile, home)) { v.state = 'home'; v.wait = 3; v.bubble = null; }
+          else if (home && !v.path) { if (goTo(v, home)) v.goingHome = true; else v.state = 'home'; }
+          else if (!home) v.state = 'home';
         } else if (mood === 'protest' && plaza && plaza.length) {
           const spot = plaza[myIdx % plaza.length];
           v.sign = SIGNS[worst || 'none'];
@@ -315,10 +327,10 @@
             else if (r < 0.72) goTo(v, pick([marketDoor, doorTile(find('hall'))].filter(Boolean)));
             else if (r < 0.86) {
               const home = doorTile(G.byId(v.c.home));
-              if (home && eq(v.tile, home)) { v.state = 'home'; v.wait = 6 + Math.random() * 8; }
+              if (home && eq(v.tile, home)) { v.state = 'home'; v.wait = (6 + Math.random() * 8) * PACE; }
               else if (home && goTo(v, home)) v.goingHome = true;
             }
-            v.wait = 1.5 + Math.random() * 3.5;
+            v.wait = (1.5 + Math.random() * 3.5) * PACE;
           }
         }
       }
@@ -356,6 +368,7 @@
   }
 
   T.list = () => [...vs.values()].filter((v) => v.state !== 'home' && v.state !== 'atwork' && v.state !== 'hospital');
+  T.all = () => [...vs.values()]; // (0.16) รวมคนที่อยู่ในบ้าน/ที่ทำงาน ใช้ในชุดทดสอบ
 
   // ---------------- รถดับเพลิง (0.11): วิ่งตามถนนไปบ้านที่ไฟไหม้ ฉีดน้ำ แล้วกลับสถานี ----------------
   const cars = [];

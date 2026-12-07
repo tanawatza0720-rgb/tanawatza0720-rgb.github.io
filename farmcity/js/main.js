@@ -167,6 +167,29 @@
   const hearts = [];
   let nextHeart = 0;
 
+  // (0.16) ช่องถนนที่ตั้งเสาไฟ: ถนนหน้าบ้าน/ตึกแถว/คอนโดที่มีไฟฟ้า (ไม่ตั้งชิดกันเกินไป)
+  let lampCache = null, lampGrid = null;
+  function lampTiles() {
+    if (!G.powerGrid || !G.powerOn()) return [];
+    const grid = G.powerGrid();
+    if (lampGrid === grid && lampCache) return lampCache;
+    lampGrid = grid;
+    const out = [], taken = new Set();
+    const near = (x, y) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (taken.has((x + i) + ',' + (y + j))) return true; return false; };
+    G.S.objects.forEach((o) => {
+      if ((o.type !== 'house' && o.type !== 'condo') || !grid.on.has(o.id)) return;
+      const n = G.size(o.type);
+      const cand = [];
+      for (let i = 0; i < n; i++) cand.push([o.x + i, o.y + n], [o.x + n, o.y + i], [o.x + i, o.y - 1], [o.x - 1, o.y + i]);
+      const q = cand.find(([x, y]) => G.isPath(x, y) && !near(x, y));
+      if (q) { taken.add(q[0] + ',' + q[1]); out.push(q); }
+    });
+    lampCache = out;
+    return out;
+  }
+
+  M.lampTiles = () => lampTiles(); // ใช้ในชุดทดสอบ
+
   function render(dt) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     FC.W.drawSeaScreen(ctx, W, H);
@@ -229,11 +252,16 @@
     villagers.forEach((v) => list.push({ d: vDepth(v), v }));
     const cars = FC.T.cars ? FC.T.cars() : [];
     cars.forEach((car) => list.push({ d: (car.gx + car.gy - 1) * 10 + 7, car }));
+    // (0.16) เสาไฟถนนหน้าบ้านที่มีไฟฟ้า
+    const lamps = lampTiles();
+    const lampOn = G.darkness() > 0.3;
+    lamps.forEach((q) => { const c = R.iso(q[0] + 0.5, q[1] + 0.5); if (vis(c[0], c[1], 60)) list.push({ d: (q[0] + q[1]) * 10 + 2, lamp: q }); });
     list.sort((a, b) => a.d - b.d);
     drawn = new Map();
     list.forEach((it) => {
       if (it.v) { R.drawVillager(ctx, it.v, t); return; }
       if (it.car) { R.drawTruck(ctx, it.car, t); return; }
+      if (it.lamp) { R.drawLamp(ctx, it.lamp[0], it.lamp[1], t, lampOn); return; }
       if (it.fb) { FC.W.drawFence(ctx, it.fb, false); return; }
       if (it.ff) { FC.W.drawFence(ctx, it.ff, true); return; }
       if (it.pb) { R.drawDike(ctx, it.pb, false); return; }
@@ -285,6 +313,8 @@
     if (ringOf && !ringOf.bad) R.coverMarks(ctx, ringOf.type, ringOf.x, ringOf.y, t);
     // รถดับเพลิงฉีดน้ำใส่บ้านที่ไฟไหม้ (วาดทับทุกอย่าง)
     cars.forEach((car) => { if (car.state === 'spray') { const h = G.byId(car.h); if (h && h.fire) R.drawSpray(ctx, car, h, t); } });
+    // (0.16) กลางคืน: ฟ้ามืดลง แล้วเปิดไฟบ้าน ไฟถนน ไฟโรงไฟฟ้า (ลูกโป่งคำพูด/ป้ายไฟไหม้วาดทีหลังจึงยังสว่าง)
+    if (R.drawNight) R.drawNight(ctx, t, view, lamps);
     G.burning().forEach((h) => R.drawFireAlert(ctx, h, t));
 
     // หัวใจลอยเหนือบ้านเมื่อชาวเมืองมีความสุข

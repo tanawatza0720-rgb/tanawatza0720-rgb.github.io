@@ -24,7 +24,7 @@
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2 };
+  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2 };
   G.size = (type) => SIZES[type] || 1;
   G.isPath = (x, y) => pathSet.has(x + ',' + y);
   G.inMap = (x, y) => x >= 0 && y >= 0 && x < D.MAP_W && y < D.MAP_H;
@@ -469,7 +469,21 @@
     if (type === 'plot' && !G.nextToRoad(x, y) && !G.nextToPlot(x, y)) return false;
     if (D.services[type] && !G.touchesRoad(type, x, y)) return false; // อาคารบริการต้องมีถนนเข้าถึง
     if (type === 'waterplant' && !G.nearPond(x, y, n, D.water.plantNear)) return false; // ต้องสูบน้ำจากบึง
+    if (siteWhy(type, x, y)) return false; // (0.16) โรงไฟฟ้าพลังน้ำใกล้บึง กังหันลมใกล้ทะเล
     return true;
+  };
+  // (0.16) ที่ตั้งเฉพาะของโรงไฟฟ้า · คืนเหตุผลภาษาไทยถ้าไม่ได้
+  function siteWhy(type, x, y) {
+    const n = G.size(type), PWc = D.power;
+    if (type === 'hydro' && !G.nearPond(x, y, n, PWc.pondNear)) return 'โรงไฟฟ้าพลังน้ำต้องอยู่ใกล้บึงน้ำ (ห่างไม่เกิน ' + PWc.pondNear + ' ช่อง) จะได้ใช้น้ำหมุนกังหัน';
+    if (type === 'turbine' && !G.nearSea(x, y, n, PWc.coast)) return 'กังหันลมต้องอยู่ใกล้ทะเล (ห่างไม่เกิน ' + PWc.coast + ' ช่อง) ริมทะเลลมแรง';
+    return null;
+  }
+  G.siteWhy = siteWhy;
+  // มีทะเล/ชายหาดอยู่ห่างอาคาร n×n ที่ (x, y) ไม่เกิน r ช่องไหม (บึงน้ำไม่นับ)
+  G.nearSea = function (x, y, n, r) {
+    for (let i = x - r; i < x + n + r; i++) for (let j = y - r; j < y + n + r; j++) if (!G.inMap(i, j) || (G.edge(i + 0.5, j + 0.5) <= 0.55 && !G.isPond(i, j))) return true;
+    return false;
   };
   // มีบึงน้ำอยู่ห่างอาคาร n×n ที่ (x, y) ไม่เกิน r ช่องไหม
   G.nearPond = function (x, y, n, r) {
@@ -675,6 +689,7 @@
       let roomy = true;
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (!G.isLand(x + i, y + j) || G.objAt(x + i, y + j) || G.isPath(x + i, y + j)) roomy = false;
       if (id === 'waterplant' && roomy && G.touchesRoad(id, x, y)) return { ok: false, msg: 'โรงผลิตน้ำประปาต้องอยู่ใกล้บึงน้ำ (ห่างไม่เกิน ' + D.water.plantNear + ' ช่อง) จะได้สูบน้ำมาทำประปา' };
+      if (roomy && siteWhy(id, x, y)) return { ok: false, msg: siteWhy(id, x, y) };
       if (D.services[id] && roomy) return { ok: false, msg: G.shopItem(id).name + 'ต้องอยู่ติดถนน คนจะได้เดินทางไปได้' };
       const why = id === 'lot' && free ? 'ที่ดินสร้างบ้านต้องติดถนน'
         : id === 'plot' && free ? 'ที่ดินทำกินต้องติดถนน หรือติดที่ดินทำกินแปลงอื่น'
@@ -760,6 +775,7 @@
     }
     if (D.services[o.type] && !G.touchesRoad(o.type, x, y)) return (G.shopItem(o.type) ? G.shopItem(o.type).name : 'อาคารบริการ') + 'ต้องอยู่ติดถนน คนจะได้เดินทางไปได้';
     if (o.type === 'waterplant' && !G.nearPond(x, y, n, D.water.plantNear)) return 'โรงผลิตน้ำประปาต้องอยู่ใกล้บึงน้ำ (ห่างไม่เกิน ' + D.water.plantNear + ' ช่อง)';
+    if (siteWhy(o.type, x, y)) return siteWhy(o.type, x, y);
     return null;
   };
   G.canMove = (o, x, y) => !G.moveCheck(o, x, y);
@@ -1093,7 +1109,7 @@
   // ชาวเมืองแต่ละคนซื้ออาหารวันละ 1 ชิ้น ในเวลาสุ่ม
   function scheduleBuys() {
     const t = T();
-    t.buys = G.residents().map((c) => ({ cid: c.id, t: Math.round(D.DAY_LEN * (0.12 + Math.random() * 0.76)), done: false }));
+    t.buys = G.residents().map((c) => ({ cid: c.id, t: Math.round(D.DAY_LEN * (0.08 + Math.random() * (D.dayNight.shopEnd - 0.08))), done: false })); // (0.16) ตลาดปิดตอนค่ำ
     t.buys.sort((a, b) => a.t - b.t);
     t.sold = 0;
     t.kinds = [];
@@ -1101,7 +1117,7 @@
     clothInit();
     t.cbuys = !G.clothOn() ? [] : G.residents().filter((c) => G.clothAge(c) >= CL.every).map((c) => {
       const fb = t.buys.find((q) => q.cid === c.id);
-      let at = Math.round(D.DAY_LEN * (0.15 + Math.random() * 0.7));
+      let at = Math.round(D.DAY_LEN * (0.1 + Math.random() * (D.dayNight.shopEnd - 0.14)));
       if (fb && Math.abs(fb.t - at) < 20) at = fb.t + (fb.t < D.DAY_LEN * 0.5 ? 25 : -25);
       return { cid: c.id, t: at, done: false };
     }).sort((a, b) => a.t - b.t);
@@ -1146,7 +1162,7 @@
       plots: S.objects.filter((o) => o.type === 'plot'),
       pens: S.objects.filter((o) => o.type === 'pen'),
       mills: S.objects.filter((o) => o.type === 'mill' && !o.b).length,
-      millBuy: D.mill.buy,
+      millBuy: D.mill.buy * G.factoryPower('mill'), // (0.16) โรงสีที่ไม่มีไฟรับซื้อได้น้อยลง
       millCrops: D.mill.crops,
       sick: new Set(res.filter(G.isSick).map((c) => c.id)), // ชาวนาที่ป่วยวันนี้ทำนาไม่ได้
       ...clothPlan(res.length), // ฝ้ายที่โรงทอผ้าต้องใช้ (0.13)
@@ -1240,7 +1256,7 @@
   // หัวข้อความพอใจที่ปลดล็อกแล้ว (หัวข้อที่ยังล็อกนับเป็น 100 และไม่โชว์)
   G.factorOn = (k) => (k === 'health' ? G.healthOn() : k === 'safety' ? G.safetyOn() : k === 'clean' ? G.cleanOn()
     : k === 'housing' ? G.familyOn() || G.exproRecent().length > 0 : k === 'leisure' ? S.level >= G.shopItem('playground').level : k === 'edu' ? S.level >= G.shopItem('school').level
-    : k === 'clothing' ? G.clothOn() : true);
+    : k === 'clothing' ? G.clothOn() : k === 'power' ? G.powerOn() : true);
   // อาคารบริการที่สร้างเสร็จแล้ว และระยะดูแลบ้าน/ช่องที่ (x, y)
   const center = (o) => { const n = G.size(o.type); return [o.x + n / 2, o.y + n / 2]; };
   G.services = (type) => S.objects.filter((o) => o.type === type && !building(o));
@@ -1272,6 +1288,106 @@
     if (T().apor) n += D.safety.aporCost;
     return n;
   };
+  // =============================================================
+  //  ไฟฟ้า (0.16): โรงไฟฟ้าส่งไฟไปตามถนนได้ทั้งเมือง แต่ไฟพอแค่ตามกำลังผลิต (1 หน่วย = บ้าน 1 หลัง)
+  //  ไฟไม่พอ → ที่ที่อยู่ใกล้โรงไฟฟ้าได้ไฟก่อน
+  // =============================================================
+  const PW = D.power;
+  G.powerOn = () => S.level >= PW.level;
+  G.plants = (all) => S.objects.filter((o) => PW.out[o.type] && (all || !building(o)));
+  function useOf(o, lived) {
+    if (o.type === 'house') return lived.has(o.id) ? (o.shop ? PW.use.shop : PW.use.house) : 0;
+    if (o.type === 'condo') return lived.has(o.id) ? PW.use.condo : 0;
+    if (o.type === 'mill' || o.type === 'textile') return building(o) ? 0 : PW.use[o.type];
+    return 0;
+  }
+  let pwCache = null, pwKey = '';
+  function powerGrid() {
+    const key = S.objects.length + ':' + S.nextId + ':' + S.citizens.length + ':' + Math.floor(T().clock / 3);
+    if (pwCache && pwKey === key && pwCache.S === S) return pwCache;
+    pwKey = key;
+    const plants = G.plants(), made = plants.reduce((a, o) => a + PW.out[o.type], 0);
+    const lived = new Set(G.residents().map((c) => c.home));
+    const pc = plants.map(center);
+    const users = [];
+    S.objects.forEach((o) => {
+      const u = useOf(o, lived);
+      if (!u) return;
+      const c = center(o);
+      let d = 1e9;
+      pc.forEach(([x, y]) => { d = Math.min(d, Math.hypot(c[0] - x, c[1] - y)); });
+      users.push([o, u, d]);
+    });
+    users.sort((a, b) => a[2] - b[2] || a[0].id - b[0].id);
+    let left = made, need = 0;
+    const on = new Set();
+    users.forEach(([o, u]) => { need += u; if (u <= left) { left -= u; on.add(o.id); } });
+    pwCache = { S, made, need, left, on, users: users.map((q) => q[0]) };
+    return pwCache;
+  }
+  G.powerGrid = powerGrid;
+  G.powerReset = () => { pwCache = null; };
+  G.hasPower = (o) => !!o && powerGrid().on.has(o.id);
+  G.usesPower = (o) => !!o && powerGrid().users.includes(o);
+  // คะแนนไฟฟ้า = ชาวเมืองที่บ้านมีไฟ ÷ ชาวเมืองทั้งหมด
+  G.powerScore = function () {
+    if (!G.powerOn()) return 100;
+    const res = G.residents();
+    if (!res.length) return 100;
+    const g = powerGrid();
+    return Math.round((res.filter((c) => g.on.has(c.home)).length / res.length) * 100);
+  };
+  // โรงสี/โรงทอผ้าทำงานได้กี่เท่า (เฉลี่ยทุกโรง) ไม่มีไฟ = ครึ่งเดียว · ยังไม่ถึงเลเวลไฟฟ้า = เต็มที่
+  G.factoryPower = function (type) {
+    if (!G.powerOn()) return 1;
+    const fs = S.objects.filter((o) => o.type === type && !building(o));
+    if (!fs.length) return 1;
+    const g = powerGrid();
+    return fs.reduce((a, o) => a + (g.on.has(o.id) ? 1 : PW.factory), 0) / fs.length;
+  };
+  G.powerStats = function () {
+    const g = powerGrid();
+    const homes = g.users.filter((o) => o.type === 'house' || o.type === 'condo');
+    const fac = g.users.filter((o) => o.type === 'mill' || o.type === 'textile');
+    return { made: g.made, need: g.need, plants: G.plants().length, homes: homes.length, litHomes: homes.filter((o) => g.on.has(o.id)).length,
+      factories: fac.length, litFactories: fac.filter((o) => g.on.has(o.id)).length, building: G.plants(true).length - G.plants().length };
+  };
+
+  // =============================================================
+  //  กลางวัน/กลางคืน (0.16): 0 = 6 โมงเช้า (เริ่มวัน) · มืดช่วง D.dayNight.night–dawn · ชาวเมืองนอนตอนดึก
+  // =============================================================
+  const DN = D.dayNight;
+  G.dayFrac = () => Math.max(0, Math.min(1, T().time / D.DAY_LEN));
+  // ความมืด 0 (กลางวัน) – 1 (มืดสุด)
+  G.darkness = function (p) {
+    if (p === undefined) p = G.dayFrac();
+    if (p < DN.dusk) return 0;
+    if (p < DN.night) return (p - DN.dusk) / (DN.night - DN.dusk);
+    if (p < DN.dawn) return 1;
+    return Math.max(0, 1 - (p - DN.dawn) / (1 - DN.dawn));
+  };
+  G.isNight = (p) => G.darkness(p) >= 0.5;
+  // ดึกแล้ว ชาวเมืองกลับบ้านนอน (คืนงานวัดอยู่เที่ยวได้นานกว่า)
+  G.bedtime = function (p) {
+    if (p === undefined) p = G.dayFrac();
+    return p >= (G.festivalToday && G.festivalToday() ? DN.festEnd : DN.sleep);
+  };
+  // เวลาบนนาฬิกา เช่น "07:30"
+  G.clockHour = function (p) {
+    if (p === undefined) p = G.dayFrac();
+    const k = DN.clock;
+    for (let i = 1; i < k.length; i++) if (p <= k[i][0]) { const [a, ha] = k[i - 1], [b, hb] = k[i]; return (ha + (hb - ha) * (p - a) / (b - a)) % 24; }
+    return 6;
+  };
+  G.clockText = function (p) {
+    const h = G.clockHour(p), hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10;
+    return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  };
+  G.dayPart = function (p) {
+    const h = G.clockHour(p);
+    return h >= 5 && h < 11 ? 'เช้า' : h >= 11 && h < 13 ? 'เที่ยง' : h >= 13 && h < 17 ? 'บ่าย' : h >= 17 && h < 19 ? 'เย็น' : 'กลางคืน';
+  };
+
   G.setOsm = function (on) {
     if (on && S.level < HC.osmLevel) return;
     T().osm = !!on;
@@ -1365,6 +1481,7 @@
   };
 
   // ---------- ขโมย ----------
+  G._safetyMorning = () => safetyMorning(); // ใช้ในชุดทดสอบ
   function safetyMorning() {
     const t = T();
     if (t.safeDay === t.day) return;
@@ -1375,7 +1492,7 @@
     const js = G.jobStats();
     const share = js.adults ? js.jobless / js.adults : 0;
     const p0 = SC.theft + SC.jobless * share + (t.H < TC.complainAt ? SC.unhappy : 0);
-    const robbed = shuffle(liveHouses().filter((h) => Math.random() < p0 * G.policeGuard(h.x, h.y))).slice(0, 2);
+    const robbed = shuffle(liveHouses().filter((h) => Math.random() < p0 * G.policeGuard(h.x, h.y) * (G.powerOn() && G.hasPower(h) ? D.power.theft : 1))).slice(0, 2);
     robbed.forEach((h) => t.crimes.push({ day: t.day, h: h.id }));
     // ขโมยเข้าตลาด: ของที่ผู้เล่นวางขายหายไปนิดหน่อย
     let stolen = 0;
@@ -1848,7 +1965,7 @@
     if (!mills) return { cottonDem: 0, cottonWant: 0, perCotton: CL.perCotton };
     const need = pop / CL.every; // เสื้อผ้าที่ชาวเมืองซื้อต่อวัน
     const lack = Math.max(0, need * CL.stockDays - ((S.econ && S.econ.cloth) || 0));
-    return { cottonDem: need / CL.perCotton, cottonWant: Math.min(mills * D.textile.buy, Math.ceil(lack / CL.perCotton)), perCotton: CL.perCotton };
+    return { cottonDem: need / CL.perCotton, cottonWant: Math.min(Math.floor(mills * D.textile.buy * G.factoryPower('textile')), Math.ceil(lack / CL.perCotton)), perCotton: CL.perCotton };
   }
   G.clothPlan = () => clothPlan(G.pop());
   // ชาวเมืองซื้อเสื้อผ้า 1 ชุด (เงินเป็นของโรงทอผ้า รัฐได้ค่าแผง)
@@ -1929,10 +2046,10 @@
   };
   // บ้านที่โดนควันโรงสี
   G.smokyHouses = function () {
-    const mills = S.objects.filter((o) => o.type === 'mill' && !building(o));
+    const mills = S.objects.filter((o) => (o.type === 'mill' || o.type === 'gasplant') && !building(o)); // (0.16) โรงไฟฟ้าก๊าซก็มีควัน
     if (!mills.length) return [];
-    const r = D.mill.smoke;
-    return S.objects.filter((h) => h.type === 'house' && !h.abandoned && mills.some((m) => h.x >= m.x - r && h.x <= m.x + 1 + r && h.y >= m.y - r && h.y <= m.y + 1 + r));
+    const rOf = (m) => (m.type === 'gasplant' ? D.power.smoke : D.mill.smoke);
+    return S.objects.filter((h) => h.type === 'house' && !h.abandoned && mills.some((m) => { const r = rOf(m); return h.x >= m.x - r && h.x <= m.x + 1 + r && h.y >= m.y - r && h.y <= m.y + 1 + r; }));
   };
   // บุกเบิกที่นา n แปลงในโซนเกษตร: ต้องเดินไปถึงได้ (ติดถนนหรือติดที่นา) และชอบอยู่ติดที่นาเดิม (แปลงใหญ่)
   G.breakGround = function (n) {
@@ -2120,7 +2237,7 @@
     const js = G.jobStats();
     const jobs = js.adults ? Math.round((js.workers / js.adults) * 100) : 100;
     const health = G.healthScore(), safety = G.safetyScore(), clean = G.cleanScore();
-    const v = { food, tax, beauty, water, price: ec.price, farm: ec.farm, jobs, health, safety, clean, housing: G.housingScore(), leisure: G.leisureScore(), edu: G.eduScore(), clothing: G.clothingScore() };
+    const v = { food, tax, beauty, water, price: ec.price, farm: ec.farm, jobs, health, safety, clean, housing: G.housingScore(), leisure: G.leisureScore(), edu: G.eduScore(), clothing: G.clothingScore(), power: G.powerScore() };
     // นับเฉพาะเรื่องที่ปลดล็อกแล้ว แล้วคิดตามสัดส่วนน้ำหนัก
     let sw = 0, sv = 0;
     Object.keys(w).forEach((k) => { if (v[k] === undefined || !G.factorOn(k)) return; sw += w[k]; sv += w[k] * v[k]; });

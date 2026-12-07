@@ -120,6 +120,7 @@
       if (d.level >= D.zones.live.level) queueIntro('live');
       if (d.level >= D.zones.com.level) queueIntro('com');
       if (d.level >= D.condo.level) queueIntro('condo');
+      if (d.level >= D.power.level) queueIntro('power');
     });
     G.on('clothbuy', (d) => { FC.T.say(d.cid, pick(['ได้เสื้อตัวใหม่แล้ว สวยไหม', 'ชุดใหม่ใส่สบายจัง', 'ได้เสื้อผ้าใหม่แล้ว!']), 2.8); });
     let lastNoCloth = -1;
@@ -299,6 +300,19 @@
     },
     go: ['เข้าใจแล้ว', () => {}],
   };
+  // ---------- 0.16 ไฟฟ้า ----------
+  INTRO.power = {
+    title: 'ไฟฟ้าเข้าเมือง',
+    body: () => {
+      const PW = D.power;
+      return `<p class="hint boxed">ชาวเมืองอยากมีไฟฟ้าใช้แล้ว · ไฟวิ่งไปตามถนนได้ทั้งเมือง แต่พอแค่ตามกำลังผลิต (1 หน่วย = บ้าน 1 หลัง ตึกแถว ${PW.use.shop} คอนโด ${PW.use.condo} โรงงาน ${PW.use.mill})</p>` +
+        irow('turbine', `กังหันลม ${PW.out.turbine} หน่วย · โซลาร์ฟาร์ม ${PW.out.solar} หน่วย`, 'สะอาด ไม่มีควัน · กังหันลมต้องอยู่ริมทะเล') +
+        irow('gasplant', `โรงไฟฟ้าก๊าซ ${PW.out.gasplant} หน่วย`, 'ไฟเยอะสุด คุ้มสุด แต่มีควันเหมือนโรงสี อย่าสร้างใกล้บ้าน') +
+        irow('hydro', `โรงไฟฟ้าพลังน้ำ ${PW.out.hydro} หน่วย (เลเวล ${G.shopItem('hydro').level})`, 'ไม่มีควัน ต้องอยู่ใกล้บึงน้ำ') +
+        irow('power', 'มีไฟแล้วดีอย่างไร', `ชาวเมืองพอใจ (เรื่องใหม่ "ไฟฟ้า") · กลางคืนมีไฟถนน ขโมยน้อยลง · โรงสี/โรงทอผ้าไม่มีไฟทำงานได้แค่ครึ่งเดียว`);
+    },
+    go: ['ไปร้านค้า', () => UI.openShop()],
+  };
   INTRO.build = {
     title: 'ย้าย รื้อ และเวนคืนได้แล้ว',
     body: () => {
@@ -315,7 +329,7 @@
   function nextLevelIntro() {
     const S = G.S, seen = S.seenNeeds || {};
     const list = [['build', S.level >= 3 && S.objects.some((o) => o.type === 'house')], ['family', G.familyOn()], ['leisure', G.factorOn('leisure')], ['edu', G.factorOn('edu')], ['cloth', G.clothOn()],
-      ['live', S.level >= D.zones.live.level], ['com', S.level >= D.zones.com.level], ['condo', S.level >= D.condo.level]];
+      ['live', S.level >= D.zones.live.level], ['com', S.level >= D.zones.com.level], ['condo', S.level >= D.condo.level], ['power', S.level >= D.power.level]];
     const k = list.find(([key, on]) => on && !seen[key]);
     if (k) queueIntro(k[0]);
   }
@@ -338,6 +352,13 @@
       lines += ` · ขายของรีไซเคิลได้ราววันละ ${Math.floor(served * D.clean.sell)} เหรียญ`;
     }
     if (o.type === 'firestation') lines += ` · ไฟไหม้น้อยลงครึ่งหนึ่ง`;
+    if (D.power.out[o.type]) {
+      // (0.16) โรงไฟฟ้า: บอกกำลังผลิตของโรงนี้ และไฟทั้งเมือง
+      const st = G.powerStats();
+      lines = `ผลิตไฟ ${D.power.out[o.type]} หน่วย (พอสำหรับบ้าน ${D.power.out[o.type]} หลัง)${o.type === 'solar' ? ' · มีแบตเตอรี่ใช้กลางคืน' : o.type === 'gasplant' ? ' · มีควัน บ้านใกล้ ๆ ไม่ชอบ' : ''}` +
+        `<br>ทั้งเมือง: ผลิต ${st.made} ใช้ ${st.need} หน่วย${st.made < st.need ? ' <b>ไฟไม่พอ</b>' : ''} · บ้านมีไฟ ${st.litHomes}/${st.homes} หลัง`;
+      if (!G.powerOn()) lines += `<br>ความสุขเรื่องไฟฟ้าเริ่มนับที่เลเวล ${D.power.level}`;
+    }
     if (o.type === 'school') lines += ` · เด็กในวงได้ไปโรงเรียน ${G.residents().filter((q) => q.kid && q.school === o.id).length} คน`;
     if (o.type === 'temple') { const E = D.community.festivalEvery, d = G.S.town.day; lines += G.festivalToday() ? ' · วันนี้มีงานวัด!' : ` · งานวัดครั้งถัดไป วันที่ ${Math.ceil((d + 1) / E) * E}`; }
     if (o.type === 'clinic' || o.type === 'hospital') {
@@ -598,7 +619,16 @@
       $('town').className = 'pill m-' + mood;
     }
     setText('popText', String(G.pop()));
-    setText('dayText', 'วันที่ ' + town.day);
+    setText('dayText', 'วันที่ ' + town.day + ' · ' + G.clockText());
+    const night = G.isNight();
+    if (shown.night !== night) { shown.night = night; $('dayIcon').className = night ? 'moon' : 'sun'; $('dayBox').classList.toggle('night', night); }
+    // (0.16) ค่ำครั้งแรก บอกว่าชาวเมืองกลับบ้านนอน
+    if (night && S.seenIntro && !(S.seenNeeds && S.seenNeeds.night)) {
+      S.seenNeeds = S.seenNeeds || {};
+      S.seenNeeds.night = true;
+      G.markDirty();
+      UI.toastQ(G.powerOn() ? 'ค่ำแล้ว บ้านที่มีไฟฟ้าเปิดไฟสว่าง ชาวเมืองทยอยกลับบ้านนอน เช้าค่อยออกมาใหม่' : 'ค่ำแล้ว ชาวเมืองจุดตะเกียงแล้วทยอยกลับบ้านนอน ตลาดปิด เช้าค่อยออกมาใหม่');
+    }
     $('dayFill').style.width = Math.min(100, (town.time / D.DAY_LEN) * 100).toFixed(1) + '%';
     const n = G.readyOrders();
     const badge = $('ordBadge');
@@ -1208,12 +1238,13 @@
     leisure: ['ที่พักผ่อน', 'บ้านอยู่ใกล้สวน สนามเด็กเล่น วัด หรือสนามฟุตบอลไหม', 'สร้างสนามเด็กเล่น (เลเวล 3) สวนสาธารณะและวัด (เลเวล 5) สนามฟุตบอล (เลเวล 6) ใกล้บ้าน'],
     edu: ['การศึกษา', 'เด็ก ๆ ได้ไปโรงเรียนไหม', 'สร้างโรงเรียนให้บ้านที่มีเด็กอยู่ในวงสีเขียว เด็กที่ได้เรียนโตขึ้นจะจ่ายภาษีมากขึ้น'],
     clothing: ['เครื่องนุ่งห่ม', 'ชาวเมืองมีเสื้อผ้าใหม่ใส่ไหม', 'ต้องมีโรงทอผ้า: วาดโซนอุตสาหกรรม (สีม่วง) ติดถนน นักลงทุนจะมาสร้างเอง · ฝ้ายไม่พอ ปลูกฝ้ายแล้วเอาไปวางที่ตลาด หรือวาดโซนเกษตรเพิ่มให้ชาวนาปลูก'],
+    power: ['ไฟฟ้า', 'บ้านมีไฟฟ้าใช้ไหม (ไฟไปตามถนน ไฟพอแค่ตามกำลังผลิต)', 'สร้างโรงไฟฟ้าเพิ่ม: กังหันลมริมทะเล โซลาร์ฟาร์ม โรงไฟฟ้าก๊าซ (ไฟเยอะแต่มีควัน) หรือพลังน้ำใกล้บึง (เลเวล 7) · ไฟไม่พอ บ้านที่อยู่ใกล้โรงไฟฟ้าได้ก่อน'],
     health: ['สุขภาพ', 'ชาวเมืองป่วยกันมากไหม', 'สร้าง รพ.สต. ติดถนนใกล้บ้าน เปิด อสม. ด้านล่าง ให้อาหารและน้ำพอ และอย่าให้บ้านอยู่ใกล้โรงสี'],
   };
   // หมวดความพอใจในศาลาว่าการ (หัวข้อที่ยังไม่ปลดล็อกจะยังไม่โชว์)
   const FGROUPS = [
     ['ปัจจัย 4', 'ของจำเป็นที่ทุกคนต้องมี', ['food', 'clothing', 'housing', 'health']],
-    ['บริการรัฐ', 'สิ่งที่เมืองต้องจัดให้', ['water', 'safety', 'clean']],
+    ['บริการรัฐ', 'สิ่งที่เมืองต้องจัดให้', ['water', 'power', 'safety', 'clean']],
     ['เศรษฐกิจ', 'งาน รายได้ และค่าครองชีพ', ['jobs', 'tax', 'price', 'farm']],
     ['ชีวิตดี', 'ทำให้เมืองน่าอยู่', ['beauty', 'leisure', 'edu']],
   ];
@@ -1241,6 +1272,13 @@
     const served = homes.filter((h) => G.trashLeft(h) < 1).length;
     return `<small class="flive">กองขยะในเมือง ${piles} กอง · บ้านที่มีคนเก็บขยะ ${served}/${homes.length} หลัง</small>`;
   }
+  // (0.16) ไฟฟ้า: กำลังผลิต ใช้ไป บ้านมีไฟ โรงงานมีไฟ
+  function powerLine() {
+    const st = G.powerStats();
+    if (!st.plants) return `<small class="flive">ยังไม่มีโรงไฟฟ้า บ้าน ${st.homes} หลังไม่มีไฟใช้ · ร้านค้า > บริการรัฐ</small>`;
+    return `<small class="flive">ผลิตไฟ ${st.made} หน่วย ใช้ ${st.need} หน่วย${st.made < st.need ? ' (ไม่พอ!)' : ''} · บ้านมีไฟ ${st.litHomes}/${st.homes} หลัง${st.factories ? ` · โรงงานมีไฟ ${st.litFactories}/${st.factories} แห่ง` : ''}</small>`;
+  }
+  UI.powerLine = powerLine;
   // เครื่องนุ่งห่ม: ใครมีเสื้อผ้าใหม่ เสื้อผ้าในตลาด โรงทอผ้า
   function clothLine() {
     const res = G.residents(), CL = D.cloth, t = G.S.town;
@@ -1321,6 +1359,7 @@
       if (k === 'housing') { const w = G.waitingHome().length, fr = G.zoneStats().resFree; live = `<small class="flive">${w ? `ลูกที่โตแล้วรอบ้านของตัวเอง ${w} คน` : 'ทุกคนมีบ้านแล้ว'} · ที่ว่างในโซนบ้าน ${fr} ช่อง</small>`; }
       if (k === 'leisure') { const hs = G.houses().filter((o) => !o.abandoned); live = `<small class="flive">บ้านที่มีที่พักผ่อนใกล้ ๆ ${hs.filter(G.leisureOf).length}/${hs.length} หลัง${G.festivalToday() ? ' · วันนี้มีงานวัด!' : ''}</small>`; }
       if (k === 'clothing') live = clothLine();
+      if (k === 'power') live = powerLine();
       if (k === 'edu') { const kids = G.residents().filter((c) => c.kid); live = `<small class="flive">เด็ก ${kids.length} คน ได้ไปโรงเรียน ${kids.filter(G.inSchool).length} คน${G.services('college').length ? ' · มีวิทยาลัย ทุกคนมีความรู้' : ''}</small>`; }
       if (k === 'beauty') {
         const sm = G.smokyHouses().length;
@@ -1744,6 +1783,10 @@
         h += '<div class="sub">ของใหม่ในเมือง</div><div class="unlocks">' +
           `<div class="unl"><img src="${icon('textile')}" alt=""><b>โรงทอผ้า</b><small>นักลงทุนสร้างเอง</small></div>` +
           `<div class="unl"><img src="${icon('cloth')}" alt=""><b>เครื่องนุ่งห่ม</b><small>ปัจจัย 4 ข้อใหม่</small></div></div>`;
+      }
+      if (d.level === D.power.level) {
+        h += '<div class="sub">ของใหม่ในเมือง</div><div class="unlocks">' +
+          `<div class="unl"><img src="${icon('power')}" alt=""><b>ไฟฟ้า</b><small>ชาวเมืองอยากมีไฟใช้</small></div></div>`;
       }
       if (d.zones && d.zones.length) {
         h += '<div class="sub">ผังเมืองมีโซนใหม่</div><div class="unlocks">' + d.zones.map((k) =>
