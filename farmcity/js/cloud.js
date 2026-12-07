@@ -106,7 +106,7 @@
   let sess = null;        // { at, rt, exp, uid, email, name }
   let state = 'guest';    // guest | boot | ok | saving | error | setup | conflict | newer | reload
   let bootP = null, plan = null, lateRes = null, started = false, late = false;
-  let busy = false, lastOk = 0, fails = 0, nextAt = 0, conflictRow = null, acctBox = null;
+  let busy = false, lastOk = 0, fails = 0, nextAt = 0, conflictRow = null, acctBox = null, rejectWhy = '';
   const sent = [];        // ลายนิ้วมือที่เพิ่งส่งขึ้นไป (เผื่อส่งสำเร็จแต่คำตอบหาย)
   const flash = [];       // ข้อความรอแสดงหลังเกมเริ่ม
   C.disabled = location.protocol === 'file:'; // เปิดจากไฟล์ในเครื่อง ล็อกอินไม่ได้ (Google ส่งกลับมาที่ file:// ไม่ได้)
@@ -179,6 +179,8 @@
   }
   function fail(r) {
     const code = (r.data && r.data.code) || '';
+    const rej = /farmcity_rejected:(\w+)/.exec((r.data && r.data.message) || '');
+    if (rej) return { ok: false, rejected: rej[1] };                                                          // เซิร์ฟเวอร์ตรวจแล้วไม่ผ่าน (กันโกง)
     if (r.status === 404 || /PGRST205|42P01/.test(code)) return { ok: false, setup: true };                 // ยังไม่ได้สร้างตาราง
     if (r.status === 403 && /42501/.test(code)) return { ok: false, setup: true };                         // ยังไม่ได้ตั้งสิทธิ์ตาราง
     if (r.status === 401 || /PGRST30[13]/.test(code)) return { ok: false, auth: true };                    // token หมดอายุ
@@ -233,7 +235,7 @@
   }
 
   // ส่งเซฟขึ้น: base 0 = สร้างแถวใหม่ · base N = แก้ได้เฉพาะเมื่อแถวบนคลาวด์ยังเป็นรุ่น N
-  async function put(str, base, keepalive) {
+  async function put(str, base, keepalive, baseHash) {
     const at = await tokenSafe();
     if (at === null) return { ok: false, auth: true };
     if (!at) return { ok: false, status: 0 };
@@ -245,6 +247,7 @@
     sent.push(h);
     if (sent.length > 4) sent.shift();
     const isNew = base === 0;
+    if (!isNew && baseHash) fields.base_hash = baseHash; // เครื่องนี้เล่นต่อจากรุ่นไหน (เซิร์ฟเวอร์ใช้เทียบตอนตรวจ)
     const body = JSON.stringify(Object.assign(isNew ? { user_id: sess.uid, rev: 1 } : { rev: base + 1 }, fields));
     const ka = !!keepalive && typeof TextEncoder !== 'undefined' && new TextEncoder().encode(body).length < 63000; // ส่งต่อได้แม้ปิดหน้า (จำกัด 64 KB)
     const path = '/rest/v1/' + CFG.table + (isNew ? '?select=rev,updated_at' : '?user_id=eq.' + encodeURIComponent(sess.uid) + '&rev=eq.' + base + '&select=rev,updated_at');
@@ -376,7 +379,7 @@
   async function sync(opt) {
     opt = opt || {};
     if (!started || !sess || !sess.uid || busy || state === 'reload') return;
-    if (!opt.force && (state === 'conflict' || state === 'setup' || state === 'newer')) return;
+    if (!opt.force && (state === 'conflict' || state === 'setup' || state === 'newer' || state === 'rejected')) return;
     try { FC.G.save(); } catch (e) { /* ignore */ }
     const str = ls.get(SAVE());
     if (!str || str[0] !== '{') return;
@@ -387,9 +390,10 @@
     busy = true;
     setState('saving');
     try {
-      let r = await put(str, base, opt.keepalive);
-      if (r.auth && sess) { sess.exp = 0; r = await put(str, base, opt.keepalive); }
-      if (r.conflict) r = await resolve(str, h, base);
+      const bh = link ? link.h : null;
+      let r = await put(str, base, opt.keepalive, bh);
+      if (r.auth && sess) { sess.exp = 0; r = await put(str, base, opt.keepalive, bh); }
+      if (r.conflict) r = await resolve(str, h, base, bh);
       if (r.ok) {
         setLink(r.rev, r.h);
         lastOk = r.at;
@@ -398,6 +402,10 @@
         setState('ok');
         if (opt.first) note('เมืองของคุณขึ้นคลาวด์แล้ว เล่นต่อเครื่องไหนก็ได้');
         if (opt.done) opt.done();
+      } else if (r.rejected) {
+        rejectWhy = r.rejected;
+        setState('rejected');
+        openRejected();
       } else if (r.conflict) {
         // เปิดหน้าเลือกเมืองแล้วใน resolve
       } else if (r.setup) {
@@ -416,12 +424,12 @@
     } finally { busy = false; }
   }
   // อัปโหลดไม่ผ่านเพราะรุ่นบนคลาวด์เปลี่ยน: เช็กก่อนว่าเป็นเพราะรอบก่อนส่งสำเร็จแต่คำตอบหายหรือเปล่า
-  async function resolve(str, h, base) {
+  async function resolve(str, h, base, bh) {
     const g = await getRow(false);
     if (!g.ok) return g;
     if (!g.row) return base ? put(str, 0) : { ok: false, status: 0 };          // แถวหายไป → สร้างใหม่
     if (g.row.hash === h) return { ok: true, rev: g.row.rev, h, at: Date.parse(g.row.updated_at) || Date.now() };
-    if (sent.indexOf(g.row.hash) >= 0) return put(str, g.row.rev);            // ของเราเองที่ส่งไปก่อนหน้า (สำเร็จแต่คำตอบหาย)
+    if (sent.indexOf(g.row.hash) >= 0) return put(str, g.row.rev, false, g.row.hash); // ของเราเองที่ส่งไปก่อนหน้า (สำเร็จแต่คำตอบหาย)
     if (g.row.ver && C.newerVer(g.row.ver, VER())) { setState('newer'); return { ok: false, conflict: true }; }
     openConflict(g.row, false);
     return { ok: false, conflict: true };
@@ -527,11 +535,19 @@
   function openConflict(row, atBoot) {
     conflictRow = row;
     setState('conflict');
-    if (FC.UI.panelOpen() && FC.UI.panelKind() !== 'cloud') {
-      note('เซฟบนคลาวด์ไม่ตรงกับในเครื่องนี้ แตะปุ่มตั้งค่า (มุมล่างซ้าย) เพื่อเลือกเมืองที่จะเล่นต่อ', 'warn');
-      return;
-    }
-    C.openChoice(atBoot);
+    whenFree('cloud', () => { if (state === 'conflict') C.openChoice(atBoot); });
+  }
+  // เปิดหน้าต่างของระบบคลาวด์เมื่อไม่มีหน้าต่างอื่นค้างอยู่ (ไม่ทับหน้าแนะนำ/เลเวลอัปที่ผู้เล่นกำลังอ่าน)
+  let freeTimer = 0;
+  function whenFree(kind, fn) {
+    clearInterval(freeTimer);
+    const tryOpen = () => {
+      if (FC.UI.panelOpen() && FC.UI.panelKind() !== kind) return false;
+      clearInterval(freeTimer);
+      fn();
+      return true;
+    };
+    if (!tryOpen()) freeTimer = setInterval(tryOpen, 500);
   }
   C.openChoice = function (atBoot) {
     const row = conflictRow;
@@ -573,6 +589,40 @@
     sync({ base: row ? row.rev : 0, force: true, done: () => FC.UI.toast('เล่นเมืองในเครื่องนี้ต่อ และเซฟขึ้นคลาวด์แล้ว') });
   }
 
+  // ---------------- เซฟไม่ผ่านการตรวจกันโกงของเซิร์ฟเวอร์ ----------------
+  const WHY = { coins: 'เงิน', xp: 'XP', level: 'เลเวล', barn: 'ความจุโกดัง', items: 'ของในโกดัง', market: 'ของในตลาด', pop: 'จำนวนชาวเมือง', time: 'เวลาในเกม', format: 'รูปแบบเซฟ' };
+  function openRejected() {
+    whenFree('cloudbad', () => { if (state === 'rejected') C.openRejected(); });
+  }
+  C.openRejected = async function () {
+    const g = await getRow(false);
+    const row = g.ok ? g.row : null;
+    FC.UI.openPanel('cloudbad', 'เซฟไม่ผ่านการตรวจ', (body) => {
+      const what = WHY[rejectWhy] || 'ตัวเลข';
+      let h = `<p class="hint boxed">${what}ในเมืองนี้ผิดปกติ (เพิ่มเร็วเกินกว่าที่เล่นได้จริง หรือไม่ตรงกับกติกาเกม) เซิร์ฟเวอร์จึงไม่บันทึกเซฟนี้ขึ้นคลาวด์</p>`;
+      if (row) {
+        const R = rowSum(row, null);
+        h += `<div class="card row"><img class="big" src="${iconURL('cloud')}" alt=""><div class="grow1"><b>เมืองล่าสุดบนคลาวด์</b>` +
+          `<small>เลเวล ${R.level} · วันที่ ${R.day} · เหรียญ ${fmt(R.coins)} · ชาวเมือง ${R.pop} คน · เซฟเมื่อ ${ago(R.at)}</small></div></div>` +
+          '<div class="center"><button class="btn green big" id="pickCloud">เล่นเมืองบนคลาวด์ต่อ</button></div>';
+      } else {
+        h += '<div class="center"><button class="btn green big" id="rejNew">เริ่มเมืองใหม่</button></div>';
+      }
+      h += '<p class="hint">ถ้าเล่นเมืองนี้ต่อ จะเซฟอยู่ในเครื่องนี้อย่างเดียว ไม่ขึ้นคลาวด์ · เมืองนี้จะเก็บสำรองไว้ในเครื่อง 1 ชุด</p>';
+      body.innerHTML = h;
+      const pc = $('pickCloud');
+      if (pc) pc.onclick = () => pick('cloud');
+      const nw = $('rejNew');
+      if (nw) nw.onclick = () => {
+        backup('local-rejected', ls.get(SAVE()));
+        FC.UI.closePanel();
+        FC.G.reset();
+        setState('saving');
+        sync({ force: true, base: 0 });
+      };
+    }, false);
+  };
+
   // การ์ดบัญชีในหน้าตั้งค่า
   function statusLine() {
     switch (state) {
@@ -582,6 +632,7 @@
       case 'setup': return { t: 'ระบบเซฟออนไลน์ยังตั้งค่าไม่เสร็จ เกมยังเซฟในเครื่องนี้', c: 'bad', b: '<button class="btn yellow sm" id="acctRetry">ลองอีกครั้ง</button>' };
       case 'conflict': return { t: 'เซฟในเครื่องกับบนคลาวด์ไม่ตรงกัน', c: 'bad', b: '<button class="btn yellow sm" id="acctPick">เลือกเมือง</button>' };
       case 'newer': return { t: 'บัญชีนี้มีเซฟจากเกมรุ่นใหม่กว่า รีเฟรชหน้าก่อนนะ', c: 'bad', b: '<button class="btn yellow sm" id="acctReload">รีเฟรช</button>' };
+      case 'rejected': return { t: 'เซฟในเครื่องไม่ผ่านการตรวจ จึงไม่ได้บันทึกขึ้นคลาวด์', c: 'bad', b: '<button class="btn yellow sm" id="acctFix">ดูวิธีแก้</button>' };
       default: return { t: 'กำลังเชื่อมต่อ...', c: '' };
     }
   }
@@ -609,6 +660,8 @@
     if (pk) pk.onclick = () => C.openChoice(false);
     const rl = $('acctReload');
     if (rl) rl.onclick = () => location.reload();
+    const fx = $('acctFix');
+    if (fx) fx.onclick = () => C.openRejected();
   };
 
   function setState(s) {
@@ -622,7 +675,7 @@
     if (!b) return;
     const on = C.signedIn();
     b.classList.toggle('cloud-ok', on && (state === 'ok' || state === 'saving'));
-    b.classList.toggle('cloud-warn', on && /error|setup|conflict|newer/.test(state));
+    b.classList.toggle('cloud-warn', on && /error|setup|conflict|newer|rejected/.test(state));
   }
   function note(msg, kind) {
     if (started && FC.UI && FC.UI.toastQ) FC.UI.toastQ(msg, kind);
