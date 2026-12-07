@@ -26,6 +26,8 @@
       carrot:    { v: 12.6, pref: 0.25 },
       soybean:   { v: 12.9, pref: 0.15 },
       sugarcane: { v: 13.2, pref: 0.08 },
+      // (0.13) ฝ้าย: ชาวเมืองไม่กิน (pref 0) ความต้องการมาจากโรงทอผ้าอย่างเดียว · ไม่มีโรงทอผ้า = ราคาต่ำสุด ชาวนาไม่ปลูก
+      cotton:    { v: 13.5, pref: 0 },
     },
     vRef: 12,
     elastic: 0.8,       // ราคาไวต่อของขาด/ล้นแค่ไหน
@@ -82,6 +84,8 @@
 
   E.P0 = (D, c) => D.crops[c].price * D.town.marketMult;               // ราคาปกติ
   E.cropsOf = (S, D) => D.cropIds.filter((c) => S.level >= D.crops[c].level && C.crops[c]);
+  E.isFood = (D, c) => D.crops[c].food !== false;
+  E.foodOf = (S, D) => E.cropsOf(S, D).filter((c) => E.isFood(D, c)); // พืชที่ชาวเมืองซื้อกิน (ไม่รวมฝ้าย)
   E.yieldOf = (D, c, coop) => (C.crops[c].v / E.P0(D, c)) * (coop ? C.coopYield : 1);
   E.seedCost = (D, c, coop) => C.seedShare * C.crops[c].v * (coop ? C.coopSeed : 1);
   E.farmers = (S) => S.citizens.filter((c) => c.job === 'farmer');
@@ -90,9 +94,9 @@
   E.stateStock = (S, c) => S.town.market[c] || 0;
   E.unit = (p) => Math.max(1, Math.round(p));
 
-  // ความต้องการแต่ละพืช (ชาวเมืองกินวันละ 1 ชิ้น แบ่งตามความนิยม)
+  // ความต้องการแต่ละพืช (ชาวเมืองกินวันละ 1 ชิ้น แบ่งตามความนิยม) · ฝ้ายไม่อยู่ในนี้ (ดู textileBuy)
   E.demand = function (S, D, pop) {
-    const crops = E.cropsOf(S, D);
+    const crops = E.foodOf(S, D);
     const tot = crops.reduce((a, c) => a + C.crops[c].pref, 0) || 1;
     const out = {};
     crops.forEach((c) => { out[c] = (pop * C.crops[c].pref) / tot; });
@@ -206,6 +210,34 @@
     else if (short === 'coins') news.push({ k: 'floorfail', warn: true, text: 'เงินคลังไม่พอรับซื้อผลผลิตส่วนเกินทั้งหมด ชาวนาไม่พอใจ' });
   }
 
+  // ---------------- โรงทอผ้ารับซื้อฝ้าย (0.13) ----------------
+  //  ราคาฝ้ายตั้งจากของที่ชาวนามีเทียบกับที่โรงทอผ้าต้องใช้ต่อวัน (ctx.cottonDem) ก่อนรับซื้อ
+  //  โรงทอผ้าซื้อของชาวนาก่อน ไม่พอจึงซื้อฝ้ายที่รัฐวางไว้ในตลาด (เงินเข้าลิ้นชักตลาด) แล้วทอเป็นเสื้อผ้าเก็บไว้ขาย (e.cloth)
+  function textileBuy(S, D, ctx, dem, news) {
+    const e = S.econ;
+    e.wove = 0; e.cottonIn = 0;
+    E.cropsOf(S, D).filter((c) => !E.isFood(D, c)).forEach((c) => {
+      dem[c] = ctx.cottonDem || 0;
+      e.price[c] = E.priceFor(D, c, dem[c], effSupply(S, c, dem[c]));
+      const want = Math.floor(ctx.cottonWant || 0);
+      if (want <= 0) return;
+      const pay = E.unit(e.price[c]);
+      let got = takeFromFarmers(S, c, want, pay);
+      const fromState = Math.min(want - got, E.stateStock(S, c));
+      if (fromState > 0) {
+        S.town.market[c] -= fromState;
+        if (!S.town.market[c]) delete S.town.market[c];
+        S.town.till = (S.town.till || 0) + fromState * pay; // ฝ้ายของรัฐที่ขายให้โรงทอผ้า เงินรอที่ตลาด
+        got += fromState;
+      }
+      if (!got) return;
+      const n = got * (ctx.perCotton || 1);
+      e.cloth = (e.cloth || 0) + n;
+      e.wove += n; e.cottonIn += got;
+      news.push({ k: 'wove', text: `โรงทอผ้ารับซื้อ${D.crops[c].name} ${got} ชิ้น (ชิ้นละ ${pay}) ทอเป็นเสื้อผ้า ${n} ชุด มาวางขายที่ตลาด` });
+    });
+  }
+
   // ทำนาตอนนี้น่าสนใจไหม (ยังไม่มีชาวนา / เมื่อวานมีคนซื้ออาหารไม่ได้ / ชาวนาได้กำไรดี)
   E.wantsFarmers = function (S, D) {
     const e = S.econ, fs = E.farmers(S);
@@ -228,15 +260,16 @@
     const dem = E.demand(S, D, ctx.pop);
     e.dem = dem;
     millBuy(S, D, ctx, dem, news);
+    const prev = Object.assign({}, e.price);
+    textileBuy(S, D, ctx, dem, news); // ตั้งราคาฝ้ายของวันนี้ไปด้วย (ก่อนโรงทอผ้ารับซื้อ)
     supportPrices(S, D, ctx, dem, news);
 
-    // ตั้งราคาวันนี้
-    const prev = Object.assign({}, e.price);
+    // ตั้งราคาวันนี้ (ฝ้ายตั้งไปแล้วตอนโรงทอผ้ารับซื้อ)
     e.eff = {}; e.stateCnt = {};
     crops.forEach((c) => {
       e.stateCnt[c] = stateShare(S, c, dem[c]);
       e.eff[c] = E.farmerStock(S, c) + e.stateCnt[c];
-      e.price[c] = E.priceFor(D, c, dem[c], e.eff[c]);
+      if (E.isFood(D, c)) e.price[c] = E.priceFor(D, c, dem[c], e.eff[c]);
     });
     // ข่าวราคา: เอาเฉพาะพืชที่ราคาเปลี่ยนแรงที่สุดของวัน
     let big = null;
@@ -289,6 +322,8 @@
     const proj = {};
     crops.forEach((c) => { proj[c] = Math.max(0, E.farmerStock(S, c) - dem[c]) * (1 - C.spoil); });
     const order = E.farmers(S).map((f) => [f, rng(S)]).sort((a, b) => a[1] - b[1]).map((a) => a[0]);
+    // ฝ้าย (ไม่ใช่อาหาร) ปลูกเฉพาะตอนมีโรงทอผ้ารับซื้อ ไม่มีคนซื้อก็ไม่มีใครปลูก
+    const plantable = crops.filter((c) => E.isFood(D, c) || dem[c] > 0);
     order.forEach((f) => {
       // ความคาดหวังราคา (เทียบกับราคาปกติ) ค่อย ๆ ปรับตามราคาจริงแต่ละวัน เร็วช้าตามนิสัย
       f.exp = f.exp || {};
@@ -299,9 +334,15 @@
         f.exp[c] = old + lr * (m - old);
       });
       let first = null, firstWhy = 'fallow';
+      // ป่วยอยู่: วันนี้ทำนาไม่ได้ ที่นาว่างไว้ (0.10)
+      if (ctx.sick && ctx.sick.has(f.id)) {
+        E.plotsOf(S, f.id).forEach((p) => { p.crop = null; p.why = 'sick'; });
+        if (E.plotsOf(S, f.id).length) says.push({ cid: f.id, text: E.reason(D, null, 'sick'), crop: null });
+        return;
+      }
       E.plotsOf(S, f.id).forEach((p, i) => {
         const y = (c) => E.yieldOf(D, c, ctx.coop) * (p.mul || 1); // แปลงใหญ่ได้ผลผลิตเพิ่ม
-        const keepOk = p.last && crops.includes(p.last);
+        const keepOk = p.last && plantable.includes(p.last);
         const expP = (c) => {
           let x;
           if (ctx.board) x = E.priceFor(D, c, dem[c], proj[c] + y(c));
@@ -310,7 +351,7 @@
           return Math.max(x, floorP(c));
         };
         const prof = (c) => expP(c) * y(c) * (1 - C.fee) - E.seedCost(D, c, ctx.coop);
-        const opts = crops.map((c) => {
+        const opts = plantable.map((c) => {
           let u = prof(c);
           if (keepOk && c !== p.last) u -= (C.stick[f.trait] || 3) * (ctx.board ? 0.5 : 1);
           if (f.trait === 'careful') { if (c === f.lastCrop) u += 1.5; if (i > 0 && c === first) u -= 2.5; }
@@ -354,6 +395,7 @@
     const n = crop ? D.crops[crop].name : '';
     switch (why) {
       case 'fallow': return 'ราคาไม่คุ้มเลย ขอพักหน้าดินก่อน';
+      case 'sick': return 'ไม่สบาย วันนี้ทำนาไม่ไหว ขอพักก่อนนะ';
       case 'board': return `ดูกระดานราคากลางแล้ว ${n}ยังมีคนปลูกน้อย`;
       case 'keep': return `ปลูก${n}เหมือนเดิม ชัวร์ ๆ ไว้ก่อน`;
       case 'follow': return `เพื่อนบ้านปลูก${n}กันเยอะ ปลูกตามดีกว่า`;
@@ -367,7 +409,7 @@
   //  ซื้อของชาวนาก่อน (สดใหม่ + ช่วยเพื่อนบ้าน) ของรัฐเติมส่วนที่ขาด
   E.buy = function (S, D) {
     const e = S.econ;
-    const crops = E.cropsOf(S, D).filter((c) => E.farmerStock(S, c) + E.stateStock(S, c) > 0);
+    const crops = E.foodOf(S, D).filter((c) => E.farmerStock(S, c) + E.stateStock(S, c) > 0);
     if (!crops.length) { e.unmetToday = (e.unmetToday || 0) + 1; return null; }
     const c = pickW(S, crops, crops.map((k) => C.crops[k].pref * Math.pow(E.P0(D, k) / e.price[k], C.choosy)));
     const price = E.unit(e.price[c]);

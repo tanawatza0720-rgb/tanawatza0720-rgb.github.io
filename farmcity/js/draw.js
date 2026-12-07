@@ -391,6 +391,38 @@
         ctx.beginPath(); ctx.moveTo(top[0], top[1]); ctx.quadraticCurveTo(top[0] + 1, top[1] - 5, top[0] + 3, top[1] - 8); ctx.stroke();
       }
     },
+    // ฝ้าย (0.13): พุ่มใบเขียว ปลายกิ่งมีสมอฝ้ายเขียว พอสุกแตกเป็นปุยขาวฟู ใบเริ่มเหลือง
+    cotton(ctx, x, y, g, ready, t, sd) {
+      const h = 9 + 17 * g;
+      const sw = Math.sin(t * 1.6 + sd * TAU) * (ready ? 1.2 : 0.6);
+      const br = [[-1, 0.42], [1, 0.58], [-1, 0.76], [1, 0.9]];
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = ready ? '#8a6a3a' : '#5a8f2c'; ctx.lineWidth = 1.7;
+      line(ctx, [x, y], [x + sw, y - h]);
+      ctx.lineWidth = 1.1;
+      br.forEach(([d, k]) => { const bx = x + sw * k, by = y - h * k; line(ctx, [bx, by], [bx + d * 5.5 * (0.6 + 0.4 * g), by - 3]); });
+      br.forEach(([d, k], i) => {
+        const col = ready ? (i % 2 ? '#a7b85a' : '#c2c062') : i % 2 ? '#4fa332' : '#5cb83c';
+        ell(ctx, x + sw * k + d * 3.2, y - h * k + 0.5, 3.4 * (0.5 + 0.5 * g), 2.1, d * 0.5, col);
+      });
+      ell(ctx, x + sw, y - h - 0.5, 3.4 * (0.5 + 0.5 * g), 2.4, 0, ready ? '#b3bd5e' : '#62bd40');
+      if (g <= 0.45) return;
+      const k = Math.min(1, (g - 0.45) / 0.4);
+      const bolls = br.map(([d, kk]) => [x + sw * kk + d * 5.5 * (0.6 + 0.4 * g), y - h * kk - 3.5]).concat([[x + sw, y - h - 3.5]]);
+      bolls.forEach(([bx, by]) => {
+        if (ready) {
+          ctx.fillStyle = '#7a5530';
+          ctx.beginPath(); ctx.moveTo(bx - 2.6, by + 1.6); ctx.lineTo(bx, by + 3.4); ctx.lineTo(bx + 2.6, by + 1.6); ctx.closePath(); ctx.fill();
+          circle(ctx, bx - 1.5, by + 0.4, 2.1, '#efebe2');
+          circle(ctx, bx + 1.5, by + 0.4, 2.1, '#f3efe7');
+          circle(ctx, bx, by - 0.8, 2.7, '#ffffff');
+          circle(ctx, bx - 0.7, by - 1.6, 0.9, 'rgba(255,255,255,.95)');
+        } else {
+          ell(ctx, bx, by + 0.5, 1.5 * k + 0.5, 2 * k + 0.5, 0, '#7cc24a');
+          ctx.strokeStyle = '#4f8f2a'; ctx.lineWidth = 0.6; ctx.stroke();
+        }
+      });
+    },
   };
 
   const spotsFor = (n) => {
@@ -399,7 +431,7 @@
     for (const v of vals) for (const u of vals) out.push([u + (n === 4 ? 0.02 : 0), v]);
     return out.sort((a, b) => a[0] + a[1] - (b[0] + b[1]));
   };
-  const DENSE = { wheat: 4, carrot: 4, soybean: 4, corn: 3, sugarcane: 3 };
+  const DENSE = { wheat: 4, carrot: 4, soybean: 4, corn: 3, sugarcane: 3, cotton: 3 };
   function cropArt(c, crop, g, ready, variant) {
     const fn = PLANTS[crop];
     spotsFor(DENSE[crop] || 3).forEach(([u, v], i) => {
@@ -768,6 +800,20 @@
         c.beginPath(); c.moveTo(0, -26); c.quadraticCurveTo(8, -32, 12, -23); c.stroke();
         c.restore();
       }
+    },
+    // ฝ้าย (0.13): ปุยฝ้ายขาวบนกลีบเลี้ยงสีน้ำตาล
+    cotton(c) {
+      leaf(c, 30, 56, -18, -10, '#5cb83c');
+      leaf(c, 34, 56, 17, -12, '#4fa332');
+      c.fillStyle = '#7a5530';
+      c.beginPath(); c.moveTo(16, 40); c.lineTo(32, 54); c.lineTo(48, 40); c.lineTo(40, 44); c.lineTo(32, 38); c.lineTo(24, 44); c.closePath(); c.fill();
+      c.strokeStyle = '#6a8a2a'; c.lineWidth = 3; c.lineCap = 'round'; line(c, [32, 54], [32, 62]);
+      circle(c, 20, 34, 11, '#e9e4da'); circle(c, 44, 34, 11, '#ece7dd');
+      circle(c, 26, 22, 12, '#f6f3ee'); circle(c, 39, 21, 12, '#f8f6f2');
+      circle(c, 32, 31, 13, '#ffffff');
+      ell(c, 26, 18, 5, 3, -0.5, 'rgba(255,255,255,.95)');
+      c.strokeStyle = 'rgba(160,150,135,.45)'; c.lineWidth = 1.2;
+      c.beginPath(); c.moveTo(32, 20); c.quadraticCurveTo(30, 30, 32, 42); c.stroke();
     },
     barn(c) {
       rrect(c, 12, 28, 40, 30, 2); c.fillStyle = '#e04c3f'; c.fill();

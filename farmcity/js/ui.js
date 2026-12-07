@@ -61,12 +61,72 @@
       if (!panel || panel.kind !== 'levelup') showNextLevel();
     });
     G.on('day', (r) => {
-      const tax = r.protest ? 'ไม่ได้ภาษี (ประท้วงอยู่)' : r.tax > 0 ? 'ภาษี ' + r.tax + ' เหรียญ จากคนมีงานทำ ' + r.workers + ' คน แตะเก็บที่ศาลาว่าการ' : 'ไม่มีภาษี';
+      const tax = r.protest ? 'ไม่ได้ภาษี (ประท้วงอยู่)' : r.tax > 0 ? 'ภาษี ' + r.tax + ' เหรียญ จากคนทำงาน ' + r.workers + ' คน' + (r.sick ? ' (ป่วยหยุดงาน ' + r.sick + ' คน)' : '') + ' แตะเก็บที่ศาลาว่าการ' : 'ไม่มีภาษี';
       UI.toastQ(`เริ่มวันที่ ${r.day + 1} · เมื่อวานขายได้ ${r.sold}/${r.demand} · ${tax}`);
       if (r.econ && r.econ.upkeep) UI.toastQ(`ค่าดูแลกระดานราคากลาง/สหกรณ์ -${r.econ.upkeep} เหรียญ`);
+      if (r.svc) UI.toastQ(`ค่าดูแลอาคารบริการของรัฐ -${r.svc} เหรียญ`);
       r.events.forEach((ev) => UI.toastQ(ev.text, ev.k === 'leave' ? 'warn' : ''));
       if (r.protest) UI.toastQ('ชาวเมืองประท้วงหน้าศาลาว่าการ! แตะศาลาว่าการเพื่อดูว่าเขาไม่พอใจเรื่องอะไร', 'warn');
+      if (r.cloth && r.cloth.want - r.cloth.sold >= 2) UI.toastQ(`เมื่อวานมีคนไปซื้อเสื้อผ้า ${r.cloth.want} คน ได้แค่ ${r.cloth.sold} คน`, 'warn');
       if (r.protest) FC.A.err(); else FC.A.coin();
+      nextLevelIntro();
+    });
+    G.on('sick', (d) => {
+      const CARE = { none: 'ไม่มีหมอใกล้บ้าน หายใน 3 วัน', osm: 'อสม. ช่วยดูแล หายใน 2 วัน', clinic: 'รพ.สต. ดูแล หายใน 1 วัน', hospital: 'ไปนอนโรงพยาบาล หายในครึ่งวัน' };
+      const L = d.list;
+      if (L.length === 1) UI.toastQ(`${L[0].name}ไม่สบาย (${L[0].ill}) ต้องหยุดพัก · ${CARE[L[0].care] || ''}`, L[0].care === 'none' ? 'warn' : '');
+      else UI.toastQ(`วันนี้ป่วย ${L.length} คน (${L.slice(0, 3).map((c) => c.name).join(' ')}${L.length > 3 ? ' ...' : ''}) ต้องหยุดงานพักก่อน`, 'warn');
+      queueIntro('health');
+    });
+    G.on('theft', (d) => {
+      if (d.names.length) UI.toastQ(`มีขโมยขึ้นบ้านของ${d.names.join(' และ')}! ชาวเมืองเริ่มไม่ปลอดภัย`, 'warn');
+      if (d.market) UI.toastQ(`ขโมยเข้าตลาด! ของที่คุณวางขายหายไป ${d.market} ชิ้น · สร้างป้อมตำรวจใกล้ตลาด`, 'warn');
+      queueIntro('safety');
+    });
+    G.on('fire', (d) => {
+      const c = G.S.citizens.find((q) => q.home === d.o.id);
+      const who = c ? 'บ้านของ' + c.name : 'บ้านหลังหนึ่ง';
+      UI.toast(d.by === 'truck' ? `ไฟไหม้${who}! รถดับเพลิงกำลังออกไป` : d.by === 'apor' ? `ไฟไหม้${who}! อปพร. กำลังวิ่งไปช่วยดับ` : `ไฟไหม้${who}! แตะบ้านเพื่อเรียกชาวบ้านช่วยกันดับไฟ`, 'warn');
+      FC.A.err();
+      queueIntro('safety');
+    });
+    G.on('fireout', (d) => {
+      UI.toastQ(d.by === 'truck' ? 'รถดับเพลิงดับไฟได้แล้ว ไม่มีใครบาดเจ็บ' : d.by === 'apor' ? 'อปพร. ดับไฟได้แล้ว ไม่มีใครบาดเจ็บ' : 'ชาวบ้านช่วยกันดับไฟได้แล้ว ไม่มีใครบาดเจ็บ');
+      FC.A.coin();
+    });
+    G.on('burnt', (d) => {
+      UI.toastQ(`บ้าน${d.names.length ? 'ของ' + d.names[0] : ''}ไหม้หมดแล้ว ครอบครัวไปอยู่กับญาติต่างเมือง (ไม่มีใครบาดเจ็บ) · สร้างสถานีดับเพลิงหรือเปิด อปพร. กันไว้`, 'warn');
+    });
+    G.on('trash', (d) => {
+      if (d.coins) UI.toastQ(`ขายของรีไซเคิลจากธนาคารขยะได้ ${d.coins} เหรียญ`);
+      if (d.made.length) {
+        UI.toastQ(`มีกองขยะใหม่ ${d.made.length} กอง ยังไม่มีใครมาเก็บ`, 'warn');
+        queueIntro('clean');
+      }
+    });
+    G.on('family', (d) => {
+      d.born.forEach((b) => UI.toastQ(`บ้านของ${b.parent ? b.parent.name : 'ชาวเมือง'}มีสมาชิกใหม่! ยินดีต้อนรับ${b.c.name}`));
+      d.grown.forEach((g) => UI.toastQ(`${g.old}โตเป็นผู้ใหญ่แล้ว${g.c.name !== g.old ? ' ตอนนี้คือ' + g.c.name : ''}${g.c.edu ? ' (เรียนจบมีความรู้)' : ''} · เริ่มหางานทำ${g.c.wantHome ? ' และอยากมีบ้านของตัวเอง' : ''}`));
+      d.moved.forEach((m) => UI.toastQ(`${m.c.name}${m.partner ? 'แต่งงานกับ' + m.partner.name + ' แล้ว' : ''}แยกบ้าน${m.repair ? 'ไปซ่อมบ้านร้าง' : 'ไปสร้างบ้านของตัวเอง'}`));
+      if (d.festival) { UI.toastQ('วันนี้มีงานวัด! ชาวเมืองไปทำบุญ เที่ยวงาน มีความสุขเพิ่มขึ้น'); FC.A.drum && FC.A.drum(); }
+      if (d.born.length) queueIntro('family');
+      if (d.grown.length) queueIntro('edu');
+    });
+    // หน้าแนะนำของระบบที่ปลดล็อกตามเลเวล (0.12–0.13)
+    G.on('levelup', (d) => {
+      if (d.level >= D.shop.find((it) => it.id === 'playground').level) queueIntro('leisure');
+      if (d.level >= G.shopItem('school').level) queueIntro('edu');
+      if (d.level >= D.cloth.level) queueIntro('cloth');
+    });
+    G.on('clothbuy', (d) => { FC.T.say(d.cid, pick(['ได้เสื้อตัวใหม่แล้ว สวยไหม', 'ชุดใหม่ใส่สบายจัง', 'ได้เสื้อผ้าใหม่แล้ว!']), 2.8); });
+    let lastNoCloth = -1;
+    G.on('noclothes', (d) => {
+      FC.T.say(d.cid, 'ตลาดไม่มีเสื้อผ้าขายเลย', 3, true);
+      if (lastNoCloth !== G.S.town.day) {
+        lastNoCloth = G.S.town.day;
+        UI.toastQ(G.textiles(true).length ? 'เสื้อผ้าในตลาดหมด! โรงทอผ้าต้องการฝ้ายเพิ่ม ปลูกฝ้ายแล้วเอาไปวางที่ตลาด หรือรอชาวนาปลูก' : 'ชาวเมืองหาซื้อเสื้อผ้าไม่ได้ ยังไม่มีโรงทอผ้า วาดโซนอุตสาหกรรม (สีม่วง) ติดถนน นักลงทุนจะมาสร้างเอง', 'warn');
+        queueIntro('cloth');
+      }
     });
     G.on('econ', (r) => {
       r.news.forEach((n) => UI.toastQ(n.text, n.warn ? 'warn' : ''));
@@ -78,6 +138,7 @@
     });
     G.on('built', (d) => {
       if (d.o.type === 'mill') { UI.toast(`โรงสีสร้างเสร็จแล้ว! จ้างคนงาน ${G.workersAt(d.o).length} คน`); return; }
+      if (d.o.type === 'textile') { UI.toast(`โรงทอผ้าสร้างเสร็จแล้ว! จ้างช่างทอผ้า ${G.workersAt(d.o).length} คน พรุ่งนี้เช้าเริ่มรับซื้อฝ้าย`); return; }
       UI.toast(d.o.lvl > 1 ? 'ต่อเติมบ้านเสร็จแล้ว!' : 'บ้านใหม่สร้างเสร็จแล้ว! ยินดีต้อนรับเพื่อนบ้านใหม่');
     });
     G.on('reset', () => {
@@ -93,6 +154,155 @@
     else if (farmIntroPending) UI.openFarmIntro();
     else if (G.S.migratedZones && !G.S.seenZones) UI.openZoneIntro();
     else maybeJobsIntro();
+  };
+
+  // ---------------- หน้าแนะนำความต้องการใหม่ (0.10 ขึ้นไป) ต่อคิวกัน ไม่เด้งทับกัน ----------------
+  const introQ = [];
+  const INTRO = {};
+  const irow = (ic, t, d) => `<div class="card row"><img class="big" src="${icon(ic)}" alt=""><div class="grow1"><b>${t}</b><small>${d}</small></div></div>`;
+  function queueIntro(key) {
+    const S = G.S;
+    S.seenNeeds = S.seenNeeds || {};
+    if (S.seenNeeds[key] || !S.seenIntro || introQ.includes(key) || !INTRO[key]) return;
+    introQ.push(key);
+    if (!panel) openIntro(introQ.shift());
+  }
+  UI.queueIntro = queueIntro;
+  function openIntro(key) {
+    const it = INTRO[key];
+    G.S.seenNeeds = G.S.seenNeeds || {};
+    G.S.seenNeeds[key] = true;
+    G.markDirty();
+    openPanel('intro-' + key, it.title, (body) => {
+      body.innerHTML = it.body() + `<div class="center"><button class="btn green big" id="niGo">${it.go[0]}</button></div>`;
+      $('niGo').onclick = () => { UI.closePanel(); it.go[1](); };
+    }, false);
+  }
+  UI.openNeedIntro = (key) => { if (INTRO[key]) openIntro(key); };
+  INTRO.health = {
+    title: 'ชาวเมืองป่วยได้แล้ว',
+    body: () => {
+      const H = D.health;
+      return `<p class="hint boxed">ตอนนี้ป่วยอยู่ ${G.sickList().length} คน · ไม่มีใครตาย พักแล้วหายเอง</p>` +
+        irow('sick', 'ป่วยแล้วทำงานไม่ได้', `ต้องหยุดพักที่บ้าน วันนั้นไม่ได้ภาษีจากคนนั้น ถ้าเป็นชาวนา ที่นาวันนั้นจะว่าง · ไม่มีหมอหายเองใน ${H.days.none} วัน`) +
+        irow('carrot', 'ป่วยเพราะอะไร', 'อาหารไม่พอ น้ำสะอาดไม่พอ บ้านโดนควันโรงสี และติดกันในบ้านหรือที่ทำงาน') +
+        irow('clinic', 'สร้าง รพ.สต. ติดถนนใกล้บ้าน', `บ้านในวงสีเขียวป่วยน้อยลง หายใน ${H.days.clinic} วัน · ร้านค้า > บริการรัฐ`) +
+        irow('osm', 'เปิด อสม. ที่ศาลาว่าการ', `อาสาสมัครดูแลทั้งเมือง ป่วยน้อยลง หายใน ${H.days.osm} วัน · วันละ ${H.osmCost} เหรียญ · โรงพยาบาลมาที่เลเวล 5`);
+    },
+    go: ['ไปร้านค้า', () => UI.openShop()],
+  };
+
+  INTRO.safety = {
+    title: 'ความปลอดภัยของเมือง',
+    body: () => {
+      const SC = D.safety;
+      return `<p class="hint boxed">เมืองใหญ่ขึ้นก็มีขโมยและไฟไหม้ได้ · ไม่มีใครบาดเจ็บ แต่ชาวเมืองจะไม่สบายใจ</p>` +
+        irow('theft', 'ขโมยขึ้นบ้าน', 'คนว่างงานเยอะหรือชาวเมืองไม่มีความสุข ขโมยจะเยอะ · ตลาดที่ไม่มีตำรวจดูแล ของที่คุณวางขายอาจหาย') +
+        irow('policebox', 'ป้อมตำรวจ (เลเวล 3)', `ติดถนนใกล้บ้านและตลาด ขโมยลดลงมากในวงสีเขียว · สถานีตำรวจ (เลเวล 6) ดูแลทั้งเมือง`) +
+        irow('fire', 'ไฟไหม้', `ถ้าเห็นบ้านไฟไหม้ แตะบ้านเพื่อเรียกชาวบ้านช่วยดับ · ถ้าไม่มีใครดับภายใน ${SC.burnSec} วินาที บ้านจะไหม้หมดและครอบครัวย้ายไปอยู่กับญาติ`) +
+        irow('apor', 'อปพร. และสถานีดับเพลิง', `เปิด อปพร. ที่ศาลาว่าการ (วันละ ${SC.aporCost} เหรียญ) ไปช่วยดับเอง · สถานีดับเพลิง (เลเวล 5) ส่งรถไปดับได้ทั้งเมือง`);
+    },
+    go: ['ไปร้านค้า', () => UI.openShop()],
+  };
+  INTRO.clean = {
+    title: 'ขยะเริ่มล้นเมือง',
+    body: () => `<p class="hint boxed">ชาวเมืองทิ้งขยะทุกวัน ถ้าไม่มีใครเก็บจะกลายเป็นกองขยะข้างบ้าน</p>` +
+      irow('trash', 'กองขยะ', 'เมืองสกปรก ชาวเมืองไม่พอใจ และป่วยง่ายขึ้น · แตะกองขยะเพื่อจ้างคนเก็บ (' + D.removeCost.trash + ' เหรียญ)') +
+      irow('trashbank', 'ธนาคารขยะ (เลเวล 4)', 'บ้านในวงสีเขียวเอาขยะมาทิ้งและขายของรีไซเคิลที่นี่ ไม่มีกองขยะ กองขยะเก่าในวงถูกเก็บทุกเช้า และได้เงินขายของรีไซเคิลด้วย') +
+      irow('recycle', 'โรงคัดแยกขยะ (เลเวล 7)', 'รถขยะเก็บได้ทั้งเมือง ไม่มีกองขยะอีกเลย'),
+    go: ['ไปร้านค้า', () => UI.openShop()],
+  };
+
+  INTRO.family = {
+    title: 'ครอบครัวในเมืองเรา',
+    body: () => {
+      const F = D.family, kids = G.residents().filter((c) => c.kid).length;
+      return `<p class="hint boxed">ตอนนี้มีเด็ก ${kids} คน · ไม่มีใครตาย ทุกคนอยู่กันพร้อมหน้า</p>` +
+        irow('baby', 'เด็กเกิดใหม่', `บ้านที่มีพ่อแม่และยังมีห้องว่างมีลูกได้ บ้านเลเวล 1 อยู่ได้ ${G.houseCap({ lvl: 1 })} คน (พ่อแม่ + ลูก) ต่อเติมบ้านแล้วมีห้องเพิ่ม · ชาวเมืองไม่มีความสุขจะมีลูกน้อยลง`) +
+        irow('people', `โตเป็นผู้ใหญ่ใน ${F.growDays} วัน`, 'ชื่อเปลี่ยนจาก "น้อง..." เป็น "พี่..." แล้วเริ่มหางานทำ เมืองต้องมีงานรองรับ (คนว่างงานเยอะ ขโมยเยอะ)') +
+        irow('zone_res', 'ลูกที่โตแล้วอยากแยกบ้าน', 'ซ่อมบ้านร้างก่อน ไม่มีก็สร้างบ้านใหม่ในโซนที่อยู่อาศัยที่ถนนถึง · ไม่มีที่ = คะแนน "ที่อยู่อาศัย" ลด วาดโซนสีเหลืองเผื่อไว้') +
+        irow('house', 'แตะบ้านเพื่อดูครอบครัว', 'ดูได้ว่าใครเป็นเด็ก ใครอยากแยกบ้าน และใครกำลังย้ายไปบ้านใหม่');
+    },
+    go: ['ไปวาดโซนบ้าน', () => UI.openShop()],
+  };
+  INTRO.edu = {
+    title: 'โรงเรียนและการศึกษา',
+    body: () => {
+      const F = D.family, sc = G.shopItem('school'), co = G.shopItem('college');
+      return `<p class="hint boxed">เด็กที่ได้เรียนหนังสือ โตขึ้นได้งานดี จ่ายภาษีมากขึ้น</p>` +
+        irow('school', `โรงเรียน (เลเวล ${sc.level})`, `สร้างติดถนนใกล้บ้านที่มีเด็ก บ้านในวงสีเขียวได้ไปโรงเรียน (+การศึกษา) · ครู ${D.jobs.school.slots} คน · ค่าดูแล ${D.services.school.upkeep}/วัน`) +
+        irow('baby', 'เด็กเดินไปเรียนทุกวัน', `ได้ไปโรงเรียนครึ่งหนึ่งของวัยเด็ก (${Math.ceil(F.growDays * F.eduShare)} วัน) ขึ้นไป โตขึ้นนับว่ามีความรู้`) +
+        irow('coin', `คนมีความรู้จ่ายภาษี ${F.eduTax} เท่า`, 'คนทำงานที่มีความรู้จ่ายภาษีมากกว่า เมืองมีรายได้เพิ่ม') +
+        irow('college', `วิทยาลัย (เลเวล ${co.level})`, 'ผู้ใหญ่ทั้งเมืองได้เรียนต่อ ทุกคนนับว่ามีความรู้');
+    },
+    go: ['ไปร้านค้า', () => UI.openShop()],
+  };
+  INTRO.leisure = {
+    title: 'ที่พักผ่อนของชาวเมือง',
+    body: () => `<p class="hint boxed">ชาวเมืองอยากมีที่เดินเล่นใกล้บ้าน · หัวข้อใหม่ "ที่พักผ่อน" ในศาลาว่าการ</p>` +
+      irow('playground', 'สนามเด็กเล่น (เลเวล 3)', 'บ้านในวงสีเขียวมีที่ให้เด็ก ๆ วิ่งเล่น ราคาถูก ไม่มีค่าดูแล') +
+      irow('park', 'สวนสาธารณะ และวัด (เลเวล 5)', `สวนช่วยให้เมืองสวยด้วย · วัดมีงานวัดทุก ${D.community.festivalEvery} วัน ชาวเมืองไปเที่ยวงาน ความสุข +${D.community.festivalBonus}`) +
+      irow('football', 'สนามฟุตบอล (เลเวล 6)', 'ผู้ใหญ่ไปเตะบอลตอนเย็น วงกว้าง ดูแลได้หลายบ้าน') +
+      irow('house', 'บ้านต้องอยู่ในวงสีเขียว', 'คะแนนพักผ่อน = บ้านที่มีที่พักผ่อนใกล้ ๆ ÷ บ้านทั้งหมด'),
+    go: ['ไปร้านค้า', () => UI.openShop()],
+  };
+  INTRO.cloth = {
+    title: 'เครื่องนุ่งห่ม: ปัจจัย 4 ข้อสุดท้าย',
+    body: () => {
+      const CL = D.cloth;
+      return `<p class="hint boxed">ชาวเมืองอยากได้เสื้อผ้าใหม่ทุก ${CL.every} วัน · เสื้อผ้าเก่ามากไม่มีใครเดือดร้อนถึงขั้นย้ายออก แต่จะไม่พอใจ</p>` +
+        irow('cotton', 'ฝ้าย พืชใหม่ (เลเวล ' + D.crops.cotton.level + ')', `ไม่ใช่อาหาร ชาวเมืองไม่กิน · ขายให้โรงทอผ้า ส่งคำสั่งซื้อ หรือขายในโกดังได้ (${D.crops.cotton.price} เหรียญ)`) +
+        irow('textile', 'โรงทอผ้า (นักลงทุนสร้างเอง)', `วาดโซนอุตสาหกรรม (สีม่วง) ติดถนน ที่ว่าง 2×2 นักลงทุนจะมาสร้างเอง จ้างช่างทอผ้า ${D.jobs.textile.slots} คน`) +
+        irow('farmer', 'ชาวนาปลูกฝ้ายขายโรงทอผ้า', `ฝ้าย 1 ชิ้นทอได้ ${CL.perCotton} ชุด · ฝ้ายไม่พอ? ปลูกเองแล้วเอาไปวางที่ตลาด โรงทอผ้าจะมาซื้อ (เงินเข้าลิ้นชักตลาด)`) +
+        irow('cloth', 'ชาวเมืองซื้อเสื้อผ้าที่ตลาด', `ชุดละ ${CL.price} เหรียญ รัฐได้ค่าแผง 10% · ดูคะแนน "เครื่องนุ่งห่ม" ที่ศาลาว่าการ`);
+    },
+    go: ['ดูศาลาว่าการ', () => UI.openHall()],
+  };
+  // ทยอยแนะนำระบบที่ปลดล็อกแล้ว (เซฟเก่าที่เลเวลถึงแล้ว) วันละเรื่อง
+  function nextLevelIntro() {
+    const S = G.S, seen = S.seenNeeds || {};
+    const list = [['family', G.familyOn()], ['leisure', G.factorOn('leisure')], ['edu', G.factorOn('edu')], ['cloth', G.clothOn()]];
+    const k = list.find(([key, on]) => on && !seen[key]);
+    if (k) queueIntro(k[0]);
+  }
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+  // ---------------- ป๊อปอัปอาคารบริการของรัฐ ----------------
+  UI.openServiceTip = function (o) {
+    const n = G.size(o.type), c = R.iso(o.x + n / 2, o.y + n / 2);
+    const it = G.shopItem(o.type), sv = D.services[o.type];
+    const homes = G.S.objects.filter((h) => h.type === 'house' && !h.abandoned);
+    const cov = sv.radius >= 99 ? homes.length : homes.filter((h) => G.covers(o, h.x, h.y)).length;
+    const VERB = { watertower: 'ส่งน้ำประปาให้บ้าน', waterplant: 'ส่งน้ำประปาให้บ้าน', policebox: 'ตำรวจดูแลบ้าน', police: 'ตำรวจดูแลบ้าน', firestation: 'รถดับเพลิงไปได้ทุกบ้าน', trashbank: 'รับขยะจากบ้าน', recycle: 'รถขยะเก็บจากบ้าน' };
+    let lines = `${VERB[o.type] || 'ดูแลบ้าน'} ${cov}/${homes.length} หลัง${sv.radius >= 99 ? ' (ทั้งเมือง)' : ' ในวงสีเขียว'}`;
+    if (o.type === 'policebox') {
+      const mk = G.S.objects.find((q) => q.type === 'market');
+      if (mk && G.covers(o, mk.x + 0.5, mk.y + 0.5)) lines += ' · ดูแลตลาดด้วย';
+    }
+    if (o.type === 'trashbank' || o.type === 'recycle') {
+      const served = G.residents().filter((c) => { const h = G.byId(c.home); return h && G.trashLeft(h) < 1; }).length;
+      lines += ` · ขายของรีไซเคิลได้ราววันละ ${Math.floor(served * D.clean.sell)} เหรียญ`;
+    }
+    if (o.type === 'firestation') lines += ` · ไฟไหม้น้อยลงครึ่งหนึ่ง`;
+    if (o.type === 'school') lines += ` · เด็กในวงได้ไปโรงเรียน ${G.residents().filter((q) => q.kid && q.school === o.id).length} คน`;
+    if (o.type === 'temple') { const E = D.community.festivalEvery, d = G.S.town.day; lines += G.festivalToday() ? ' · วันนี้มีงานวัด!' : ` · งานวัดครั้งถัดไป วันที่ ${Math.ceil((d + 1) / E) * E}`; }
+    if (o.type === 'clinic' || o.type === 'hospital') {
+      const care = G.sickList().filter((p) => p.care === o.type && (o.type === 'hospital' || (G.byId(p.home) && G.covers(o, G.byId(p.home).x, G.byId(p.home).y)))).length;
+      lines += ` · ดูแลคนป่วยอยู่ ${care} คน`;
+    }
+    if (D.jobs[o.type]) lines += `<br>${D.jobs[o.type].name} ${G.workersAt(o).length}/${D.jobs[o.type].slots} คน`;
+    lines += ` · ค่าดูแล ${sv.upkeep} เหรียญ/วัน`;
+    const bb = R.bounds(o);
+    showBubble({ kind: 'obj', o, ax: c[0], ay: bb ? bb[1] + 8 : c[1] - (n > 1 ? 118 : 70) },
+      `<div class="tip"><img src="${icon(o.type)}" alt=""><div class="tipbody"><b>${it ? it.name : o.type}</b><small>${lines}</small><button class="btn ghost sm" id="rmSvc">รื้อ</button></div></div>`);
+    const rm = $('rmSvc');
+    let armed = false;
+    rm.onclick = () => {
+      if (!armed) { armed = true; rm.textContent = 'แตะอีกครั้งเพื่อรื้อ' + (D.jobs[o.type] ? ' (คนทำงานจะตกงาน)' : ''); return; }
+      const r = G.removeObj(o);
+      if (r.ok) { FC.A.pop(); FC.M.poof(o, ['#ffffff', '#cfc8bb', '#9fd3ec']); UI.closeBubble(); UI.toast('รื้อ' + (it ? it.name : '') + 'แล้ว'); }
+      else UI.toast(r.msg || 'รื้อไม่ได้', 'warn');
+    };
   };
 
   // ---------------- แนะนำระบบงาน (อัปเดต 0.8) โชว์ครั้งแรกที่มีคนว่างงาน ----------------
@@ -309,6 +519,7 @@
       lighthouse: ['ประภาคาร', 'นำทางเรือเข้าเกาะ', 134],
       pier: ['ท่าเรือ', 'ชาวเมืองชอบมาเดินเล่นที่นี่', 20],
       boat: ['เรือสินค้า', 'เร็ว ๆ นี้ เรือจะรับสินค้าไปขายต่างเมือง', 50],
+      trash: ['กองขยะ', 'ยังไม่มีใครมาเก็บ ทำให้เมืองสกปรกและป่วยง่าย · สร้างธนาคารขยะใกล้ ๆ หรือจ้างคนเก็บ', 36],
     }[o.type] || [o.type, '', 30];
     const cost = D.removeCost[o.type];
     let btn = '';
@@ -340,12 +551,35 @@
     const c = R.iso(o.x + 0.5, o.y + 0.5);
     const people = G.S.citizens.filter((p) => p.home === o.id);
     let status;
-    if (o.abandoned) status = 'บ้านร้าง · จะมีคนมาอยู่เมื่อเมืองน่าอยู่ขึ้น';
+    if (o.abandoned && o.burnt) status = 'บ้านไฟไหม้ · ครอบครัวไปอยู่กับญาติแล้ว จะมีคนมาซ่อมเมื่อเมืองน่าอยู่ขึ้น';
+    else if (o.abandoned) status = 'บ้านร้าง · จะมีคนมาอยู่เมื่อเมืองน่าอยู่ขึ้น';
+    else if (o.fire) status = o.fire.by === 'truck' ? 'ไฟไหม้! รถดับเพลิงกำลังมา' : o.fire.by === 'apor' ? 'ไฟไหม้! อปพร. กำลังช่วยดับ' : o.fire.by === 'player' ? 'ชาวบ้านช่วยกันสาดน้ำ ไฟกำลังจะดับ' : 'ไฟไหม้! แตะบ้านเพื่อเรียกชาวบ้านช่วยกันดับไฟ';
     else if (o.b) status = (o.lvl > 1 ? 'กำลังต่อเติม' : 'กำลังสร้าง') + ' · อีก ' + fmtTime((o.b - G.S.town.clock));
-    else status = 'บ้านเลเวล ' + o.lvl + ' · อยู่ได้ ' + D.town.houseCap[o.lvl] + ' คน';
-    const who = people.map((p) => `<span class="who-chip">${faceImg(p, 'sm')}${p.name}</span>`).join('');
+    else {
+      const cap = G.houseCap(o);
+      status = 'บ้านเลเวล ' + o.lvl + ' · อยู่ ' + people.length + '/' + cap + ' คน';
+      if (G.familyOn() && people.length < cap && people.filter((p) => !p.kid).length >= 2) status += ' · มีห้องว่างรอลูก';
+    }
+    // ครอบครัว (0.12): ใครเป็นเด็ก ใครอยากแยกบ้าน ใครกำลังย้ายไปบ้านใหม่ / ใครกำลังจะย้ายมาบ้านนี้
+    const tag = (p) => {
+      if (G.isSick(p)) return 'ป่วย';
+      if (p.moveTo) return 'กำลังย้ายไปบ้านใหม่';
+      if (p.wantHome) return 'อยากแยกบ้าน';
+      if (p.kid) return 'เด็ก' + (p.school ? ' ไปโรงเรียน' : '');
+      return '';
+    };
+    const who = people.map((p) => { const tg = tag(p); return `<span class="who-chip${G.isSick(p) ? ' sick' : ''}${p.kid ? ' kid' : ''}">${faceImg(p, 'sm')}${p.name}${tg ? ` <em>(${tg})</em>` : ''}</span>`; }).join('');
+    const coming = G.S.citizens.filter((p) => p.moveTo === o.id && p.home !== o.id);
+    if (coming.length) status += ' · ' + coming.map((p) => p.name).join(' ') + 'กำลังจะย้ายมาอยู่';
+    const wants = people.filter((p) => p.wantHome && !p.moveTo);
+    if (wants.length && !o.abandoned) {
+      const room = G.zoneStats().resFree > 0 || G.houses().some((h) => h.abandoned && !h.b);
+      status += ' · ' + wants.map((p) => p.name).join(' ') + (room ? 'อยากแยกบ้าน รอย้ายไปบ้านใหม่เร็ว ๆ นี้' : 'อยากแยกบ้าน แต่ยังไม่มีที่ (วาดโซนบ้านเพิ่ม)');
+    }
+    const ill = people.filter(G.isSick);
+    if (ill.length && !o.abandoned) status += ' · ' + ill.map((p) => `${p.name}${p.care === 'hospital' ? 'อยู่โรงพยาบาล' : 'พักอยู่บ้าน'} หายในอีก ${fmtTime(p.sick - G.S.town.clock)}`).join(' · ');
     showBubble({ kind: 'house', o, ax: c[0], ay: c[1] - (o.lvl === 3 ? 74 : 56) },
-      `<div class="tip col"><b>${o.abandoned ? 'บ้านร้าง' : 'บ้านของ' + (people[0] ? people[0].name : 'ชาวเมือง')}</b><small id="houseStatus">${status}</small>${who ? '<div class="chips">' + who + '</div>' : ''}</div>`);
+      `<div class="tip col"><b>${o.abandoned ? (o.burnt ? 'ซากบ้านไฟไหม้' : 'บ้านร้าง') : 'บ้านของ' + (people[0] ? people[0].name : 'ชาวเมือง')}</b><small id="houseStatus"${o.fire ? ' class="sicktxt"' : ''}>${status}</small>${who ? '<div class="chips">' + who + '</div>' : ''}</div>`);
   };
 
   UI.openLotTip = function (o) {
@@ -358,7 +592,17 @@
     let thought = FC.T.thought(v.id);
     const home = G.byId(v.c.home);
     let sub = home ? 'บ้านเลเวล ' + home.lvl : '';
-    if (v.c.kid) sub = 'เด็ก · ' + sub;
+    if (G.isSick(v.c)) {
+      showBubble({ kind: 'villager', v, ax: 0, ay: 0, follow: v },
+        `<div class="tip">${faceImg(v.c, 'md')}<div class="tipbody"><b>${v.c.name}</b><small class="sicktxt">ป่วย (${v.c.ill || 'ไข้หวัด'}) · หายในอีก ${fmtTime(v.c.sick - G.S.town.clock)}</small><span class="quote">“ไม่ค่อยสบาย ขอไปพักก่อนนะ”</span></div></div>`);
+      return;
+    }
+    if (v.c.kid) sub = 'เด็ก · ' + (G.factorOn('edu') ? (G.inSchool(v.c) ? 'ไปโรงเรียน · ' : 'ยังไม่มีโรงเรียนใกล้บ้าน · ') : '') + sub;
+    if (G.clothOn() && G.clothAge(v.c) >= D.cloth.every && G.mood() !== 'protest') {
+      sub = 'เสื้อผ้าใส่มา ' + G.clothAge(v.c) + ' วันแล้ว · ' + sub;
+      if (v.c.clothMiss === G.S.town.day || Math.random() < 0.5) thought = v.c.clothMiss === G.S.town.day ? 'ไปตลาดแล้ว ไม่มีเสื้อผ้าขายเลย' : 'อยากได้เสื้อตัวใหม่จัง';
+    }
+    else if (G.educated(v.c)) sub = 'มีความรู้ · ' + sub;
     else if (v.c.work && D.jobs[v.c.job]) {
       const wp = G.byId(v.c.work);
       sub = D.jobs[v.c.job].name + (wp && wp.b && wp.b > G.S.town.clock ? ' (รอโรงสีสร้างเสร็จ)' : '') + ' · ' + sub;
@@ -381,7 +625,10 @@
   UI.startPlacing = function (id) {
     UI.placing = id;
     $('placeCancel').textContent = 'ยกเลิก';
-    $('placeText').textContent = id === 'lot' ? 'แตะพื้นหญ้าที่ติดถนน เพื่อวางที่ดินสร้างบ้าน' : 'แตะพื้นหญ้าว่าง ๆ เพื่อวาง' + G.shopItem(id).name;
+    $('placeText').textContent = id === 'lot' ? 'แตะพื้นหญ้าที่ติดถนน เพื่อวางที่ดินสร้างบ้าน'
+      : id === 'waterplant' ? 'แตะพื้นหญ้าที่ติดถนนและใกล้บึงน้ำ เพื่อวางโรงผลิตน้ำประปา'
+      : D.services[id] ? 'แตะพื้นหญ้าที่ติดถนน เพื่อวาง' + G.shopItem(id).name + (D.services[id].radius < 99 ? ' · บ้านในวงสีเขียวจะได้รับการดูแล' : ' · ดูแลได้ทั้งเมือง')
+      : 'แตะพื้นหญ้าว่าง ๆ เพื่อวาง' + G.shopItem(id).name;
     $('placeBar').className = '';
     $('dock').classList.add('hidden');
   };
@@ -443,7 +690,7 @@
       : kind === 'ind' ? 'ถนนยังไปไม่ถึง สร้างถนนจากในเมืองมาติดโซนนี้ก่อน นักลงทุนถึงจะมาสร้างโรงสี'
       : 'ถนนยังไปไม่ถึง สร้างถนนมาติดโซนนี้ หรือรอให้ที่นาข้าง ๆ ขยายมาถึง';
     else if (kind === 'res') status = `ถนนถึงแล้ว ครอบครัวใหม่จะมาสร้างบ้านที่นี่ เมื่อความสุขถึง ${D.town.growAt}`;
-    else if (kind === 'ind') status = `ถนนถึงแล้ว นักลงทุนจะมาสร้างโรงสี (ใช้ที่ 2×2) เมื่อมีคนว่างงาน ${D.mill.minJobless} คนขึ้นไป`;
+    else if (kind === 'ind') status = `ถนนถึงแล้ว นักลงทุนจะมาสร้างโรงสี (ใช้ที่ 2×2) เมื่อมีคนว่างงาน ${D.mill.minJobless} คนขึ้นไป` + (G.clothOn() ? ' · หรือโรงทอผ้าเมื่อเมืองต้องการเสื้อผ้า' : '');
     else status = 'ถนนถึงแล้ว คนว่างงานจะมาบุกเบิกเป็นที่นา เมื่อทำนาแล้วคุ้ม';
     showBubble({ kind: 'zone', o: { x, y, type: 'zone' }, ax: c[0], ay: c[1] - 10 },
       `<div class="tip"><img src="${icon('zone_' + kind)}" alt=""><div class="tipbody"><b>${Z.name} (ว่าง)</b><small>${status}</small><button class="btn ghost sm" id="zoneRm">ลบโซนช่องนี้</button></div></div>`);
@@ -493,6 +740,7 @@
     else if (farmIntroPending && was !== 'farmintro') UI.openFarmIntro();
     else if (was === 'farmintro' && G.S.migratedZones && !G.S.seenZones) UI.openZoneIntro();
     else if (jobsIntroPending && was !== 'jobsintro') UI.openJobsIntro();
+    else if (introQ.length) openIntro(introQ.shift());
   };
 
   UI.openBarn = function () { FC.A.click(); openPanel('barn', 'โกดัง', renderBarn, true); };
@@ -591,7 +839,7 @@
         (locked ? `<span class="lvtag">Lv.${D.zones[k].level}</span>` : `<button class="btn ${k === 'erase' ? 'ghost' : 'green'}" data-zone="${k}">${k === 'erase' ? 'ลบ' : 'วาด'}</button>`) + '</div>';
     });
     h += '</div>';
-    ['ฟาร์ม', 'เมือง', 'ตกแต่ง'].forEach((cat) => {
+    ['ฟาร์ม', 'เมือง', 'บริการรัฐ', 'ชุมชน', 'ตกแต่ง'].forEach((cat) => {
       h += `<div class="sub">${cat}</div><div class="list">`;
       D.shop.filter((it) => it.cat === cat).forEach((it) => {
         const locked = S.level < it.level;
@@ -626,11 +874,69 @@
     food: ['อาหาร', 'คนที่มาซื้อวันนี้ได้อาหารครบไหม', 'ของชาวนายังไม่พอ เอาผลผลิตจากโกดังไปวางขายที่ตลาด หรือวาดโซนเกษตร (สีเขียว) เพิ่ม ให้ชาวนาบุกเบิกที่นา (คนละ 1 ชิ้นต่อวัน ขาย 3 ชนิดขึ้นไปได้โบนัส)'],
     tax: ['ภาษี', 'ภาษียิ่งสูงชาวเมืองยิ่งไม่พอใจ', 'ลดภาษีลงถ้าชาวเมืองเริ่มบ่น'],
     beauty: ['ความสวย', 'ดอกไม้ ม้านั่ง ต้นไม้ที่ปลูก', 'ซื้อของตกแต่งจากร้านค้า ยิ่งคนเยอะยิ่งต้องแต่งเยอะ'],
-    water: ['น้ำสะอาด', 'บ่อน้ำ 1 บ่อพอสำหรับ ' + D.town.wellServes + ' คน', 'สร้างบ่อน้ำเพิ่มเมื่อประชากรเยอะขึ้น'],
+    water: ['น้ำสะอาด', 'บ่อน้ำ 1 บ่อพอสำหรับ ' + D.town.wellServes + ' คน · บ้านในวงหอถังประปาใช้น้ำประปา', 'สร้างบ่อน้ำเพิ่ม หรือสร้างหอถังประปา (เลเวล 3) ใกล้บ้าน · โรงผลิตน้ำประปา (เลเวล 6) ส่งน้ำได้ทั้งเมือง'],
+    safety: ['ความปลอดภัย', 'มีขโมยขึ้นบ้านหรือไฟไหม้บ้างไหม', 'สร้างป้อมตำรวจใกล้บ้านและตลาด เปิด อปพร. ด้านล่าง และลดคนว่างงาน (ว่างงานเยอะ ขโมยเยอะ)'],
+    clean: ['ความสะอาด', 'มีกองขยะทิ้งไว้ในเมืองไหม', 'สร้างธนาคารขยะใกล้บ้าน (กองขยะในวงถูกเก็บทุกเช้า) หรือแตะกองขยะเพื่อจ้างคนเก็บ'],
     price: ['ค่าครองชีพ', 'ราคาอาหารในตลาดแพงกว่าปกติไหม', 'เอาของจากโกดังไปวางขายตอนของขาดตลาด ราคาจะลดลงไม่เกินราคาปกติ'],
     farm: ['รายได้ชาวนา', 'ชาวนาขายผลผลิตแล้วได้กำไรไหม', 'สร้างกระดานราคากลาง/สหกรณ์ หรือเปิดรับซื้อผลผลิตส่วนเกินที่ตลาด'],
     jobs: ['งาน', 'คนวัยทำงานมีงานทำไหม', 'สร้างงานเพิ่ม: วาดโซนเกษตรให้คนมาทำนา สร้างสหกรณ์ หรือวาดโซนอุตสาหกรรมให้นักลงทุนมาสร้างโรงสี'],
+    housing: ['ที่อยู่อาศัย', 'ลูกที่โตแล้วมีบ้านของตัวเองไหม', 'วาดโซนที่อยู่อาศัย (สีเหลือง) ติดถนนเพิ่ม ลูกที่โตแล้วจะแยกไปสร้างบ้านเอง หรือซ่อมบ้านร้างก่อน'],
+    leisure: ['ที่พักผ่อน', 'บ้านอยู่ใกล้สวน สนามเด็กเล่น วัด หรือสนามฟุตบอลไหม', 'สร้างสนามเด็กเล่น (เลเวล 3) สวนสาธารณะและวัด (เลเวล 5) สนามฟุตบอล (เลเวล 6) ใกล้บ้าน'],
+    edu: ['การศึกษา', 'เด็ก ๆ ได้ไปโรงเรียนไหม', 'สร้างโรงเรียนให้บ้านที่มีเด็กอยู่ในวงสีเขียว เด็กที่ได้เรียนโตขึ้นจะจ่ายภาษีมากขึ้น'],
+    clothing: ['เครื่องนุ่งห่ม', 'ชาวเมืองมีเสื้อผ้าใหม่ใส่ไหม', 'ต้องมีโรงทอผ้า: วาดโซนอุตสาหกรรม (สีม่วง) ติดถนน นักลงทุนจะมาสร้างเอง · ฝ้ายไม่พอ ปลูกฝ้ายแล้วเอาไปวางที่ตลาด หรือวาดโซนเกษตรเพิ่มให้ชาวนาปลูก'],
+    health: ['สุขภาพ', 'ชาวเมืองป่วยกันมากไหม', 'สร้าง รพ.สต. ติดถนนใกล้บ้าน เปิด อสม. ด้านล่าง ให้อาหารและน้ำพอ และอย่าให้บ้านอยู่ใกล้โรงสี'],
   };
+  // หมวดความพอใจในศาลาว่าการ (หัวข้อที่ยังไม่ปลดล็อกจะยังไม่โชว์)
+  const FGROUPS = [
+    ['ปัจจัย 4', 'ของจำเป็นที่ทุกคนต้องมี', ['food', 'clothing', 'housing', 'health']],
+    ['บริการรัฐ', 'สิ่งที่เมืองต้องจัดให้', ['water', 'safety', 'clean']],
+    ['เศรษฐกิจ', 'งาน รายได้ และค่าครองชีพ', ['jobs', 'tax', 'price', 'farm']],
+    ['ชีวิตดี', 'ทำให้เมืองน่าอยู่', ['beauty', 'leisure', 'edu']],
+  ];
+  // น้ำ / ความปลอดภัย / ความสะอาด: ตัวเลขจริงตอนนี้
+  const liveHomes = () => G.houses().filter((o) => !o.abandoned);
+  function waterLine() {
+    const homes = liveHomes(), wells = G.S.objects.filter((o) => o.type === 'well').length;
+    const piped = homes.filter(G.tapWater).length;
+    return `<small class="flive">บ่อน้ำ ${wells} บ่อ (พอ ${wells * D.town.wellServes} คน)${piped ? ` · บ้านใช้น้ำประปา ${piped}/${homes.length} หลัง` : ''} · ชาวเมือง ${G.pop()} คน</small>`;
+  }
+  function safetyLine() {
+    const t = G.S.town, SC = D.safety;
+    const crimes = (t.crimes || []).filter((c) => c.day > t.day - SC.days).length;
+    const burns = (t.burns || []).filter((c) => c.day > t.day - SC.burntDays).length;
+    const homes = liveHomes();
+    const guarded = homes.filter((h) => G.policeGuard(h.x, h.y) < 1).length;
+    const vol = [];
+    if (G.services('firestation').length) vol.push('มีสถานีดับเพลิง');
+    else if (t.apor) vol.push('มี อปพร. ช่วยดับไฟ');
+    return `<small class="flive">${SC.days} วันที่ผ่านมา ขโมยขึ้น ${crimes} ครั้ง${burns ? ` · บ้านไฟไหม้ ${burns} หลัง` : ''} · ตำรวจดูแลบ้าน ${guarded}/${homes.length} หลัง${vol.length ? ' · ' + vol.join(' ') : ''}</small>`;
+  }
+  function cleanLine() {
+    const piles = G.S.objects.filter((o) => o.type === 'trash').length;
+    const homes = liveHomes();
+    const served = homes.filter((h) => G.trashLeft(h) < 1).length;
+    return `<small class="flive">กองขยะในเมือง ${piles} กอง · บ้านที่มีคนเก็บขยะ ${served}/${homes.length} หลัง</small>`;
+  }
+  // เครื่องนุ่งห่ม: ใครมีเสื้อผ้าใหม่ เสื้อผ้าในตลาด โรงทอผ้า
+  function clothLine() {
+    const res = G.residents(), CL = D.cloth, t = G.S.town;
+    const fresh = res.filter((c) => G.clothAge(c) < CL.every).length;
+    const tx = G.textiles(true), ready = G.textiles();
+    const cb = t.cbuys || [];
+    let s = `มีเสื้อผ้าใหม่ ${fresh}/${res.length} คน · เสื้อผ้าในตลาด ${G.clothStock()} ชุด`;
+    if (cb.length) s += ` · วันนี้มีคนจะไปซื้อ ${cb.length} คน (ได้แล้ว ${t.clothSold || 0})`;
+    s += !tx.length ? ' · ยังไม่มีโรงทอผ้า' : ready.length < tx.length ? ' · โรงทอผ้ากำลังสร้าง' : ` · โรงทอผ้า ${tx.length} แห่ง`;
+    return `<small class="flive">${s}</small>`;
+  }
+  // สุขภาพ: ป่วยกี่คน ใครดูแล และค่าดูแลบริการ
+  function healthLine() {
+    const L = G.sickList(), homes = G.houses().filter((o) => !o.abandoned);
+    const hosp = L.filter((c) => c.care === 'hospital').length;
+    let s = L.length ? `วันนี้ป่วย ${L.length} คน${hosp ? ' (อยู่โรงพยาบาล ' + hosp + ')' : ''} หยุดงานอยู่` : 'วันนี้ไม่มีใครป่วย';
+    if (G.services('hospital').length) s += ' · โรงพยาบาลดูแลทั้งเมือง';
+    else if (homes.length) s += ` · บ้านที่ รพ.สต. ดูแล ${homes.filter((h) => G.coveredBy('clinic', h.x, h.y)).length}/${homes.length} หลัง`;
+    return `<small class="flive">${s}</small>`;
+  }
   // งาน: มีงาน/ว่างงาน และที่ทำงานแต่ละแห่ง (ตำแหน่งที่มีคน/ทั้งหมด)
   function jobsLine() {
     const js = G.jobStats();
@@ -663,8 +969,12 @@
       `<div><img src="${icon('sun')}" alt=""><b>${t.day}</b><small>วันที่</small></div></div>`;
     h += `<p class="flowline">โซนบ้าน ${zst.res} ช่อง (ว่างพร้อมสร้าง ${zst.resFree}${zst.resNoRoad ? ' · ถนนยังไม่ถึง ' + zst.resNoRoad : ''}) · โซนเกษตร ${zst.farm} ช่อง${zst.ind ? ' · โซนอุตสาหกรรม ' + zst.ind + ' ช่อง' : ''}</p>`;
     if (!zst.resFree) h += `<p class="hint warnline">${zst.resNoRoad ? 'โซนที่อยู่อาศัยที่ถนนไปถึงเต็มแล้ว สร้างถนนไปถึงโซนที่วาดไว้ หรือวาดโซนสีเหลืองติดถนนเพิ่ม' : 'โซนที่อยู่อาศัยเต็มแล้ว ครอบครัวใหม่จะย้ายมาไม่ได้ วาดโซนสีเหลืองติดถนนเพิ่มที่ร้านค้า > ผังเมือง'}</p>`;
-    h += '<div class="sub">ชาวเมืองพอใจแค่ไหน</div><div class="factors">';
-    ['food', 'jobs', 'tax', 'beauty', 'water', 'price', 'farm'].forEach((k) => {
+    h += '<div class="sub">ชาวเมืองพอใจแค่ไหน</div>';
+    FGROUPS.forEach(([gname, gsub, keys]) => {
+     keys = keys.filter((k) => G.factorOn(k));
+     if (!keys.length) return;
+     h += `<div class="fgroup"><b>${gname}</b><small>${gsub}</small></div><div class="factors">`;
+     keys.forEach((k) => {
       const v = f[k];
       const cls = v >= 70 ? 'good' : v >= 40 ? 'mid' : 'bad';
       // อาหาร: บอกตัวเลขจริงของวันนี้ ให้เห็นว่าทำไมคะแนนขยับเองระหว่างวัน
@@ -676,29 +986,66 @@
           : `<small class="flive">ยังไม่มีใครมาซื้อ · ตอนนี้ตลาดมีของ ${G.goodsCount()} ชิ้น สำหรับ ${G.pop()} คน</small>`;
       }
       if (k === 'jobs') live = jobsLine();
+      if (k === 'health') live = healthLine();
+      if (k === 'water') live = waterLine();
+      if (k === 'safety') live = safetyLine();
+      if (k === 'clean') live = cleanLine();
+      if (k === 'housing') { const w = G.waitingHome().length, fr = G.zoneStats().resFree; live = `<small class="flive">${w ? `ลูกที่โตแล้วรอบ้านของตัวเอง ${w} คน` : 'ทุกคนมีบ้านแล้ว'} · ที่ว่างในโซนบ้าน ${fr} ช่อง</small>`; }
+      if (k === 'leisure') { const hs = G.houses().filter((o) => !o.abandoned); live = `<small class="flive">บ้านที่มีที่พักผ่อนใกล้ ๆ ${hs.filter(G.leisureOf).length}/${hs.length} หลัง${G.festivalToday() ? ' · วันนี้มีงานวัด!' : ''}</small>`; }
+      if (k === 'clothing') live = clothLine();
+      if (k === 'edu') { const kids = G.residents().filter((c) => c.kid); live = `<small class="flive">เด็ก ${kids.length} คน ได้ไปโรงเรียน ${kids.filter(G.inSchool).length} คน${G.services('college').length ? ' · มีวิทยาลัย ทุกคนมีความรู้' : ''}</small>`; }
       if (k === 'beauty') {
         const sm = G.smokyHouses().length;
         if (sm) live = `<small class="flive">บ้าน ${sm} หลังอยู่ใกล้โรงสี โดนควัน ความสวยลดลง</small>`;
       }
       h += `<div class="fac"><div class="fhead"><b>${FACT[k][0]}</b><small>${FACT[k][1]}</small><span class="fval ${cls}">${v}</span></div>` +
         `<div class="fbar"><div class="${cls}" style="width:${v}%"></div></div>` + live + (v < 60 ? `<small class="ftip">${FACT[k][2]}</small>` : '') + '</div>';
+     });
+     h += '</div>';
     });
-    h += '</div><div class="sub">อัตราภาษี (เก็บตอนจบวัน)</div><div class="taxrow">';
+    if (S.level >= D.health.osmLevel) {
+      // อาสาสมัคร: เปิด/ปิดได้ จ่ายค่าตอบแทนรายวัน
+      const VOL = [
+        ['osm', 'อสม.', 'อาสาสมัครสาธารณสุข', D.health.osmLevel, D.health.osmCost, !!t.osm,
+          `เดินดูแลทุกบ้านทั้งเมือง ป่วยน้อยลง หายใน ${D.health.days.osm} วัน (ไม่มีใครดูแลหายใน ${D.health.days.none} วัน)`],
+        ['apor', 'อปพร.', 'อาสาสมัครป้องกันภัยฝ่ายพลเรือน', D.safety.aporLevel, D.safety.aporCost, !!t.apor,
+          `เกิดไฟไหม้ อปพร. วิ่งไปช่วยดับภายใน ${D.safety.aporSec} วินาที ไม่ต้องรอให้คุณแตะ`],
+      ];
+      h += '<div class="sub">อาสาสมัคร <small class="soft">จ่ายค่าตอบแทนรายวัน</small></div><div class="list">';
+      VOL.forEach(([k, name, full, lv, cost, on, desc]) => {
+        const locked = S.level < lv;
+        h += `<div class="card row ${locked ? 'locked' : ''}"><img class="big" src="${icon(k)}" alt=""><div class="grow1"><b>${name} <small class="soft">${full}</small></b><small>${desc} · วันละ ${cost} เหรียญ</small></div>` +
+          (locked ? `<span class="lvtag">Lv.${lv}</span>` : `<button class="btn ${on ? 'green' : 'ghost'} sm" data-vol="${k}">${on ? 'เปิดอยู่' : 'ปิดอยู่'}</button>`) + '</div>';
+      });
+      h += '</div>';
+    }
+    h += '<div class="sub">อัตราภาษี (เก็บตอนจบวัน)</div><div class="taxrow">';
     TCc.taxLevels.forEach((lv, i) => {
       h += `<button class="tax ${t.tax === i ? 'on' : ''}" data-tax="${i}"><b>${lv.name}</b><small>${lv.coins}/คนทำงาน/วัน</small></button>`;
     });
-    const wk = G.jobStats().workers;
-    h += `</div><p class="hint">เก็บจากคนมีงานทำ ${wk} คน · รายได้ภาษีต่อวันตอนนี้ ≈ ${G.protesting() ? 0 : wk * TCc.taxLevels[t.tax].coins} เหรียญ</p>`;
+    const jst = G.jobStats(), wk = G.taxUnits();
+    const svc = G.serviceUpkeep();
+    h += `</div><p class="hint">เก็บจากคนที่ทำงานอยู่ ${jst.working} คน${jst.sick ? ' (ป่วยหยุดงาน ' + jst.sick + ' คน)' : ''} · รายได้ภาษีต่อวันตอนนี้ ≈ ${G.protesting() ? 0 : Math.round(wk * TCc.taxLevels[t.tax].coins)} เหรียญ${svc ? ' · ค่าดูแลบริการรัฐ ' + svc + '/วัน' : ''}</p>`;
     if (t.report) {
       const r = t.report;
       const ec = r.econ;
       const econLine = ec ? ` · ค่าครองชีพ ${Math.round(ec.cpi * 100)}% ของปกติ` + (ec.farmers ? ` · ชาวนากำไรเฉลี่ย ${ec.avgProfit >= 0 ? '+' : ''}${Math.round(ec.avgProfit)}` : '') + (ec.upkeep ? ` · ค่าดูแล -${ec.upkeep}` : '') : '';
-      h += `<div class="sub">สรุปเมื่อวาน (วันที่ ${r.day})</div><div class="card report">ขายอาหารได้ ${r.sold}/${r.demand} ชิ้น · ภาษี ${r.protest ? 'ไม่ได้ (ประท้วง)' : '+' + r.tax}${econLine}` +
+      h += `<div class="sub">สรุปเมื่อวาน (วันที่ ${r.day})</div><div class="card report">ขายอาหารได้ ${r.sold}/${r.demand} ชิ้น${r.cloth ? ` · เสื้อผ้า ${r.cloth.sold}/${r.cloth.want} ชุด` : ''} · ภาษี ${r.protest ? 'ไม่ได้ (ประท้วง)' : '+' + r.tax}${econLine}${r.sick ? ' · ป่วยหยุดงาน ' + r.sick + ' คน' : ''}${r.svc ? ' · ค่าดูแลบริการรัฐ -' + r.svc : ''}` +
         (r.events.length ? '<ul>' + r.events.map((e) => `<li>${e.text}</li>`).join('') + '</ul>' : '') + '</div>';
     }
     body.innerHTML = h;
     body.querySelectorAll('[data-tax]').forEach((b) => {
       b.onclick = () => { FC.A.click(); G.setTax(+b.dataset.tax); };
+    });
+    body.querySelectorAll('[data-vol]').forEach((b) => {
+      b.onclick = () => {
+        FC.A.click();
+        const k = b.dataset.vol, on = !G.S.town[k];
+        if (k === 'osm') G.setOsm(on); else G.setApor(on);
+        UI.toast(k === 'osm' ? (on ? 'เปิด อสม. แล้ว ชาวเมืองป่วยน้อยลง หายเร็วขึ้น' : 'ปิด อสม. แล้ว')
+          : (on ? 'เปิด อปพร. แล้ว ถ้าไฟไหม้จะมีคนไปช่วยดับเอง' : 'ปิด อปพร. แล้ว'));
+        G.markDirty();
+      };
     });
   }
 
@@ -725,7 +1072,7 @@
     const f = G.factors();
     // ของในตลาดมาจาก 2 ทาง: ชาวนาเอาผลผลิตมาขายเองทุกเช้า + ของที่คุณเอามาวางจากโกดัง
     const EE = E(), hasFarm = S.objects.some((o) => o.type === 'plot');
-    const fS = EE.cropsOf(S, D).reduce((a, c) => a + EE.farmerStock(S, c), 0), mS = G.marketStock();
+    const fS = EE.foodOf(S, D).reduce((a, c) => a + EE.farmerStock(S, c), 0), mS = G.marketStock();
     const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
     const arrow = (flip) => `<svg class="arr" viewBox="0 0 20 20"><path d="${flip ? 'M18 10H5M10 4l-6 6 6 6' : 'M2 10h13M10 4l6 6-6 6'}"/></svg>`;
     let h = '<div class="flow">' +
@@ -753,7 +1100,8 @@
         if (!q) { FC.A.err(); UI.toast('ชั้นวางเต็มแล้ว', 'warn'); return; }
         FC.A.plant();
         // บอกให้ชัดว่าทำไมของอาจยังไม่ขาย
-        if (E().farmerStock(G.S, id) > 0) UI.toast(`ชาวนามี${D.crops[id].name}ขายอยู่ ของคุณจะขายเมื่อของชาวนาหมด`);
+        if (!E().isFood(D, id)) UI.toast(G.textiles().length ? `วาง${D.crops[id].name}แล้ว โรงทอผ้าจะมารับซื้อตอนเช้าถ้าของชาวนาไม่พอ` : `วาง${D.crops[id].name}แล้ว แต่ยังไม่มีโรงทอผ้ามารับซื้อ (ชาวเมืองไม่กินฝ้าย)`);
+        else if (E().farmerStock(G.S, id) > 0) UI.toast(`ชาวนามี${D.crops[id].name}ขายอยู่ ของคุณจะขายเมื่อของชาวนาหมด`);
       };
     });
     body.querySelectorAll('[data-floor]').forEach((b) => { b.onclick = () => { FC.A.click(); G.setFloor(+b.dataset.floor); }; });
@@ -771,12 +1119,21 @@
       const m = p / p0;
       const cls = m >= 1.3 ? 'hot' : m <= 0.75 ? 'cool' : '';
       const fS = EE.farmerStock(S, c), sS = EE.stateStock(S, c), plan = e.plan[c] || 0;
-      h += `<div class="prow"><img src="${icon(c)}" alt=""><div class="pname"><b>${D.crops[c].name}</b><small>ปกติ ${EE.unit(p0)}</small></div>` +
+      const fiber = !EE.isFood(D, c);
+      h += `<div class="prow"><img src="${icon(c)}" alt=""><div class="pname"><b>${D.crops[c].name}</b><small>${fiber ? 'ขายโรงทอผ้า · ' : ''}ปกติ ${EE.unit(p0)}</small></div>` +
         `<div class="pnow ${cls}"><b>${EE.unit(p)}</b><small class="${ch > 0.04 ? 'up' : ch < -0.04 ? 'down' : ''}">${Math.abs(ch) > 0.04 ? (ch > 0 ? '▲ ' : '▼ ') + pct(ch) : 'คงที่'}</small></div>` +
         spark(hist, p, p0) +
         `<div class="pinfo"><span class="farm">ของชาวนา ${fS}</span><span class="mine">ของคุณ ${sS}</span><span>ปลูกวันนี้ ${plan} แปลง</span>` +
         (fc ? `<span class="fc">พรุ่งนี้ ~${EE.unit(fc[c])}</span>` : '') + '</div></div>';
     });
+    // เสื้อผ้าจากโรงทอผ้า (ราคาคงที่) (0.13)
+    if (G.clothOn()) {
+      const tx = G.textiles().length, cb = S.town.cbuys || [];
+      h += `<div class="prow"><img src="${icon('cloth')}" alt=""><div class="pname"><b>เสื้อผ้า</b><small>ของโรงทอผ้า</small></div>` +
+        `<div class="pnow"><b>${D.cloth.price}</b><small>ราคาคงที่</small></div><svg class="spark" viewBox="0 0 60 22"></svg>` +
+        `<div class="pinfo"><span class="farm">ในตลาด ${G.clothStock()} ชุด</span><span>วันนี้ขาย ${S.town.clothSold || 0}/${cb.length}</span>` +
+        `<span>${tx ? 'ทอวันนี้ ' + (e.wove || 0) + ' ชุด' : 'ยังไม่มีโรงทอผ้า'}</span></div></div>`;
+    }
     h += '</div>';
     const farming = S.objects.some((o) => o.type === 'plot');
     h += !farming
@@ -799,7 +1156,7 @@
     const vacant = plots.filter((p) => !p.owner).length;
     const coop = G.has('coop');
     let food = 0;
-    EE.cropsOf(S, D).forEach((c) => { food += (e.plan[c] || 0) * EE.yieldOf(D, c, coop); });
+    EE.foodOf(S, D).forEach((c) => { food += (e.plan[c] || 0) * EE.yieldOf(D, c, coop); });
     const pop = G.pop(), need = EE.plotsNeeded(S, D, pop, coop);
     let h = `<div class="mkhead three"><div><b>${fs.length}</b><small>ชาวนา</small></div><div><b>${plots.length}<small> / ~${Math.ceil(need)}</small></b><small>ที่ดินทำกิน / ที่พอเลี้ยงเมือง${vacant ? ' · ว่าง ' + vacant : ''}</small></div>` +
       `<div><b>~${Math.round(food)}<small> / ${pop}</small></b><small>ผลผลิตพรุ่งนี้ / ต้องการ (ชิ้น)</small></div></div>`;
@@ -858,7 +1215,7 @@
       });
       h += '</div>';
     }
-    h += '<p class="hint">เคล็ดลับ: วางของตอนของขาดตลาด (ราคาสีแดงในแท็บราคา) ขายได้ไวและราคาจะลดลงทันที</p>';
+    h += '<p class="hint">เคล็ดลับ: วางของตอนของขาดตลาด (ราคาสีแดงในแท็บราคา) ขายได้ไวและราคาจะลดลงทันที' + (G.clothOn() ? ' · ฝ้ายที่วางไว้ โรงทอผ้าจะรับซื้อตอนเช้า' : '') + '</p>';
     return h;
   }
 
@@ -915,6 +1272,32 @@
       if (!armed) { armed = true; rm.textContent = 'แตะอีกครั้ง: คนงานจะตกงาน และลบโซนตรงนี้'; return; }
       const r = G.removeObj(o);
       if (r.ok) { FC.A.pop(); FC.M.poof(o, ['#ffffff', '#b5533c', '#cfc8bb']); UI.closeBubble(); UI.toast('รื้อโรงสีแล้ว คนงานกลับไปหางานใหม่'); }
+    };
+  };
+
+  // ---------------- โรงทอผ้า (0.13) ----------------
+  UI.openTextileTip = function (o) {
+    const c = R.iso(o.x + 1, o.y + 1), clock = G.S.town.clock, e = G.S.econ || {};
+    let body;
+    if (o.b && o.b > clock) {
+      body = `<b>โรงทอผ้า (กำลังสร้าง)</b><small>นักลงทุนกำลังสร้าง อีก ${fmtTime(o.b - clock)}<br>เสร็จแล้วจะรับซื้อฝ้ายจากชาวนา และจ้างช่างทอผ้า ${D.jobs.textile.slots} คน</small>`;
+    } else {
+      const plan = G.clothPlan();
+      body = `<b>โรงทอผ้า</b><small>ช่างทอผ้า ${G.workersAt(o).length}/${D.jobs.textile.slots} คน (จ่ายภาษีทุกคน)<br>` +
+        `รับซื้อฝ้ายวันละไม่เกิน ${D.textile.buy} ชิ้น · ฝ้าย 1 ชิ้นทอได้ ${D.cloth.perCotton} ชุด` +
+        `<br>เช้านี้รับซื้อฝ้าย ${e.cottonIn || 0} ชิ้น ทอได้ ${e.wove || 0} ชุด · ราคาฝ้ายวันนี้ ${G.price('cotton')}` +
+        `<br>เสื้อผ้าในตลาด ${G.clothStock()} ชุด${plan.cottonWant ? ' · ยังต้องการฝ้ายอีก ~' + plan.cottonWant + ' ชิ้น' : ''}</small>` +
+        '<button class="btn ghost sm" id="rmTex">รื้อโรงทอผ้า</button>';
+    }
+    showBubble({ kind: 'obj', o, ax: c[0], ay: c[1] - 96 },
+      `<div class="tip"><img src="${icon('textile')}" alt=""><div class="tipbody">${body}</div></div>`);
+    const rm = $('rmTex');
+    if (!rm) return;
+    let armed = false;
+    rm.onclick = () => {
+      if (!armed) { armed = true; rm.textContent = 'แตะอีกครั้ง: ช่างทอผ้าจะตกงาน และลบโซนตรงนี้'; return; }
+      const r = G.removeObj(o);
+      if (r.ok) { FC.A.pop(); FC.M.poof(o, ['#ffffff', '#6a8fd6', '#f2efe6']); UI.closeBubble(); UI.toast('รื้อโรงทอผ้าแล้ว ช่างทอผ้ากลับไปหางานใหม่'); }
     };
   };
 
@@ -1000,6 +1383,11 @@
         h += '<div class="sub">ร้านค้ามีของใหม่</div><div class="unlocks">' + d.shop.map((s) =>
           `<div class="unl"><img src="${icon(s.id)}" alt=""><b>${s.name}</b></div>`).join('') + '</div>';
       }
+      if (d.level === D.cloth.level) {
+        h += '<div class="sub">ของใหม่ในเมือง</div><div class="unlocks">' +
+          `<div class="unl"><img src="${icon('textile')}" alt=""><b>โรงทอผ้า</b><small>นักลงทุนสร้างเอง</small></div>` +
+          `<div class="unl"><img src="${icon('cloth')}" alt=""><b>เครื่องนุ่งห่ม</b><small>ปัจจัย 4 ข้อใหม่</small></div></div>`;
+      }
       if (d.zones && d.zones.length) {
         h += '<div class="sub">ผังเมืองมีโซนใหม่</div><div class="unlocks">' + d.zones.map((k) =>
           `<div class="unl"><img src="${icon('zone_' + k)}" alt=""><b>${D.zones[k].name}</b></div>`).join('') + '</div>';
@@ -1021,7 +1409,7 @@
   let lastSlow = 0;
   UI.tick = function (t) {
     refreshHud();
-    if (bubble && bubble.kind === 'villager' && (bubble.v.state === 'home' || bubble.v.state === 'atwork')) UI.closeBubble();
+    if (bubble && bubble.kind === 'villager' && (bubble.v.state === 'home' || bubble.v.state === 'atwork' || bubble.v.state === 'hospital')) UI.closeBubble();
     if (bubble) {
       positionBubble();
       if (bubble.kind === 'grow') updateGrowTip();

@@ -39,6 +39,18 @@
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
     return (h >>> 0).toString(16).padStart(8, '0') + s.length.toString(36);
   };
+  // ลายนิ้วมือ "สิ่งที่ผู้เล่นทำ" (0.9.2): เงิน XP ของ แปลงที่ปลูก สิ่งก่อสร้าง ถนน โซน ภาษี นโยบาย
+  // ไม่นับสิ่งที่เดินเองตามเวลา (นาฬิกาเมือง ของในตลาด ลิ้นชักตลาด คำสั่งซื้อใหม่ ราคา ชาวเมือง
+  // และ stats เพราะ stats.sold นับเพิ่มเองทุกครั้งที่ชาวเมืองซื้ออาหาร)
+  // ใช้ตัดสินว่าตอนซ่อนหน้าควรอัปโหลดทันทีไหม และตอนเปิดเกมว่าเซฟในเครื่องมีอะไรที่ผู้เล่นทำค้างอยู่ไหม
+  C.core = function (s) {
+    if (!s || typeof s !== 'object') return '';
+    const objs = (Array.isArray(s.objects) ? s.objects : []).map((o) =>
+      o && o.type === 'field' ? ['f', o.x, o.y, o.crop || '', o.at || 0] : o ? [o.type, o.x, o.y, o.lvl || 0] : 0);
+    const t = s.town || {};
+    return C.hash(JSON.stringify([s.coins, s.xp, s.level, s.items, s.barnCap, s.barnUps, s.bought, objs,
+      s.paths || null, s.zones || null, t.tax, (s.econ && s.econ.floor) || 0]));
+  };
   // เกมใหม่ที่ยังแทบไม่ได้เล่น (ทิ้งได้ไม่เสียดาย)
   C.fresh = function (s) {
     if (!s || typeof s !== 'object') return true;
@@ -79,9 +91,11 @@
     if (!o.cloudSave || C.fresh(o.cloudSave)) return { kind: 'upload', base: cloud.rev };
     const link = o.link && o.link.uid === o.uid ? o.link : null;
     if (link) {
-      const pending = h !== link.h; // เล่นต่อในเครื่องนี้หลังเซฟขึ้นคลาวด์ครั้งล่าสุดหรือยัง
+      const pending = h !== link.h; // เซฟในเครื่องเปลี่ยนไปหลังเซฟขึ้นคลาวด์ครั้งล่าสุดไหม
       if (link.rev === cloud.rev) return pending ? { kind: 'upload', base: cloud.rev } : { kind: 'insync' };
-      if (link.rev < cloud.rev && !pending) return { kind: 'adopt' };
+      // เปลี่ยนแค่เวลาในเมืองที่เดินเอง (ผู้เล่นไม่ได้ทำอะไรเพิ่ม) ไม่นับว่าค้าง → ใช้ของอีกเครื่องได้เลย ไม่ต้องถาม
+      const acted = pending && !(link.c && C.core(o.local) === link.c);
+      if (link.rev < cloud.rev && !acted) return { kind: 'adopt' };
     }
     return { kind: 'ask' };
   };
@@ -107,6 +121,7 @@
   let state = 'guest';    // guest | boot | ok | saving | error | setup | conflict | newer | reload
   let bootP = null, plan = null, lateRes = null, started = false, late = false;
   let busy = false, lastOk = 0, fails = 0, nextAt = 0, conflictRow = null, acctBox = null, rejectWhy = '';
+  let lastCore = null;    // ลายนิ้วมือ "สิ่งที่ผู้เล่นทำ" ของเซฟที่อยู่บนคลาวด์ตอนนี้ (null = ไม่รู้)
   const sent = [];        // ลายนิ้วมือที่เพิ่งส่งขึ้นไป (เผื่อส่งสำเร็จแต่คำตอบหาย)
   const flash = [];       // ข้อความรอแสดงหลังเกมเริ่ม
   C.disabled = location.protocol === 'file:'; // เปิดจากไฟล์ในเครื่อง ล็อกอินไม่ได้ (Google ส่งกลับมาที่ file:// ไม่ได้)
@@ -145,7 +160,12 @@
   function loadSess() { const s = jget(KEY.auth); return s && s.rt ? s : null; }
   function saveSess(s) { sess = s; if (s) ls.set(KEY.auth, JSON.stringify(s)); else ls.del(KEY.auth); }
   const getLink = () => { const l = jget(KEY.link); return l && sess && l.uid === sess.uid ? l : null; };
-  const setLink = (rev, h) => ls.set(KEY.link, JSON.stringify({ uid: sess.uid, rev, h }));
+  const coreOf = (str) => { try { return C.core(JSON.parse(str)); } catch (e) { return null; } };
+  const setLink = (rev, h, str) => {
+    const c = str ? coreOf(str) : null;
+    if (c) lastCore = c;
+    ls.set(KEY.link, JSON.stringify(c ? { uid: sess.uid, rev, h, c } : { uid: sess.uid, rev, h }));
+  };
   function backup(from, str) {
     if (str) ls.set(KEY.backup, JSON.stringify({ at: Date.now(), from, uid: sess ? sess.uid : null, data: str }));
   }
@@ -316,7 +336,7 @@
   function adopt(row, localStr, local) {
     if (localStr && !C.fresh(local) && C.hash(localStr) !== row.hash) backup('local', localStr);
     ls.set(SAVE(), row.data);
-    setLink(row.rev, C.hash(row.data));
+    setLink(row.rev, C.hash(row.data), row.data);
     lastOk = Date.parse(row.updated_at) || Date.now();
     plan = { kind: 'adopted', row };
   }
@@ -324,9 +344,9 @@
   // ---------------- หลังเกมเริ่ม ----------------
   C.start = function () {
     started = true;
-    window.addEventListener('pagehide', () => { sync({ keepalive: true }); });
+    window.addEventListener('pagehide', () => { sync({ keepalive: true }); }); // ปิดหน้า/ออกจากหน้า: ส่งรอบสุดท้ายเสมอ
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) sync({ keepalive: true });
+      if (document.hidden) onHide();
       else if (sess && Date.now() >= nextAt) sync();
     });
     setInterval(() => { if (sess && !document.hidden && Date.now() >= nextAt) sync(); }, 5000);
@@ -349,9 +369,15 @@
     if (k === 'setup') { setState('setup'); note('ยังเซฟขึ้นคลาวด์ไม่ได้: ระบบเซฟออนไลน์ยังตั้งค่าไม่เสร็จ เกมยังเซฟในเครื่องนี้ตามปกติ', 'warn'); return; }
     if (k === 'newer') { setState('newer'); note('บัญชีนี้มีเซฟจากเกมรุ่นใหม่กว่า รีเฟรชหน้าเพื่ออัปเดตเกมก่อนนะ (ระหว่างนี้ยังไม่เซฟขึ้นคลาวด์)', 'warn'); return; }
     if (k === 'offline') { setState('error'); nextAt = Date.now() + 20000; return; }
-    if (k === 'adopted') { setState('ok'); note('โหลดเมืองของคุณจากคลาวด์แล้ว · ' + who()); return; }
+    if (k === 'adopted') {
+      setState('ok');
+      note('โหลดเมืองของคุณจากคลาวด์แล้ว · ' + who());
+      nextAt = Date.now() + CFG.every * 1000; // เพิ่งได้เมืองจากคลาวด์มา ไม่ต้องรีบส่งกลับ รอรอบปกติ
+      return;
+    }
     if (k === 'insync') {
-      setLink(p.row.rev, C.hash(p.localStr || ls.get(SAVE())));
+      const str = p.localStr || ls.get(SAVE());
+      setLink(p.row.rev, C.hash(str), p.row.hash === C.hash(str) ? str : null);
       lastOk = Date.parse(p.row.updated_at) || Date.now();
       setState('ok');
       if (C.fromLogin) note('เข้าสู่ระบบแล้ว · ' + who());
@@ -376,6 +402,14 @@
   }
 
   // ---------------- อัปโหลดระหว่างเล่น ----------------
+  // ซ่อนหน้า (สลับแท็บ/แอป พับจอ): อัปโหลดทันทีเฉพาะเมื่อผู้เล่นทำอะไรไปตั้งแต่อัปโหลดครั้งก่อน
+  // ถ้าแค่เวลาในเมืองเดิน ให้รอรอบปกติ (นาทีละครั้ง) → สลับไปมาถี่ ๆ ไม่ทำให้อัปโหลดถี่ (0.9.2)
+  function onHide() {
+    if (!started || !sess || !sess.uid) return;
+    try { FC.G.save(); } catch (e) { /* ignore */ }
+    const c = coreOf(ls.get(SAVE()));
+    if (!c || c !== lastCore || Date.now() >= nextAt) sync({ keepalive: true });
+  }
   async function sync(opt) {
     opt = opt || {};
     if (!started || !sess || !sess.uid || busy || state === 'reload') return;
@@ -385,7 +419,12 @@
     if (!str || str[0] !== '{') return;
     const link = getLink();
     const h = C.hash(str);
-    if (opt.base == null && link && link.h === h) { nextAt = Date.now() + CFG.every * 1000; if (state !== 'ok') setState('ok'); return; }
+    if (opt.base == null && link && link.h === h) {
+      if (lastCore === null) lastCore = link.c || coreOf(str);
+      nextAt = Date.now() + CFG.every * 1000;
+      if (state !== 'ok') setState('ok');
+      return;
+    }
     const base = opt.base != null ? opt.base : link ? link.rev : 0;
     busy = true;
     setState('saving');
@@ -395,7 +434,7 @@
       if (r.auth && sess) { sess.exp = 0; r = await put(str, base, opt.keepalive, bh); }
       if (r.conflict) r = await resolve(str, h, base, bh);
       if (r.ok) {
-        setLink(r.rev, r.h);
+        setLink(r.rev, r.h, str);
         lastOk = r.at;
         fails = 0;
         nextAt = Date.now() + CFG.every * 1000;
@@ -578,7 +617,7 @@
       setState('reload');
       FC.G.lockSave();                       // กันเกมเซฟทับก่อนรีเฟรช
       ls.set(SAVE(), row.data);
-      setLink(row.rev, C.hash(row.data));
+      setLink(row.rev, C.hash(row.data), row.data);
       location.reload();
       return;
     }

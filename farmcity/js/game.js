@@ -24,7 +24,7 @@
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2 };
+  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2 };
   G.size = (type) => SIZES[type] || 1;
   G.isPath = (x, y) => pathSet.has(x + ',' + y);
   G.inMap = (x, y) => x >= 0 && y >= 0 && x < D.MAP_W && y < D.MAP_H;
@@ -222,13 +222,29 @@
   function addCitizen(s, p, home) {
     if (!p) {
       const free = D.people.filter((q) => !s.usedNames.includes(q.name));
-      p = free.length ? pick(free) : pick(D.people);
+      p = free.length ? pick(free) : newPerson(s, false);
     }
     s.usedNames.push(p.name);
     const c = { id: s.nextId++, name: p.name, face: p.face, kid: !!p.kid, shirt: pick(D.shirts), home };
+    if (s.town && s.level >= D.cloth.level) c.cloth = s.town.day; // คนมาใหม่/เด็กเกิดใหม่มีเสื้อผ้าใหม่ติดตัวมา (0.13)
     s.citizens.push(c);
     return c;
   }
+
+  // ชื่อใหม่ที่ยังไม่ซ้ำ (เด็กเกิดใหม่ / คู่แต่งงาน / ชื่อหลักใช้หมดแล้ว)
+  function newPerson(s, kid) {
+    const used = new Set(s.usedNames);
+    const pool = kid ? D.babyNames : D.adultNames.concat(D.people.filter((q) => !q.kid).map((q) => q.name));
+    let name = shuffle(pool.slice()).find((n) => !used.has(n));
+    if (!name) {
+      const base = pick(pool);
+      let k = 2;
+      while (used.has(base + ' ' + k)) k++;
+      name = base + ' ' + k;
+    }
+    return { name, face: pick(kid ? [2, 3] : [0, 1, 4, 5, 6, 7]), kid: !!kid };
+  }
+  G.newPerson = (kid) => newPerson(S, kid);
 
   let zoneArr = [];
   function rebuild() {
@@ -328,6 +344,7 @@
       G.paintZone('farm', D.layout.farmZone.filter(([x, y]) => G.objAt(x, y) ? G.objAt(x, y).type !== 'plot' : true));
     }
     G.grantFarmland();
+    clothInit();
     if (!S.town.buys.length && S.town.time === 0) scheduleBuys();
     econStart();
     assignJobs();
@@ -439,7 +456,21 @@
       }
     if (type === 'lot' && !G.nextToRoad(x, y)) return false;
     if (type === 'plot' && !G.nextToRoad(x, y) && !G.nextToPlot(x, y)) return false;
+    if (D.services[type] && !G.touchesRoad(type, x, y)) return false; // อาคารบริการต้องมีถนนเข้าถึง
+    if (type === 'waterplant' && !G.nearPond(x, y, n, D.water.plantNear)) return false; // ต้องสูบน้ำจากบึง
     return true;
+  };
+  // มีบึงน้ำอยู่ห่างอาคาร n×n ที่ (x, y) ไม่เกิน r ช่องไหม
+  G.nearPond = function (x, y, n, r) {
+    for (let i = x - r; i < x + n + r; i++) for (let j = y - r; j < y + n + r; j++) if (G.isPond(i, j)) return true;
+    return false;
+  };
+  // อาคารขนาด n×n ที่ (x, y) มีถนนติดอย่างน้อยหนึ่งด้านไหม
+  G.touchesRoad = function (type, x, y) {
+    const n = G.size(type);
+    for (let i = 0; i < n; i++)
+      if (G.isPath(x + i, y - 1) || G.isPath(x + i, y + n) || G.isPath(x - 1, y + i) || G.isPath(x + n, y + i)) return true;
+    return false;
   };
   G.nextToPlot = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const o = G.objAt(x + dx, y + dy); return !!o && o.type === 'plot'; });
   G.has = (type) => S.objects.some((o) => o.type === type);
@@ -466,7 +497,7 @@
     if (kind === 'erase') return !!z && (!o || wild(o));
     if (z === kind) return false;
     if (!o || wild(o)) return true;
-    return (kind === 'res' && o.type === 'house') || (kind === 'farm' && o.type === 'plot') || (kind === 'ind' && o.type === 'mill');
+    return (kind === 'res' && o.type === 'house') || (kind === 'farm' && o.type === 'plot') || (kind === 'ind' && (o.type === 'mill' || o.type === 'textile'));
   };
   G.zoneUnlocked = (kind) => kind === 'erase' || S.level >= D.zones[kind].level;
   G.paintZone = function (kind, cells) {
@@ -617,6 +648,11 @@
     if (G.soldOut(id)) return { ok: false, msg: 'มีได้แห่งเดียวในเมือง' };
     if (!G.canPlace(id, x, y)) {
       const free = G.isLand(x, y) && !G.objAt(x, y) && !G.isPath(x, y);
+      const n = G.size(id);
+      let roomy = true;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (!G.isLand(x + i, y + j) || G.objAt(x + i, y + j) || G.isPath(x + i, y + j)) roomy = false;
+      if (id === 'waterplant' && roomy && G.touchesRoad(id, x, y)) return { ok: false, msg: 'โรงผลิตน้ำประปาต้องอยู่ใกล้บึงน้ำ (ห่างไม่เกิน ' + D.water.plantNear + ' ช่อง) จะได้สูบน้ำมาทำประปา' };
+      if (D.services[id] && roomy) return { ok: false, msg: G.shopItem(id).name + 'ต้องอยู่ติดถนน คนจะได้เดินทางไปได้' };
       const why = id === 'lot' && free ? 'ที่ดินสร้างบ้านต้องติดถนน'
         : id === 'plot' && free ? 'ที่ดินทำกินต้องติดถนน หรือติดที่ดินทำกินแปลงอื่น'
         : !G.isLand(x, y) ? 'ต้องวางบนพื้นดินของเกาะ' : 'วางตรงนี้ไม่ได้ มีของวางอยู่แล้ว';
@@ -638,6 +674,7 @@
     S.objects.push(o);
     rebuild();
     if (D.jobs[id]) assignJobs();
+    if (D.services[id]) refreshCare();
     emit('place', { o, price });
     return { ok: true, o };
   };
@@ -652,8 +689,8 @@
       const f = S.citizens.find((c) => c.id === o.owner);
       if (f && !E.plotsOf(S, f.id).length) f.job = null; // ไม่เหลือที่ดินแล้ว
     }
-    if (o.type === 'mill') {
-      // รื้อโรงสี: ลบโซนอุตสาหกรรมตรงนั้นด้วย นักลงทุนจะได้ไม่มาสร้างซ้ำ · คนงานกลับไปว่างงาน
+    if (o.type === 'mill' || o.type === 'textile') {
+      // รื้อโรงสี/โรงทอผ้า: ลบโซนอุตสาหกรรมตรงนั้นด้วย นักลงทุนจะได้ไม่มาสร้างซ้ำ · คนงานกลับไปว่างงาน
       for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) delete S.zones[(o.x + i) + ',' + (o.y + j)];
     }
     rebuild();
@@ -758,26 +795,38 @@
     t.buys.sort((a, b) => a.t - b.t);
     t.sold = 0;
     t.kinds = [];
+    // เสื้อผ้า (0.13): คนที่เสื้อผ้าเก่าครบรอบแล้วไปซื้อใหม่ที่ตลาด (เวลาไม่ชนกับตอนไปซื้ออาหาร)
+    clothInit();
+    t.cbuys = !G.clothOn() ? [] : G.residents().filter((c) => G.clothAge(c) >= CL.every).map((c) => {
+      const fb = t.buys.find((q) => q.cid === c.id);
+      let at = Math.round(D.DAY_LEN * (0.15 + Math.random() * 0.7));
+      if (fb && Math.abs(fb.t - at) < 20) at = fb.t + (fb.t < D.DAY_LEN * 0.5 ? 25 : -25);
+      return { cid: c.id, t: at, done: false };
+    }).sort((a, b) => a.t - b.t);
+    t.clothSold = 0;
+    t.clothMiss = 0;
   }
 
   // ชาวเมืองซื้ออาหาร: ราคาลอยตัวตามของที่มี ซื้อของชาวนาก่อน ของรัฐเติมส่วนที่ขาด (ดู econ.js)
   function doBuy(b) {
     const t = T();
     const r = E.buy(S, D);
-    if (!r) { emit('nobuy', { cid: b.cid }); return; }
+    const who = S.citizens.find((c) => c.id === b.cid);
+    if (!r) { if (who) who.hungry = t.day; emit('nobuy', { cid: b.cid }); return; }
     t.till = (t.till || 0) + r.toTill; // เงินขายของรัฐ + ค่าแผงจากชาวนา รออยู่ที่ตลาด ให้ผู้เล่นแตะเก็บ
     t.sold++;
     S.stats.sold++;
     if (!t.kinds.includes(r.item)) t.kinds.push(r.item);
     emit('buy', { cid: b.cid, item: r.item, coins: r.toTill, price: r.price, seller: r.seller });
   }
-  // ของในตลาดทั้งหมด (ของรัฐ + ของชาวนา)
-  G.goods = function () {
+  // อาหารในตลาด (ของรัฐ + ของชาวนา) · all = รวมฝ้ายและเสื้อผ้าของโรงทอผ้าด้วย (ใช้วาดของในตลาด)
+  G.goods = function (all) {
     const out = {};
-    D.cropIds.forEach((c) => {
+    (all ? D.cropIds : D.foodIds).forEach((c) => {
       const n = (T().market[c] || 0) + (S.econ ? E.farmerStock(S, c) : 0);
       if (n > 0) out[c] = n;
     });
+    if (all && S.econ && S.econ.cloth >= 1) out.cloth = Math.floor(S.econ.cloth);
     return out;
   };
   G.goodsCount = () => Object.values(G.goods()).reduce((a, b) => a + b, 0);
@@ -796,6 +845,8 @@
       mills: S.objects.filter((o) => o.type === 'mill' && !o.b).length,
       millBuy: D.mill.buy,
       millCrops: D.mill.crops,
+      sick: new Set(res.filter(G.isSick).map((c) => c.id)), // ชาวนาที่ป่วยวันนี้ทำนาไม่ได้
+      ...clothPlan(res.length), // ฝ้ายที่โรงทอผ้าต้องใช้ (0.13)
     };
   }
   function econStart() {
@@ -808,10 +859,18 @@
         if (made.length) emit('plotnew', { cells: made });
       }
       updateClusters();
+      trashMorning();  // เก็บขยะ/กองขยะใหม่ (ก่อนดูว่าใครป่วย เมืองสกปรกป่วยง่าย)
+      healthMorning(); // ใครป่วยวันนี้ (ก่อนชาวนาตัดสินใจปลูก)
+      safetyMorning(); // ขโมย + ไฟไหม้ของวันนี้
+      familyMorning(); // เด็กเกิด เด็กโต ไปโรงเรียน แยกบ้าน งานวัด
     }
     const r = E.startDay(S, D, econCtx());
     if (r) {
       assignJobs(); // คนที่ยังว่างงานไปสมัครงานที่ยังมีตำแหน่งว่าง
+      // โรงทอผ้าก่อน (ชาวเมืองต้องมีเสื้อผ้า) แล้วค่อยโรงสี ไม่ให้โรงสีจองที่ในโซนอุตสาหกรรมไปหมด
+      const tx = G.buildTextile();
+      if (tx && tx.o) r.news.unshift({ k: 'textile', text: 'นักลงทุนเห็นว่าชาวเมืองต้องใช้เสื้อผ้า เลยมาสร้างโรงทอผ้าในโซนอุตสาหกรรม จะรับซื้อฝ้ายจากชาวนา และจ้างช่างทอผ้า ' + D.jobs.textile.slots + ' คน' });
+      else if (tx && tx.nospace) r.news.push({ k: 'textilespace', warn: true, text: 'นักลงทุนอยากสร้างโรงทอผ้า แต่ไม่มีที่ว่าง 2×2 ในโซนอุตสาหกรรมที่ถนนไปถึง วาดโซนสีม่วงติดถนนเพิ่ม (ห่างบ้านหน่อย)' });
       const m = G.buildMill();
       if (m) r.news.unshift({ k: 'mill', text: 'นักลงทุนเห็นว่ามีคนว่างงาน เลยมาสร้างโรงสีในโซนอุตสาหกรรม จะจ้างคนงาน ' + D.jobs.mill.slots + ' คน' });
       emit('econ', r);
@@ -843,10 +902,517 @@
   G.assignJobs = assignJobs;
   G.jobStats = function () {
     const adults = G.residents().filter((c) => !c.kid);
-    const workers = adults.filter(G.hasJob).length;
+    const employed = adults.filter(G.hasJob);
+    const workers = employed.length;
+    const sick = employed.filter(G.isSick).length;
     const places = G.workplaces().map((o) => ({ o, type: o.type, slots: D.jobs[o.type].slots, filled: G.workersAt(o).length }));
-    return { adults: adults.length, workers, jobless: adults.length - workers, farmers: adults.filter((c) => c.job === 'farmer').length, places };
+    return { adults: adults.length, workers, working: workers - sick, sick, jobless: adults.length - workers, farmers: adults.filter((c) => c.job === 'farmer').length, places };
   };
+  // =============================================================
+  //  สุขภาพ (0.10): ป่วยแล้วทำงานไม่ได้ (ไม่ได้ภาษี ชาวนาไม่ได้ทำนา) · หายเองได้ · ไม่มีใครตาย
+  //  c.sick = เวลานาฬิกาเมืองที่จะหาย · c.ill = ชื่ออาการ · c.care = ใครดูแล (hospital/clinic/osm/none)
+  // =============================================================
+  const HC = D.health;
+  G.isSick = (c) => !!c.sick && c.sick > T().clock;
+  G.sickList = () => G.residents().filter(G.isSick);
+  G.houseSick = (h) => S.citizens.filter((c) => c.home === h.id && G.isSick(c)).length;
+  G.healthOn = () => S.level >= HC.level;
+  // หัวข้อความพอใจที่ปลดล็อกแล้ว (หัวข้อที่ยังล็อกนับเป็น 100 และไม่โชว์)
+  G.factorOn = (k) => (k === 'health' ? G.healthOn() : k === 'safety' ? G.safetyOn() : k === 'clean' ? G.cleanOn()
+    : k === 'housing' ? G.familyOn() : k === 'leisure' ? S.level >= G.shopItem('playground').level : k === 'edu' ? S.level >= G.shopItem('school').level
+    : k === 'clothing' ? G.clothOn() : true);
+  // อาคารบริการที่สร้างเสร็จแล้ว และระยะดูแลบ้าน/ช่องที่ (x, y)
+  const center = (o) => { const n = G.size(o.type); return [o.x + n / 2, o.y + n / 2]; };
+  G.services = (type) => S.objects.filter((o) => o.type === type && !building(o));
+  G.covers = function (o, x, y) {
+    const r = D.services[o.type].radius;
+    if (r >= 99) return true;
+    const [cx, cy] = center(o);
+    return Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r;
+  };
+  G.coveredBy = (type, x, y) => G.services(type).some((o) => G.covers(o, x, y));
+  // ใครดูแลคนนี้เวลาป่วย (ดีสุดก่อน)
+  G.careOf = function (c) {
+    if (G.services('hospital').length) return 'hospital';
+    const h = G.byId(c.home);
+    if (h && G.coveredBy('clinic', h.x, h.y)) return 'clinic';
+    return T().osm ? 'osm' : 'none';
+  };
+  G.healthScore = function () {
+    if (!G.healthOn()) return 100;
+    const res = G.residents();
+    if (!res.length) return 100;
+    const share = G.sickList().length / res.length;
+    return Math.max(0, Math.min(100, Math.round(100 - 200 * share))); // ป่วย 10% = 80 คะแนน · 25% = 50
+  };
+  G.serviceUpkeep = function () {
+    let n = 0;
+    Object.keys(D.services).forEach((k) => { n += G.services(k).length * D.services[k].upkeep; });
+    if (T().osm) n += HC.osmCost;
+    if (T().apor) n += D.safety.aporCost;
+    return n;
+  };
+  G.setOsm = function (on) {
+    if (on && S.level < HC.osmLevel) return;
+    T().osm = !!on;
+    refreshCare();
+    emit('policy', { osm: T().osm });
+  };
+  // เช้าวันใหม่: สุ่มว่าใครป่วย ตามปัจจัยเสี่ยง
+  function healthMorning() {
+    const t = T();
+    if (t.healthDay === t.day) return;
+    t.healthDay = t.day;
+    if (!G.healthOn()) return;
+    const res = G.residents();
+    const water = G.waterScore(res.length);
+    const smoky = new Set(G.smokyHouses().map((h) => h.id));
+    const sickNow = res.filter(G.isSick);
+    const dirt = D.clean.dirty * (1 - G.cleanScore() / 100); // เมืองสกปรก ป่วยง่าย
+    const newly = [];
+    res.forEach((c) => {
+      if (G.isSick(c)) return;
+      let p = HC.base;
+      if (c.hungry === t.day - 1) p += HC.hungry;
+      p += HC.water * (1 - water / 100);
+      if (smoky.has(c.home)) p += HC.smoke;
+      p += dirt;
+      const near = sickNow.filter((o) => o.home === c.home || (c.work && o.work === c.work)).length;
+      p += HC.contagion * Math.min(2, near);
+      const care = G.careOf(c);
+      p *= HC.guard[care] || 1;
+      if (Math.random() >= p) return;
+      c.ill = pick(HC.ills);
+      c.care = care;
+      c.sick = t.clock + HC.days[care] * D.DAY_LEN;
+      newly.push(c);
+    });
+    if (newly.length) emit('sick', { list: newly });
+  }
+  // มีที่รักษาใหม่ (สร้าง รพ.สต./โรงพยาบาล หรือเปิด อสม.) → คนที่ป่วยอยู่หายเร็วขึ้นทันที
+  function refreshCare() {
+    const t = T();
+    G.sickList().forEach((c) => {
+      const care = G.careOf(c);
+      const end = t.clock + HC.days[care] * D.DAY_LEN * 0.5;
+      if (care !== c.care && end < c.sick) { c.sick = end; c.care = care; }
+    });
+  }
+  G.refreshCare = refreshCare;
+  let healAcc = 0;
+  function healthTick() {
+    healAcc++;
+    if (healAcc % 20) return; // ไม่ต้องเช็กทุกเฟรม
+    const clock = T().clock;
+    S.citizens.forEach((c) => {
+      if (c.sick && c.sick <= clock) {
+        c.sick = 0;
+        emit('recover', { c });
+      }
+    });
+  }
+
+  // =============================================================
+  //  บริการรัฐ (0.11): น้ำประปา · ตำรวจ (ขโมย) · ดับเพลิง (ไฟไหม้ ไม่มีใครบาดเจ็บ) · ขยะ
+  //  เหตุการณ์ในเมืองเก็บไว้ใน S.town: crimes / burns (จำกี่วัน) · fireAt (ไฟจะไหม้เมื่อไร) · trash (เศษขยะ)
+  // =============================================================
+  const SC = D.safety, CC = D.clean;
+  G.safetyOn = () => S.level >= SC.level;
+  G.cleanOn = () => S.level >= CC.level;
+  const liveHouses = () => S.objects.filter((o) => o.type === 'house' && !o.abandoned && !o.b);
+  G.tapWater = (h) => G.coveredBy('waterplant', h.x, h.y) || G.coveredBy('watertower', h.x, h.y);
+  // ตำรวจดูแลช่องนี้ไหม (คืนตัวคูณโอกาสโดนขโมย 1 = ไม่มีใครดูแล)
+  G.policeGuard = function (x, y) {
+    if (G.services('police').length) return SC.guard.police;
+    return G.coveredBy('policebox', x, y) ? SC.guard.policebox : 1;
+  };
+  G.safetyScore = function () {
+    if (!G.safetyOn()) return 100;
+    const t = T();
+    const n = Math.max(5, S.objects.filter((o) => o.type === 'house' && !o.abandoned).length);
+    const crimes = (t.crimes || []).filter((c) => c.day > t.day - SC.days).length;
+    const burns = (t.burns || []).filter((c) => c.day > t.day - SC.burntDays).length;
+    return Math.max(0, Math.min(100, Math.round(100 - (200 * crimes) / n - 25 * burns)));
+  };
+  G.cleanScore = function () {
+    if (!G.cleanOn()) return 100;
+    return Math.max(0, 100 - CC.pileScore * S.objects.filter((o) => o.type === 'trash').length);
+  };
+  G.setApor = function (on) {
+    if (on && S.level < SC.aporLevel) return;
+    T().apor = !!on;
+    emit('policy', { apor: T().apor });
+  };
+
+  // ---------- ขโมย ----------
+  function safetyMorning() {
+    const t = T();
+    if (t.safeDay === t.day) return;
+    t.safeDay = t.day;
+    t.crimes = (t.crimes || []).filter((c) => c.day > t.day - SC.days);
+    t.burns = (t.burns || []).filter((c) => c.day > t.day - SC.burntDays);
+    if (!G.safetyOn()) return;
+    const js = G.jobStats();
+    const share = js.adults ? js.jobless / js.adults : 0;
+    const p0 = SC.theft + SC.jobless * share + (t.H < TC.complainAt ? SC.unhappy : 0);
+    const robbed = shuffle(liveHouses().filter((h) => Math.random() < p0 * G.policeGuard(h.x, h.y))).slice(0, 2);
+    robbed.forEach((h) => t.crimes.push({ day: t.day, h: h.id }));
+    // ขโมยเข้าตลาด: ของที่ผู้เล่นวางขายหายไปนิดหน่อย
+    let stolen = 0;
+    const mk = S.objects.find((o) => o.type === 'market');
+    if (mk && G.policeGuard(mk.x + 0.5, mk.y + 0.5) === 1 && Math.random() < SC.market) {
+      for (let i = 0; i < 3; i++) {
+        const ks = Object.keys(t.market).filter((k) => t.market[k] > 0);
+        if (!ks.length) break;
+        const k = pick(ks);
+        t.market[k]--;
+        if (!t.market[k]) delete t.market[k];
+        stolen++;
+      }
+      if (stolen) t.crimes.push({ day: t.day, h: mk.id });
+    }
+    if (robbed.length || stolen) {
+      emit('theft', { houses: robbed, names: robbed.map((h) => { const c = S.citizens.find((q) => q.home === h.id); return c ? c.name : 'ชาวบ้าน'; }), market: stolen });
+    }
+    // ไฟไหม้: สุ่มว่าวันนี้จะมีบ้านไหนไฟไหม้ไหม และไหม้ตอนไหน (ทีละหลัง)
+    if (!t.fireAt && !S.objects.some((o) => o.fire)) {
+      const smoky = new Set(G.smokyHouses().map((h) => h.id));
+      const guard = G.services('firestation').length ? SC.fireGuard : 1;
+      const h = shuffle(liveHouses()).find((o) => Math.random() < (SC.fire + (smoky.has(o.id) ? SC.fireSmoke : 0)) * guard);
+      if (h) t.fireAt = { h: h.id, at: t.clock + (0.15 + Math.random() * 0.6) * D.DAY_LEN };
+    }
+  }
+
+  // ---------- ไฟไหม้ ----------
+  function startFire(h) {
+    const t = T();
+    const f = { at: t.clock, end: t.clock + SC.burnSec };
+    const st = G.services('firestation')[0];
+    if (st) {
+      // รถดับเพลิงวิ่งตามถนนมาถึงตามระยะทาง แล้วฉีดน้ำอีกครู่หนึ่ง
+      const d = Math.abs(st.x + 1 - h.x) + Math.abs(st.y + 1 - h.y);
+      f.by = 'truck';
+      f.out = t.clock + Math.min(SC.burnSec - 5, 3 + d / SC.truckSpeed + 3);
+      f.from = st.id;
+    }
+    if (t.apor && (!f.out || t.clock + SC.aporSec < f.out)) { f.by = 'apor'; f.out = t.clock + SC.aporSec; delete f.from; }
+    h.fire = f;
+    emit('fire', { o: h, by: f.by || null });
+  }
+  G.startFire = startFire; // ใช้ทดสอบ
+  // ผู้เล่นแตะบ้านที่ไฟไหม้: ชาวบ้านช่วยกันเอาน้ำมาสาด ดับได้ในไม่กี่วินาที
+  G.douse = function (h) {
+    const t = T();
+    if (!h || !h.fire) return false;
+    const end = t.clock + 3;
+    if (h.fire.out && h.fire.out <= end) return false;
+    h.fire.out = end;
+    h.fire.by = 'player';
+    delete h.fire.from;
+    emit('douse', { o: h });
+    return true;
+  };
+  function putOut(h) {
+    const by = h.fire.by || 'player';
+    delete h.fire;
+    emit('fireout', { o: h, by });
+  }
+  function burnDown(h) {
+    const t = T();
+    delete h.fire;
+    const gone = S.citizens.filter((c) => c.home === h.id);
+    S.citizens = S.citizens.filter((c) => c.home !== h.id);
+    S.usedNames = S.usedNames.filter((n) => !gone.some((g) => g.name === n));
+    h.abandoned = true;
+    h.burnt = true;
+    t.burns = (t.burns || []).concat([{ day: t.day, h: h.id }]);
+    if (gone.some((c) => c.work)) assignJobs();
+    emit('burnt', { o: h, names: gone.map((c) => c.name) });
+  }
+  let fireAcc = 0;
+  function fireTick() {
+    if (++fireAcc % 6) return;
+    const t = T();
+    if (t.fireAt && t.clock >= t.fireAt.at) {
+      const h = G.byId(t.fireAt.h);
+      delete t.fireAt;
+      if (h && h.type === 'house' && !h.abandoned && !h.b && !h.fire) startFire(h);
+    }
+    S.objects.forEach((h) => {
+      if (!h.fire) return;
+      if (h.fire.out && t.clock >= h.fire.out) putOut(h);
+      else if (t.clock >= h.fire.end) burnDown(h);
+    });
+  }
+  G.burning = () => S.objects.filter((o) => o.fire);
+
+  // ---------- ขยะ ----------
+  // บ้านหลังนี้ยังทิ้งขยะเป็นกองไหม (1 = ไม่มีใครมาเก็บ · 0 = เอาไปทิ้งที่ธนาคารขยะ หรือรถขยะมาเก็บ)
+  G.trashLeft = function (h) {
+    if (G.services('recycle').length) return 0;
+    return G.coveredBy('trashbank', h.x, h.y) ? 0 : 1;
+  };
+  // ช่องว่างข้างบ้านที่จะมีกองขยะ (ติดถนนก่อน)
+  function pileSpot(h) {
+    const out = [];
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+      const x = h.x + dx, y = h.y + dy;
+      if (!dx && !dy) continue;
+      if (!G.isLand(x, y) || G.objAt(x, y) || G.isPath(x, y)) continue;
+      out.push([x, y, (G.nextToRoad(x, y) ? 0 : 3) + Math.abs(dx) + Math.abs(dy) + Math.random()]);
+    }
+    out.sort((a, b) => a[2] - b[2]);
+    return out[0] || null;
+  }
+  function trashMorning() {
+    const t = T();
+    if (t.trashDay === t.day) return;
+    t.trashDay = t.day;
+    if (!G.cleanOn()) return;
+    const plant = G.services('recycle').length > 0;
+    // เก็บกองขยะเก่า: โรงคัดแยกขยะเก็บทั้งเมือง ธนาคารขยะเก็บในวงรอบ
+    const piles = S.objects.filter((o) => o.type === 'trash');
+    const picked = piles.filter((p) => plant || G.coveredBy('trashbank', p.x, p.y));
+    if (picked.length) { S.objects = S.objects.filter((o) => !picked.includes(o)); rebuild(); }
+    // ขายของรีไซเคิล
+    const res = G.residents();
+    const homes = new Map(S.objects.filter((o) => o.type === 'house').map((o) => [o.id, o]));
+    const served = res.filter((c) => { const h = homes.get(c.home); return h && G.trashLeft(h) < 1; }).length;
+    const coins = Math.floor(served * CC.sell);
+    if (coins) S.coins += coins;
+    // ขยะใหม่จากบ้านที่ยังไม่มีใครเก็บ
+    let amt = t.trash || 0;
+    const from = [];
+    res.forEach((c) => {
+      const h = homes.get(c.home);
+      if (!h) return;
+      const k = G.trashLeft(h);
+      amt += CC.perCitizen * k;
+      if (k > 0) from.push(h);
+    });
+    const made = [];
+    let left = S.objects.filter((o) => o.type === 'trash').length;
+    while (amt >= 1 && from.length && left < CC.maxPiles) {
+      const h = pick(from);
+      const at = pileSpot(h);
+      amt -= 1;
+      if (!at) continue;
+      const o = { id: S.nextId++, type: 'trash', x: at[0], y: at[1], v: rnd(0, 2), from: h.id };
+      S.objects.push(o);
+      rebuild();
+      made.push(o);
+      left++;
+    }
+    t.trash = Math.min(1, amt);
+    if (picked.length || coins || made.length) emit('trash', { picked: picked.length, coins, made });
+  }
+
+  // =============================================================
+  //  ครอบครัวและชุมชน (0.12): เด็กเกิด เด็กโต ไปโรงเรียน ลูกแยกบ้าน · ที่พักผ่อน · งานวัด
+  //  c.born = วันเกิด · c.schoolDays = วันที่ได้ไปโรงเรียน · c.edu = มีความรู้ · c.wantHome = อยากมีบ้านของตัวเอง
+  //  c.moveTo = บ้านใหม่ที่กำลังสร้าง (ย้ายเข้าเมื่อสร้างเสร็จ)
+  // =============================================================
+  const FA = D.family;
+  G.familyOn = () => S.level >= FA.level;
+  // บ้านหลังนี้อยู่ได้กี่คน (ตั้งแต่มีครอบครัว มีห้องเผื่อลูกเพิ่ม)
+  G.houseCap = (h) => TC.houseCap[h.lvl || 1] + (G.familyOn() ? FA.kidRoom || 0 : 0);
+  G.waitingHome = () => S.citizens.filter((c) => c.wantHome && !c.moveTo);
+  G.housingScore = function () {
+    if (!G.familyOn()) return 100;
+    return Math.max(0, 100 - FA.waitScore * G.waitingHome().length);
+  };
+  G.leisureOf = (h) => D.leisure.some((k) => G.coveredBy(k, h.x, h.y));
+  G.leisureScore = function () {
+    if (!G.factorOn('leisure')) return 100;
+    const hs = liveHouses();
+    if (!hs.length) return 100;
+    return Math.round((100 * hs.filter(G.leisureOf).length) / hs.length);
+  };
+  G.inSchool = (c) => { const h = G.byId(c.home); return !!h && G.coveredBy('school', h.x, h.y); };
+  G.eduScore = function () {
+    if (!G.factorOn('edu')) return 100;
+    const kids = G.residents().filter((c) => c.kid);
+    if (!kids.length) return 100;
+    return Math.round((100 * kids.filter(G.inSchool).length) / kids.length);
+  };
+  G.educated = (c) => !c.kid && (!!c.edu || G.services('college').length > 0);
+  // หน่วยภาษี: คนทำงานที่ไม่ป่วย (คนมีความรู้นับ eduTax เท่า)
+  G.taxUnits = function () {
+    return G.residents().filter((c) => !c.kid && G.hasJob(c) && !G.isSick(c)).reduce((a, c) => a + (G.educated(c) ? FA.eduTax : 1), 0);
+  };
+  G.festivalToday = () => T().festival === T().day && G.services('temple').length > 0;
+
+  function grow(c) {
+    const t = T();
+    c.kid = false;
+    c.grownDay = t.day;
+    const old = c.name;
+    if (/^น้อง/.test(old)) {
+      const nn = old.replace(/^น้อง/, 'พี่');
+      if (!S.usedNames.includes(nn)) {
+        S.usedNames = S.usedNames.filter((n) => n !== old).concat([nn]);
+        c.name = nn;
+      }
+    }
+    c.edu = (c.schoolDays || 0) >= FA.growDays * FA.eduShare;
+    delete c.school;
+    // ยังอยู่บ้านเดียวกับพ่อแม่ → อยากมีบ้านของตัวเอง
+    if (S.citizens.some((q) => q !== c && q.home === c.home && !q.kid)) c.wantHome = true;
+    return old;
+  }
+  G.growUp = grow; // ใช้ทดสอบ
+  // ที่สำหรับบ้านใหม่ของลูกที่แยกบ้าน: ซ่อมบ้านร้างก่อน ไม่มีก็สร้างในโซนที่อยู่อาศัย
+  function moveOutHome() {
+    const t = T();
+    const ruin = S.objects.find((o) => o.type === 'house' && o.abandoned && !o.b && !S.citizens.some((c) => c.moveTo === o.id));
+    if (ruin) {
+      ruin.abandoned = false;
+      delete ruin.burnt;
+      ruin.lvl = 1;
+      ruin.b = t.clock + TC.upgradeDays * D.DAY_LEN;
+      return { h: ruin, repair: true };
+    }
+    const hall = S.objects.find((o) => o.type === 'hall');
+    const spots = G.homeSpots().map(([x, y]) => [x, y, hall ? Math.hypot(x - hall.x - 1, y - hall.y - 1) : 0]).sort((a, b) => a[2] - b[2]);
+    if (!spots.length) return null;
+    const [x, y] = spots[Math.floor(Math.random() * Math.min(3, spots.length))];
+    clearWild(x, y);
+    const h = { id: S.nextId++, type: 'house', x, y, lvl: 1, v: rnd(0, 99), b: t.clock + TC.buildDays * D.DAY_LEN };
+    S.objects.push(h);
+    rebuild();
+    return { h, repair: false };
+  }
+  function familyMorning() {
+    const t = T();
+    if (t.famDay === t.day) return;
+    t.famDay = t.day;
+    if (!G.familyOn()) return;
+    const ev = { born: [], grown: [], moved: [], festival: false };
+    // เด็กที่มีอยู่ก่อนแล้ว (ยังไม่มีวันเกิด): ให้อายุต่างกันไป จะได้ไม่โตพร้อมกันหมด
+    S.citizens.forEach((c) => { if (c.kid && c.born === undefined) c.born = t.day - rnd(0, FA.growDays - 1); });
+    const res = G.residents();
+    // ไปโรงเรียน (บ้านอยู่ในวงโรงเรียน)
+    res.forEach((c) => {
+      if (!c.kid) return;
+      const h = G.byId(c.home);
+      const sc = h && G.services('school').find((o) => G.covers(o, h.x, h.y));
+      c.school = sc ? sc.id : null;
+      if (sc) c.schoolDays = (c.schoolDays || 0) + 1;
+    });
+    // โตเป็นผู้ใหญ่
+    res.forEach((c) => {
+      if (!c.kid || t.day - c.born < FA.growDays) return;
+      const old = grow(c);
+      ev.grown.push({ c, old });
+    });
+    if (ev.grown.length) assignJobs();
+    // เด็กเกิดใหม่: บ้านที่มีผู้ใหญ่ 2 คนขึ้นไปและยังมีที่ว่าง (วันละไม่เกิน 2 คน)
+    const mult = t.H >= TC.complainAt ? 1 : 0.3;
+    for (const h of shuffle(liveHouses())) {
+      if (ev.born.length >= 2) break;
+      const fam = S.citizens.filter((c) => c.home === h.id);
+      if (fam.length >= G.houseCap(h) || fam.filter((c) => !c.kid).length < 2) continue;
+      if (Math.random() >= FA.birth * mult) continue;
+      const c = addCitizen(S, newPerson(S, true), h.id);
+      c.born = t.day;
+      ev.born.push({ c, parent: fam.find((q) => !q.kid) });
+    }
+    // ลูกที่โตแล้วแยกบ้าน (บางทีแต่งงานแล้วคู่ย้ายมาด้วย)
+    for (const c of shuffle(G.waitingHome())) {
+      if (ev.moved.length >= FA.moveOut) break;
+      const r = moveOutHome();
+      if (!r) break;
+      c.wantHome = false;
+      c.moveTo = r.h.id;
+      let partner = null;
+      if (Math.random() < FA.marry) {
+        partner = addCitizen(S, newPerson(S, false), r.h.id);
+      }
+      ev.moved.push({ c, partner, h: r.h, repair: r.repair });
+    }
+    // งานวัด
+    if (G.services('temple').length && t.day % D.community.festivalEvery === 0) {
+      t.festival = t.day;
+      ev.festival = true;
+    }
+    if (ev.born.length || ev.grown.length || ev.moved.length || ev.festival) emit('family', ev);
+  }
+
+  // =============================================================
+  //  เครื่องนุ่งห่ม (0.13): ชาวนาปลูกฝ้าย → โรงทอผ้า (นักลงทุนสร้างเอง) ทอเป็นเสื้อผ้า → ชาวเมืองซื้อที่ตลาด
+  //  c.cloth = วันที่ได้เสื้อผ้าใหม่ครั้งล่าสุด · S.econ.cloth = เสื้อผ้าที่วางขายในตลาด (ของโรงทอผ้า)
+  //  t.cbuys = นัดซื้อเสื้อผ้าของวันนี้ · ไม่มีใครเดือดร้อนจนอยู่ไม่ได้ แค่ไม่พอใจถ้าเสื้อผ้าเก่าเกินไป
+  // =============================================================
+  const CL = D.cloth;
+  G.clothOn = () => S.level >= CL.level;
+  G.clothAge = (c) => (c.cloth === undefined ? 0 : T().day - c.cloth);
+  // คะแนนเสื้อผ้าของคนหนึ่งคน: ใหม่ = 1 · เก่ากว่า every วันเริ่มลดลง · เก่าถึง wear วัน = 0
+  const clothFresh = (c) => Math.max(0, Math.min(1, (CL.wear - G.clothAge(c)) / Math.max(1, CL.wear - CL.every)));
+  G.clothingScore = function () {
+    if (!G.clothOn()) return 100;
+    const res = G.residents();
+    if (!res.length) return 100;
+    return Math.round((100 * res.reduce((a, c) => a + clothFresh(c), 0)) / res.length);
+  };
+  G.textiles = (all) => S.objects.filter((o) => o.type === 'textile' && (all || !building(o)));
+  G.clothStock = () => Math.floor((S.econ && S.econ.cloth) || 0);
+  // ชาวเมืองที่เพิ่งมีเสื้อผ้าเมื่อเลเวลถึง: ให้อายุเสื้อผ้าต่างกันไป จะได้ไม่อยากซื้อพร้อมกันหมด
+  function clothInit() {
+    if (!G.clothOn()) return;
+    const day = T().day;
+    S.citizens.forEach((c) => { if (c.cloth === undefined) c.cloth = day - rnd(0, CL.every - 1); });
+  }
+  G.clothInit = clothInit;
+  // ฝ้ายที่โรงทอผ้าต้องใช้ (ส่งให้ econ.js): ต้องการต่อวัน (ใช้ตั้งราคา) และจะรับซื้อวันนี้กี่ชิ้น
+  function clothPlan(pop) {
+    const mills = G.clothOn() ? G.textiles().length : 0;
+    if (!mills) return { cottonDem: 0, cottonWant: 0, perCotton: CL.perCotton };
+    const need = pop / CL.every; // เสื้อผ้าที่ชาวเมืองซื้อต่อวัน
+    const lack = Math.max(0, need * CL.stockDays - ((S.econ && S.econ.cloth) || 0));
+    return { cottonDem: need / CL.perCotton, cottonWant: Math.min(mills * D.textile.buy, Math.ceil(lack / CL.perCotton)), perCotton: CL.perCotton };
+  }
+  G.clothPlan = () => clothPlan(G.pop());
+  // ชาวเมืองซื้อเสื้อผ้า 1 ชุด (เงินเป็นของโรงทอผ้า รัฐได้ค่าแผง)
+  function doClothBuy(b) {
+    const t = T(), c = S.citizens.find((q) => q.id === b.cid);
+    if (!c) return;
+    if (G.clothStock() < 1) {
+      c.clothMiss = t.day;
+      t.clothMiss = (t.clothMiss || 0) + 1;
+      emit('noclothes', { cid: c.id });
+      return;
+    }
+    S.econ.cloth -= 1;
+    c.cloth = t.day;
+    delete c.clothMiss;
+    const fee = Math.round(CL.price * E.CFG.fee);
+    t.till = (t.till || 0) + fee;
+    t.clothSold = (t.clothSold || 0) + 1;
+    emit('clothbuy', { cid: c.id, coins: fee });
+  }
+  // นักลงทุนมาสร้างโรงทอผ้า: ถึงเลเวลแล้ว + ยังไม่มีโรงทอผ้า (หรือมีแล้วแต่ทอไม่ทันชาวเมือง) + มีที่ 2×2 ในโซนอุตสาหกรรม
+  //   คืน { o } เมื่อสร้าง · { nospace } เมื่ออยากสร้างแต่ไม่มีที่ (บอกผู้เล่นไม่เกินทุก 3 วัน) · null ถ้าไม่ต้องสร้าง
+  G.buildTextile = function () {
+    if (!G.clothOn()) return null;
+    const all = G.textiles(true);
+    if (all.some(building)) return null;
+    const need = G.pop() / CL.every;
+    if (all.length && all.length * D.textile.buy * CL.perCotton >= need) return null;
+    const at = G.millSpot();
+    if (!at) {
+      const t = T();
+      if (t.textileAsk && t.day - t.textileAsk < 3) return null;
+      t.textileAsk = t.day;
+      return { nospace: true };
+    }
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) clearWild(at[0] + i, at[1] + j);
+    const o = { id: S.nextId++, type: 'textile', x: at[0], y: at[1], b: T().clock + D.textile.buildDays * D.DAY_LEN };
+    S.objects.push(o);
+    rebuild();
+    emit('textilenew', { o });
+    return { o };
+  };
+
   // นักลงทุนมาสร้างโรงสี: มีคนว่างงานพอ + มีที่ 2×2 ในโซนอุตสาหกรรมที่ถนนถึง + โรงสีเดิมคนเต็มแล้ว
   G.millSpot = function () {
     const r = D.mill.smoke;
@@ -1025,9 +1591,15 @@
     const smoky = G.smokyHouses().length;
     return Math.round(base * (1 - (0.6 * smoky) / Math.max(1, houses)));
   };
+  // น้ำสะอาด: บ้านที่หอถังประปา/โรงผลิตน้ำประปาดูแลใช้น้ำประปา คนที่เหลือใช้บ่อน้ำ (บ่อละ wellServes คน)
   G.waterScore = function (pop) {
+    const res = G.residents();
+    pop = Math.max(pop || 0, res.length);
+    const homes = new Map(S.objects.filter((o) => o.type === 'house').map((o) => [o.id, o]));
+    const piped = res.filter((c) => { const h = homes.get(c.home); return h && G.tapWater(h); }).length;
     const wells = S.objects.filter((o) => o.type === 'well').length;
-    return Math.min(100, Math.round(((wells * TC.wellServes) / Math.max(1, pop)) * 100));
+    const served = piped + Math.min(Math.max(0, pop - piped), wells * TC.wellServes);
+    return Math.min(100, Math.round((served / Math.max(1, pop)) * 100));
   };
   // ค่าความสุขที่กำลังจะเป็น (ดูสดได้ระหว่างวัน)
   G.factors = function () {
@@ -1046,18 +1618,24 @@
     const w = TC.weights;
     const js = G.jobStats();
     const jobs = js.adults ? Math.round((js.workers / js.adults) * 100) : 100;
-    const target = Math.round(food * w.food + tax * w.tax + beauty * w.beauty + water * w.water + ec.price * w.price + ec.farm * w.farm + jobs * w.jobs);
-    return { food, tax, beauty, water, price: ec.price, farm: ec.farm, jobs, cpi: ec.cpi, target };
+    const health = G.healthScore(), safety = G.safetyScore(), clean = G.cleanScore();
+    const v = { food, tax, beauty, water, price: ec.price, farm: ec.farm, jobs, health, safety, clean, housing: G.housingScore(), leisure: G.leisureScore(), edu: G.eduScore(), clothing: G.clothingScore() };
+    // นับเฉพาะเรื่องที่ปลดล็อกแล้ว แล้วคิดตามสัดส่วนน้ำหนัก
+    let sw = 0, sv = 0;
+    Object.keys(w).forEach((k) => { if (v[k] === undefined || !G.factorOn(k)) return; sw += w[k]; sv += w[k] * v[k]; });
+    let target = Math.round(sv / Math.max(1e-6, sw));
+    if (G.festivalToday()) target = Math.min(100, target + D.community.festivalBonus); // งานวัด ชาวเมืองมีความสุข
+    return Object.assign(v, { cpi: ec.cpi, target });
   };
   // เรื่องที่ชาวเมืองไม่พอใจที่สุด
   G.worstFactor = function (f) {
     f = f || G.factors();
-    const list = [['food', f.food], ['tax', f.tax], ['beauty', f.beauty], ['water', f.water], ['price', f.price], ['farm', f.farm], ['jobs', f.jobs]];
+    const list = Object.keys(TC.weights).filter((k) => f[k] !== undefined && G.factorOn(k)).map((k) => [k, f[k]]);
     list.sort((a, b) => a[1] - b[1]);
     return list[0][1] < 70 ? list[0][0] : null;
   };
 
-  function freeName() { return D.people.find((q) => !S.usedNames.includes(q.name)); }
+  function freeName() { return D.people.find((q) => !S.usedNames.includes(q.name)) || newPerson(S, false); }
 
   function endDay() {
     const t = T();
@@ -1069,8 +1647,11 @@
     t.H = Math.max(0, Math.min(100, Math.round(t.H + (f.target - t.H) * 0.5)));
     t.factors = f;
     const protest = t.H < TC.protestAt;
-    const workers = G.jobStats().workers;
-    const tax = protest ? 0 : workers * TC.taxLevels[t.tax].coins; // คนมีงานจ่ายภาษี
+    const js = G.jobStats();
+    const workers = js.working; // คนมีงานที่ไม่ได้ป่วยจ่ายภาษี (ป่วยแล้วทำงานไม่ได้)
+    const tax = protest ? 0 : Math.round(G.taxUnits() * TC.taxLevels[t.tax].coins); // คนมีความรู้จ่ายมากกว่า
+    const svc = G.serviceUpkeep();
+    if (svc) S.coins = Math.max(0, S.coins - svc); // ค่าดูแลอาคารบริการของรัฐ + อสม.
     t.taxDue = (t.taxDue || 0) + tax; // ภาษีรออยู่ที่ศาลาว่าการ ให้ผู้เล่นแตะเก็บ
     const events = [];
 
@@ -1083,6 +1664,7 @@
       if (ruins.length) {
         const h = ruins[0];
         h.abandoned = false;
+        delete h.burnt;
         h.lvl = 1;
         h.b = t.clock + TC.upgradeDays * D.DAY_LEN;
         const a = addCitizen(S, freeName(), h.id), b = addCitizen(S, freeName(), h.id);
@@ -1106,8 +1688,13 @@
         const h = pick(cand);
         h.lvl++;
         h.b = t.clock + TC.upgradeDays * D.DAY_LEN;
-        const c = addCitizen(S, freeName(), h.id);
-        events.push({ k: 'upgrade', text: `ชาวบ้านต่อเติมบ้านเป็นเลเวล ${h.lvl} และมี${c.name}มาอยู่ด้วย`, o: h.id });
+        if (G.familyOn()) {
+          const c = S.citizens.find((q) => q.home === h.id);
+          events.push({ k: 'upgrade', text: `บ้านของ${c ? c.name : 'ชาวบ้าน'}ต่อเติมเป็นเลเวล ${h.lvl} มีห้องว่างไว้รอลูกคนใหม่`, o: h.id });
+        } else {
+          const c = addCitizen(S, freeName(), h.id);
+          events.push({ k: 'upgrade', text: `ชาวบ้านต่อเติมบ้านเป็นเลเวล ${h.lvl} และมี${c.name}มาอยู่ด้วย`, o: h.id });
+        }
       }
     }
     // เศรษฐกิจแย่: ครอบครัวย้ายออก
@@ -1127,7 +1714,8 @@
       }
     } else t.protestDays = 0;
 
-    t.report = { day: t.day, sold: t.sold, demand: t.buys.length, tax, workers, H: t.H, protest, events, f, econ: er };
+    t.report = { day: t.day, sold: t.sold, demand: t.buys.length, tax, workers, sick: js.sick, svc, H: t.H, protest, events, f, econ: er };
+    if (G.clothOn()) t.report.cloth = { sold: t.clothSold || 0, want: (t.cbuys || []).length, stock: G.clothStock() };
     t.day++;
     t.time = 0;
     scheduleBuys();
@@ -1145,10 +1733,18 @@
       b.done = true;
       if (S.citizens.some((c) => c.id === b.cid)) doBuy(b);
     }
+    for (const b of t.cbuys || []) {
+      if (b.done || t.time < b.t) continue;
+      b.done = true;
+      doClothBuy(b);
+    }
+    healthTick();
+    fireTick();
     S.objects.forEach((o) => {
-      if ((o.type === 'house' || o.type === 'mill') && o.b && t.clock >= o.b) {
-        if (o.type === 'mill') { o.b = 0; assignJobs(); emit('built', { o }); return; }
+      if ((o.type === 'house' || o.type === 'mill' || o.type === 'textile') && o.b && t.clock >= o.b) {
+        if (o.type !== 'house') { o.b = 0; assignJobs(); emit('built', { o }); return; }
         o.b = 0;
+        if (o.type === 'house') S.citizens.forEach((c) => { if (c.moveTo === o.id) { c.home = o.id; delete c.moveTo; } });
         emit('built', { o });
       }
     });

@@ -45,6 +45,8 @@
     click() { this.tone(680, 0.05, 'sine', 0.08); },
     level() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.14, 1, i * 0.11)); },
     err() { this.tone(170, 0.16, 'sawtooth', 0.05, 0.8); },
+    // กลองยาวงานวัด (0.13): ตุ้ม ตุ้ม ตะ-ตุ้ม
+    drum() { [0, 0.28, 0.5, 0.62, 0.9].forEach((d, i) => this.tone(i % 3 === 2 ? 150 : 95, 0.22, 'sine', 0.2, 0.55, d)); },
   });
 
   // ---------------- กล้อง ----------------
@@ -200,6 +202,10 @@
       const ok = G.canPlace(placing, hover[0], hover[1]) && !hiddenSpot(placing, hover[0], hover[1]);
       R.drawTileHL(ctx, hover[0], hover[1], G.size(placing), ok ? 'rgba(255,255,255,.35)' : 'rgba(255,80,80,.38)', ok ? '#ffffff' : '#ff5a4a');
     }
+    // วงระยะดูแลของอาคารบริการ (ตอนกำลังวาง และตอนแตะดู) วาดบนพื้นก่อนตัวอาคาร
+    const ringOf = placing && hover && D.services[placing] ? { type: placing, x: hover[0], y: hover[1], bad: !G.canPlace(placing, hover[0], hover[1]) }
+      : sel && D.services[sel.type] && sel.x !== undefined ? { type: sel.type, x: sel.x, y: sel.y, bad: false } : null;
+    if (ringOf) R.coverRing(ctx, ringOf.type, ringOf.x, ringOf.y, t, ringOf.bad);
 
     const alert = G.readyOrders() > 0;
     const list = [];
@@ -214,10 +220,13 @@
     });
     const villagers = FC.T.list();
     villagers.forEach((v) => list.push({ d: vDepth(v), v }));
+    const cars = FC.T.cars ? FC.T.cars() : [];
+    cars.forEach((car) => list.push({ d: (car.gx + car.gy - 1) * 10 + 7, car }));
     list.sort((a, b) => a.d - b.d);
     drawn = new Map();
     list.forEach((it) => {
       if (it.v) { R.drawVillager(ctx, it.v, t); return; }
+      if (it.car) { R.drawTruck(ctx, it.car, t); return; }
       if (it.fb) { FC.W.drawFence(ctx, it.fb, false); return; }
       if (it.ff) { FC.W.drawFence(ctx, it.ff, true); return; }
       if (it.pb) { R.drawDike(ctx, it.pb, false); return; }
@@ -258,6 +267,11 @@
       else R.drawObject(ctx, ghost, t);
       ctx.globalAlpha = 1;
     }
+
+    if (ringOf && !ringOf.bad) R.coverMarks(ctx, ringOf.type, ringOf.x, ringOf.y, t);
+    // รถดับเพลิงฉีดน้ำใส่บ้านที่ไฟไหม้ (วาดทับทุกอย่าง)
+    cars.forEach((car) => { if (car.state === 'spray') { const h = G.byId(car.h); if (h && h.fire) R.drawSpray(ctx, car, h, t); } });
+    G.burning().forEach((h) => R.drawFireAlert(ctx, h, t));
 
     // หัวใจลอยเหนือบ้านเมื่อชาวเมืองมีความสุข
     if (t > nextHeart) {
@@ -522,12 +536,18 @@
     else if (o.type === 'board') { UI.closeBubble(); UI.openOrders(); }
     else if (o.type === 'hall') { UI.closeBubble(); UI.openHall(); }
     else if (o.type === 'market') { UI.closeBubble(); UI.openMarket(); }
-    else if (o.type === 'house') UI.openHouseTip(o);
+    else if (o.type === 'house') {
+      // บ้านไฟไหม้: แตะแล้วชาวบ้านช่วยกันสาดน้ำดับไฟทันที
+      if (o.fire && G.douse(o)) { FC.A.pop(); UI.toast('ชาวบ้านช่วยกันเอาน้ำมาสาด ไฟกำลังจะดับแล้ว!'); }
+      UI.openHouseTip(o);
+    }
     else if (o.type === 'lot') UI.openLotTip(o);
     else if (o.type === 'plot') UI.openPlotTip(o);
     else if (o.type === 'priceboard') { UI.closeBubble(); UI.openMarket('prices'); }
     else if (o.type === 'coop') UI.openCoopTip(o);
     else if (o.type === 'mill') UI.openMillTip(o);
+    else if (o.type === 'textile') UI.openTextileTip(o);
+    else if (D.services[o.type]) UI.openServiceTip(o);
     else UI.openObjTip(o);
   }
 

@@ -18,15 +18,23 @@
     beauty: ['เมืองดูโล่ง ๆ นะ', 'อยากได้สวนดอกไม้', 'อยากมีม้านั่งไว้นั่งเล่น'],
     water: ['น้ำไม่พอใช้เลย', 'บ่อน้ำคิวยาวมาก', 'ขอบ่อน้ำเพิ่มได้ไหม'],
     jobs: ['หางานทำไม่ได้เลย', 'คนว่างงานเยอะจัง', 'อยากมีงานทำบ้าง'],
+    health: ['ช่วงนี้คนป่วยกันเยอะ', 'อยากมีหมอใกล้บ้าน', 'ป่วยทีต้องหยุดงานที'],
+    safety: ['ช่วงนี้ขโมยชุมจัง', 'กลัวบ้านโดนงัด', 'อยากมีตำรวจมาตรวจแถวนี้', 'กลัวไฟไหม้จัง'],
+    clean: ['ขยะเต็มข้างทางเลย', 'กลิ่นขยะแรงมาก', 'อยากมีที่ทิ้งขยะดี ๆ'],
+    housing: ['โตแล้วยังไม่มีบ้านของตัวเองเลย', 'อยากแยกบ้านจัง', 'ไม่มีที่ว่างให้สร้างบ้านแล้ว'],
+    leisure: ['อยากมีที่เดินเล่นแถวบ้าน', 'เด็ก ๆ ไม่มีที่วิ่งเล่นเลย', 'อยากมีสวนสาธารณะ'],
+    edu: ['ลูกยังไม่มีโรงเรียนใกล้บ้าน', 'อยากให้ลูกได้เรียนหนังสือ', 'ขอโรงเรียนให้เด็ก ๆ หน่อย'],
+    clothing: ['เสื้อผ้าเก่าจนขาดแล้ว', 'ตลาดไม่มีเสื้อผ้าขายเลย', 'อยากได้เสื้อตัวใหม่จัง', 'ไม่มีชุดใหม่ใส่ไปงานวัด'],
   };
   // คนว่างงานบ่นเบา ๆ (บอกผู้เล่นทางอ้อมว่าเมืองต้องการงานเพิ่ม)
   const JOBLESS = ['มีงานให้ทำบ้างไหมนะ', 'ยังหางานไม่ได้เลย', 'อยากไปทำนาหรือทำงานโรงสีจัง', 'ว่างงานมาหลายวันแล้ว'];
   T.joblessLine = () => pick(JOBLESS);
   const PROTEST = {
     food: 'เราต้องการอาหาร!', tax: 'ลดภาษีเดี๋ยวนี้!', beauty: 'เมืองต้องน่าอยู่กว่านี้!', water: 'ขอน้ำสะอาด!',
-    price: 'ของแพงเกินไปแล้ว!', farm: 'ช่วยชาวนาด้วย!', jobs: 'เราต้องการงาน!', none: 'นายกช่วยด้วย!',
+    price: 'ของแพงเกินไปแล้ว!', farm: 'ช่วยชาวนาด้วย!', jobs: 'เราต้องการงาน!', health: 'ขอหมอด้วย!',
+    safety: 'เราต้องการความปลอดภัย!', clean: 'เก็บขยะด้วย!', housing: 'ขอที่สร้างบ้าน!', leisure: 'ขอที่พักผ่อน!', edu: 'ขอโรงเรียน!', clothing: 'ขอเสื้อผ้าใหม่!', none: 'นายกช่วยด้วย!',
   };
-  const SIGNS = { food: 'หิว!', tax: 'ลดภาษี!', beauty: 'ขอสวน!', water: 'ขอน้ำ!', price: 'ของแพง!', farm: 'ประกันราคา!', jobs: 'ขอมีงาน!', none: 'ช่วยด้วย!' };
+  const SIGNS = { food: 'หิว!', tax: 'ลดภาษี!', beauty: 'ขอสวน!', water: 'ขอน้ำ!', price: 'ของแพง!', farm: 'ประกันราคา!', jobs: 'ขอมีงาน!', health: 'ขอหมอ!', safety: 'ขอตำรวจ!', clean: 'ขยะล้น!', housing: 'ขอบ้าน!', leisure: 'ขอสวน!', edu: 'ขอโรงเรียน!', clothing: 'ขอเสื้อผ้า!', none: 'ช่วยด้วย!' };
   T.SIGNS = SIGNS;
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const key = (x, y) => x + ',' + y;
@@ -97,7 +105,7 @@
     G.S.citizens.forEach((c) => {
       if (!G.homeReady(c)) return;
       alive.add(c.id);
-      if (vs.has(c.id)) { vs.get(c.id).c = c; return; }
+      if (vs.has(c.id)) { const v = vs.get(c.id); v.c = c; v.kid = c.kid; return; }
       const home = G.byId(c.home);
       const d = doorTile(home) || (G.S.paths[0] || [0, 0]);
       vs.set(c.id, {
@@ -120,6 +128,13 @@
     if (!p || p.length < 2) return false;
     v.path = p; v.seg = 0; v.prog = 0; v.moving = true;
     return true;
+  }
+  // ที่พักผ่อนใกล้บ้าน (สนามเด็กเล่นสำหรับเด็ก สวน สนามฟุตบอล วัด)
+  function funNear(v) {
+    const home = v.c && G.byId(v.c.home);
+    if (!home) return null;
+    const list = G.S.objects.filter((o) => D.leisure.includes(o.type) && (!v.kid || o.type !== 'football') && (v.kid || o.type !== 'playground') && G.covers(o, home.x, home.y));
+    return list.length ? doorTile(pick(list)) : null;
   }
   function wander(v) {
     const near = G.S.paths.concat(G.S.pier || []).filter(([x, y]) => Math.abs(x - v.tile[0]) + Math.abs(y - v.tile[1]) <= 9);
@@ -155,6 +170,13 @@
   T.workPlot = (v) => workPlot(v, G.S.town);
   // คนมีงาน (ศาลาว่าการ ตลาด สหกรณ์ โรงสี): เดินไปทำงานช่วงเช้าถึงบ่าย แล้วเข้าไปในอาคาร
   function workShift(v, town) {
+    if (v.kid && v.c && v.c.school && v.workFail !== town.day) {
+      // เด็กไปโรงเรียนช่วงสายถึงบ่าย (0.12)
+      const p = town.time / D.DAY_LEN, s0 = 0.08 + v.seed * 0.06;
+      if (p < s0 || p > s0 + 0.36) return null;
+      const sc = G.byId(v.c.school);
+      return sc && sc.type === 'school' ? sc : null;
+    }
     if (!v.c || !v.c.work || v.kid || v.workFail === town.day) return null;
     const p = town.time / D.DAY_LEN;
     const s0 = 0.05 + v.seed * 0.1;
@@ -174,6 +196,7 @@
   T.update = function (dt, t) {
     T.t = t;
     sync();
+    T.updateCars(dt);
     const town = G.S.town;
     plotsBy = new Map();
     G.S.objects.forEach((o) => {
@@ -184,21 +207,33 @@
     const mood = G.mood();
     const worst = mood === 'protest' || mood === 'complain' ? G.worstFactor() : null;
     const marketDoor = doorTile(find('market'));
+    const festDoor = G.festivalToday && G.festivalToday() ? doorTile(find('temple')) : null;
     const plaza = mood === 'protest' ? spots() : null;
     let idx = 0;
     vs.forEach((v) => {
       const myIdx = idx++;
       const buy = town.buys.find((b) => b.cid === v.id && !b.done);
-      const wantMarket = !!buy && buy.t - town.time < 14;
-      const job = mood === 'protest' ? null : workPlot(v, town);
-      const shift = mood === 'protest' ? null : workShift(v, town);
-      v.mood = mood === 'protest' || mood === 'complain' ? 'sad' : 'ok';
+      const cbuy = (town.cbuys || []).find((b) => b.cid === v.id && !b.done); // ไปซื้อเสื้อผ้า (0.13)
+      // ป่วย (0.10): ไม่ไปทำงาน ไม่ไปตลาด ไม่ไปประท้วง พักที่บ้าน หรือไปนอนโรงพยาบาล
+      const sick = !!(v.c && G.isSick(v.c));
+      const hosp = sick && v.c.care === 'hospital' ? find('hospital') : null;
+      const wantMarket = !sick && ((!!buy && buy.t - town.time < 14) || (!!cbuy && cbuy.t - town.time < 14));
+      const job = mood === 'protest' || sick ? null : workPlot(v, town);
+      const shift = mood === 'protest' || sick ? null : workShift(v, town);
+      v.mood = sick ? 'sick' : mood === 'protest' || mood === 'complain' ? 'sad' : 'ok';
 
       if (v.state === 'home') {
         v.wait -= dt;
-        if (v.wait > 0 && !wantMarket && mood !== 'protest' && !job && !shift) return;
+        if (sick && !hosp) { v.rest = true; return; } // นอนพักอยู่บ้าน
+        if (v.rest) { v.rest = false; v.wait = Math.min(v.wait, 1 + Math.random() * 3); } // หายแล้ว ออกมาได้
+        if (!sick && v.wait > 0 && !wantMarket && mood !== 'protest' && !job && !shift) return;
         v.state = 'idle';
         v.wait = 0;
+      }
+      if (v.state === 'hospital') {
+        if (sick) return; // นอนโรงพยาบาลอยู่
+        v.state = 'idle';
+        v.wait = 0.5;
       }
       if (v.state === 'atwork') {
         if (shift && !wantMarket) return; // ทำงานอยู่ในอาคาร
@@ -229,7 +264,14 @@
         v.gx = v.tile[0] + 0.5 + v.ox;
         v.gy = v.tile[1] + 0.5 + v.oy;
         v.working = false;
-        if (mood === 'protest' && plaza && plaza.length) {
+        if (sick) {
+          // ป่วย: ไปโรงพยาบาล (ถ้ามี) หรือกลับบ้านไปนอนพัก
+          v.sign = null;
+          const dest = hosp ? doorTile(hosp) : doorTile(G.byId(v.c.home));
+          if (dest && eq(v.tile, dest)) { v.state = hosp ? 'hospital' : 'home'; v.rest = true; v.wait = 3; v.bubble = null; }
+          else if (dest && !v.path) { if (goTo(v, dest) && !hosp) v.goingHome = true; }
+          else if (!dest) { v.state = 'home'; v.rest = true; v.wait = 3; }
+        } else if (mood === 'protest' && plaza && plaza.length) {
           const spot = plaza[myIdx % plaza.length];
           v.sign = SIGNS[worst || 'none'];
           if (!goTo(v, spot)) v.state = 'protest';
@@ -258,7 +300,11 @@
             if (out && out.length > 1) { v.path = out; v.seg = 0; v.prog = 0; v.moving = true; }
           } else if (v.wait <= 0) {
             const r = Math.random();
-            if (r < 0.55) wander(v);
+            const fest = festDoor && town.time / D.DAY_LEN > 0.5 ? festDoor : null;
+            const fun = r < 0.3 ? funNear(v) : null;
+            if (fest && Math.random() < 0.7) { if (!eq(v.tile, fest)) goTo(v, fest); }
+            else if (fun) goTo(v, fun);
+            else if (r < 0.55) wander(v);
             else if (r < 0.72) goTo(v, pick([marketDoor, doorTile(find('hall'))].filter(Boolean)));
             else if (r < 0.86) {
               const home = doorTile(G.byId(v.c.home));
@@ -272,7 +318,7 @@
 
       // พูดเป็นระยะ
       v.nextTalk -= dt;
-      if (v.nextTalk <= 0 && v.state !== 'home' && v.state !== 'atwork') {
+      if (v.nextTalk <= 0 && v.state !== 'home' && v.state !== 'atwork' && v.state !== 'hospital') {
         v.nextTalk = (mood === 'protest' ? 6 : 14) + Math.random() * 18;
         if (mood === 'protest') T.say(v.id, PROTEST[worst || 'none'], 3, true);
         else if (v.working && job && Math.random() < 0.6) T.say(v.id, farmLine(job), 3);
@@ -290,7 +336,48 @@
     return pick([`${n}โตดีนะเนี่ย`, 'เย็นนี้เก็บเกี่ยวได้แล้ว', 'ทำนาเหนื่อยแต่สนุก']);
   }
 
-  T.list = () => [...vs.values()].filter((v) => v.state !== 'home' && v.state !== 'atwork');
+  T.list = () => [...vs.values()].filter((v) => v.state !== 'home' && v.state !== 'atwork' && v.state !== 'hospital');
+
+  // ---------------- รถดับเพลิง (0.11): วิ่งตามถนนไปบ้านที่ไฟไหม้ ฉีดน้ำ แล้วกลับสถานี ----------------
+  const cars = [];
+  T.cars = () => cars;
+  function dispatch(h) {
+    const st = h.fire && G.byId(h.fire.from);
+    const a = doorTile(st), b = doorTile(h);
+    if (!a || !b) return;
+    const path = bfs(a, (x, y) => x === b[0] && y === b[1], 6000);
+    if (!path) return;
+    const budget = Math.max(1, (h.fire.out - 3) - G.S.town.clock);
+    cars.push({ h: h.id, path, seg: 0, prog: 0, gx: a[0] + 0.5, gy: a[1] + 0.5, dir: [1, 0], state: 'go', speed: Math.max(3, (path.length - 1) / budget) });
+  }
+  G.on('fire', (d) => { if (d.by === 'truck') dispatch(d.o); });
+  G.on('reset', () => { cars.length = 0; });
+  function driveCar(c, dt) {
+    if (c.state === 'spray') {
+      const h = G.byId(c.h);
+      if (!h || !h.fire) { c.state = 'back'; c.path = c.path.slice().reverse(); c.seg = 0; c.prog = 0; c.speed = 4; }
+      return;
+    }
+    if (c.seg >= c.path.length - 1) {
+      if (c.state === 'go') { c.state = 'spray'; return; }
+      c.done = true;
+      return;
+    }
+    const p0 = c.path[c.seg], p1 = c.path[c.seg + 1];
+    c.dir = [p1[0] - p0[0], p1[1] - p0[1]];
+    c.prog += dt * c.speed;
+    while (c.prog >= 1 && c.seg < c.path.length - 1) { c.prog -= 1; c.seg++; }
+    const q0 = c.path[Math.min(c.seg, c.path.length - 1)], q1 = c.path[Math.min(c.seg + 1, c.path.length - 1)];
+    const k = c.seg >= c.path.length - 1 ? 0 : c.prog;
+    c.gx = q0[0] + 0.5 + (q1[0] - q0[0]) * k;
+    c.gy = q0[1] + 0.5 + (q1[1] - q0[1]) * k;
+  }
+  T.updateCars = function (dt) {
+    for (let i = cars.length - 1; i >= 0; i--) {
+      driveCar(cars[i], dt);
+      if (cars[i].done) cars.splice(i, 1);
+    }
+  };
   T.get = (id) => vs.get(id);
   T.clear = () => vs.clear();
 })();

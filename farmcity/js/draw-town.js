@@ -408,8 +408,9 @@
     text(c, 'ตลาด', sg[0], sg[1], '600 9px Mitr, sans-serif', '#c4453b');
   }
   R.draw.market = function (ctx, o, t) {
-    const stock = FC.G && FC.G.S && FC.G.goods ? FC.G.goods() : {}; // ของรัฐ + ของชาวนา
-    const ids = Object.keys(stock).filter((k) => stock[k] > 0).sort((a, b) => stock[b] - stock[a]);
+    const stock = FC.G && FC.G.S && FC.G.goods ? FC.G.goods(true) : {}; // ของรัฐ + ของชาวนา (+ ฝ้าย เสื้อผ้าของโรงทอผ้า)
+    const food = FC.G && FC.G.S && FC.G.goods ? FC.G.goods() : {}; // "ของหมด!" ดูเฉพาะอาหาร
+    const ids = Object.keys(food).filter((k) => food[k] > 0);
     const sig = crateSlots(stock).map((f) => f[0] + f[1]).join(',');
     const a = iso(o.x, o.y);
     const a3 = R.asset('market'), top3 = R.asset('market|top');
@@ -420,7 +421,7 @@
       const sg = P(o.x + 1.92, o.y + 1, 57);
       text(ctx, 'ตลาด', sg[0], sg[1], '600 9px Mitr, sans-serif', '#c4453b', 34);
     } else {
-      const e = R.sprite('market|' + sig, [-110, -110, 150, 110], (c) => marketArt(c, ids, stock));
+      const e = R.sprite('market|' + sig, [-110, -110, 150, 110], (c) => marketArt(c, Object.keys(stock), stock));
       R.blit(ctx, e, a[0], a[1]);
     }
     if (!ids.length) {
