@@ -498,7 +498,8 @@
     const ph = t * 10 + v.seed * 20;
     const step = v.moving ? Math.sin(ph) : 0;
     const hop = v.state === 'protest' ? Math.abs(Math.sin(t * 5 + v.seed * 7)) * 4 : v.moving ? Math.abs(Math.cos(ph)) * 1.5 : 0;
-    const farmer = v.c && v.c.job === 'farmer';
+    const farmer = v.c && (v.c.job === 'farmer' || v.c.job === 'rancher');
+    const rancher = v.c && v.c.job === 'rancher';
     const sw = v.working ? Math.sin(t * 4.2 + v.seed * 6) : 0; // จังหวะเงื้อจอบ
     ell(ctx, px, py, 7 * s, 3 * s, 0, 'rgba(30,50,20,.25)');
     const by = py - hop;
@@ -511,6 +512,17 @@
       line(ctx, [px + 6 * s, by - 13 * s], [px + 7 * s, by - 38 * s]);
       circle(ctx, px + 6 * s, by - 14 * s, 2.2 * s, f.skin);
       circle(ctx, px - 6 * s, by - 11 * s, 2.2 * s, f.skin);
+    } else if (v.working && rancher) {
+      // (0.15) คนเลี้ยงสัตว์: ถือถังอาหารสัตว์ แกว่งโปรยอาหาร
+      const k = (sw + 1) / 2;
+      const bx = px + 8 * s, bb = by - 6 * s - k * 3 * s;
+      fillPoly(ctx, [[bx - 3.6 * s, bb - 6 * s], [bx + 3.6 * s, bb - 6 * s], [bx + 2.6 * s, bb], [bx - 2.6 * s, bb]], '#9aa7b4');
+      ell(ctx, bx, bb - 6 * s, 3.6 * s, 1.2 * s, 0, '#c7d0d9');
+      ctx.strokeStyle = '#6d7784'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.arc(bx, bb - 6 * s, 3.6 * s, Math.PI, TAU); ctx.stroke();
+      circle(ctx, bx - 3 * s, bb - 7 * s, 2.2 * s, f.skin);
+      circle(ctx, px - 6 * s, by - 13 * s + k * 1.5, 2.2 * s, f.skin);
+      if (k > 0.6) for (let i = 0; i < 3; i++) circle(ctx, bx + (4 + i * 2.2) * s, bb - (7 - i * 2.5 * k) * s, 0.9 * s, '#f2d27a'); // เม็ดอาหาร
     } else if (v.working) {
       // จอบ: ด้ามจากมือลงไปที่ดิน เงื้อขึ้นลงเป็นจังหวะ
       const k = (sw + 1) / 2;
@@ -674,6 +686,15 @@
     fillPoly(c, d.map((p) => [p[0], p[1] + 4]), '#c9a66b');
     fillPoly(c, d, '#e8cb92');
     [[24, 30, 3], [36, 26, 2.5], [40, 36, 3], [28, 38, 2]].forEach(([x, y, r]) => ell(c, x, y, r, r * 0.6, 0, '#d3b277'));
+  };
+  // รื้อถนน (0.14): ถนน + กากบาทสีแดง
+  I.unroad = (c) => {
+    I.road(c);
+    c.lineCap = 'round';
+    c.strokeStyle = '#ffffff'; c.lineWidth = 9;
+    line(c, [20, 18], [44, 44]); line(c, [44, 18], [20, 44]);
+    c.strokeStyle = '#e5483b'; c.lineWidth = 5.5;
+    line(c, [20, 18], [44, 44]); line(c, [44, 18], [20, 44]);
   };
   I.people = (c) => {
     circle(c, 22, 22, 9, '#f6d1b0'); rrect(c, 11, 32, 22, 22, 9); c.fillStyle = '#4f9be0'; c.fill();

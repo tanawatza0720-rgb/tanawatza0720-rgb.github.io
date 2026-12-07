@@ -47,7 +47,7 @@
     $('btnSettings').onclick = () => { UI.closeBubble(); UI.openSettings(); };
     $('panelClose').onclick = () => UI.closePanel();
     $('overlay').addEventListener('pointerdown', (e) => { if (e.target.id === 'overlay') UI.closePanel(); });
-    $('placeCancel').onclick = () => { if (UI.zoning) UI.stopZoning(); else UI.stopPlacing(); };
+    $('placeCancel').onclick = () => { if (UI.zoning) UI.stopZoning(); else if (UI.moving) UI.stopMoving(); else UI.stopPlacing(); };
     $('placePan').onclick = () => { UI.zonePan = !UI.zonePan; zoneBarText(); };
 
     FC.A.on = G.S.sound !== false;
@@ -117,6 +117,9 @@
       if (d.level >= D.shop.find((it) => it.id === 'playground').level) queueIntro('leisure');
       if (d.level >= G.shopItem('school').level) queueIntro('edu');
       if (d.level >= D.cloth.level) queueIntro('cloth');
+      if (d.level >= D.zones.live.level) queueIntro('live');
+      if (d.level >= D.zones.com.level) queueIntro('com');
+      if (d.level >= D.condo.level) queueIntro('condo');
     });
     G.on('clothbuy', (d) => { FC.T.say(d.cid, pick(['ได้เสื้อตัวใหม่แล้ว สวยไหม', 'ชุดใหม่ใส่สบายจัง', 'ได้เสื้อผ้าใหม่แล้ว!']), 2.8); });
     let lastNoCloth = -1;
@@ -139,6 +142,8 @@
     G.on('built', (d) => {
       if (d.o.type === 'mill') { UI.toast(`โรงสีสร้างเสร็จแล้ว! จ้างคนงาน ${G.workersAt(d.o).length} คน`); return; }
       if (d.o.type === 'textile') { UI.toast(`โรงทอผ้าสร้างเสร็จแล้ว! จ้างช่างทอผ้า ${G.workersAt(d.o).length} คน พรุ่งนี้เช้าเริ่มรับซื้อฝ้าย`); return; }
+      if (d.o.type === 'condo') { UI.toast(`คอนโดสร้างเสร็จแล้ว! อยู่ได้ ${D.condo.cap} คน${d.moved && d.moved.length ? ' · ' + d.moved.slice(0, 3).join(' ') + (d.moved.length > 3 ? ' และคนอื่น ๆ' : '') + ' ย้ายเข้าแล้ว' : ''}`); queueIntro('condo'); return; }
+      if (d.o.shop) { UI.toast(d.o.lvl > 1 ? 'ต่อเติมตึกแถวเสร็จแล้ว!' : `ตึกแถวสร้างเสร็จแล้ว! ${G.shopName(d.o)}เปิดร้าน จ้างคนขายของ ${G.workersAt(d.o).length} คน`); return; }
       UI.toast(d.o.lvl > 1 ? 'ต่อเติมบ้านเสร็จแล้ว!' : 'บ้านใหม่สร้างเสร็จแล้ว! ยินดีต้อนรับเพื่อนบ้านใหม่');
     });
     G.on('reset', () => {
@@ -258,10 +263,59 @@
     },
     go: ['ดูศาลาว่าการ', () => UI.openHall()],
   };
+  // ---------- 0.15 โซนใหม่ ----------
+  INTRO.live = {
+    title: 'โซนปศุสัตว์',
+    body: () => {
+      const A = D.animals, lv = (k) => A[k].level;
+      return `<p class="hint boxed">วาดโซนสีน้ำตาล คนว่างงานจะมาทำคอกเลี้ยงสัตว์เอง (คนละ 1 คอก) แล้วเอาของไปขายที่ตลาด</p>` +
+        irow('pen_chicken', `ไก่ → ${D.crops.egg.name} (เลเวล ${lv('chicken')})`, 'สัตว์ตัวแรก ไข่ราคาถูก ชาวเมืองชอบกิน') +
+        irow('pen_pig', `หมู → ${D.crops.pork.name} (เลเวล ${lv('pig')})`, 'ราคาสูงกว่า ได้วันละไม่กี่ชิ้น') +
+        irow('pen_fish', `ปลา → ${D.crops.fish.name} (เลเวล ${lv('fish')}) · วัว → ${D.crops.milk.name} (เลเวล ${lv('cow')})`, 'ปลดล็อกสัตว์ใหม่ตามเลเวล') +
+        irow('rancher', 'คนเลี้ยงสัตว์คิดเองเหมือนชาวนา', 'ของขาดตลาด ราคาดี มีคนมาเลี้ยงเพิ่ม · ขาดทุนหลายวันก็เลิก · ป่วยวันไหน วันนั้นไม่ได้ผลผลิต') +
+        irow('egg', 'อาหารหลากหลายขึ้น', 'ชาวเมืองซื้อกินแทนพืชได้ ตลาดมีของหลายอย่าง ความสุขเรื่องอาหารดีขึ้น · ของจากสัตว์ไม่เข้าโกดังของคุณ');
+    },
+    go: ['ไปวาดโซน', () => UI.openShop()],
+  };
+  INTRO.com = {
+    title: 'โซนพาณิชยกรรม และตึกแถว',
+    body: () => {
+      const SH = D.shops;
+      return `<p class="hint boxed">วาดโซนสีแดงติดถนน ครอบครัวใหม่บางครอบครัวจะสร้างตึกแถวแทนบ้าน ชั้นล่างเปิดร้าน ชั้นบนอยู่อาศัย</p>` +
+        irow('shophouse', 'ร้านในตึกแถว', `ร้านข้าวแกง ร้านชำ ร้านกาแฟ ร้านตัดผม ร้านขายยา ร้านซ่อมรถ · จ้างคนขายของร้านละ ${D.jobs.shop.slots} คน (ได้ภาษีเพิ่ม)`) +
+        irow('house', 'บ้านใกล้ร้าน ชาวเมืองพอใจ', `บ้านที่อยู่ห่างร้านไม่เกิน ${SH.radius} ช่อง นับว่ามีร้านใกล้บ้าน · ทุกบ้านมีร้านใกล้ ความสุข +${SH.bonus} (ไม่มีร้านก็ไม่ลด)`) +
+        irow('zone_com', 'ต้องติดถนน', 'ตึกแถวเหมือนบ้าน: ต้องติดถนน ความสุขถึงจึงมีคนมาสร้าง ต่อเติมได้ถึง 3 ชั้น · เวนคืนแพงกว่าบ้านเพราะต้องปิดร้าน');
+    },
+    go: ['ไปวาดโซน', () => UI.openShop()],
+  };
+  INTRO.condo = {
+    title: 'คอนโดในเมืองใหญ่',
+    body: () => {
+      const CD = D.condo;
+      return `<p class="hint boxed">เมืองใหญ่ที่ดินเริ่มไม่พอ นักลงทุนจะมาสร้างคอนโดในโซนที่อยู่อาศัยให้เอง</p>` +
+        irow('condo', `คอนโดอยู่ได้ ${CD.cap} คน`, 'ลูกที่อยากแยกบ้าน และครอบครัวใหม่ที่หาที่สร้างบ้านไม่ได้ ย้ายเข้าห้องว่างได้เลย') +
+        irow('zone_res', 'ต้องมีที่ว่าง 2×2 ในโซนบ้าน', 'วาดโซนสีเหลืองเป็นผืนใหญ่ติดถนน นักลงทุนจะมาสร้างเมื่อมีคนรอที่อยู่และคอนโดเดิมเต็ม') +
+        irow('coin', 'ของนักลงทุน', 'อยากได้ที่คืนต้องเวนคืน คนในคอนโดจะย้ายไปคอนโดอื่น สร้างบ้านใหม่ หรือย้ายไปอยู่กับญาติ');
+    },
+    go: ['เข้าใจแล้ว', () => {}],
+  };
+  INTRO.build = {
+    title: 'ย้าย รื้อ และเวนคืนได้แล้ว',
+    body: () => {
+      const XP = D.expro;
+      return '<p class="hint boxed">กดค้างที่ของชิ้นไหนก็ได้ หรือแตะแล้วกดปุ่มในป๊อปอัป</p>' +
+        irow('hall', 'ของรัฐ: ย้าย/รื้อได้ทันที', 'อาคารบริการ แปลงปลูก ของตกแต่ง ย้ายฟรี พืชไม่เสีย · รื้อได้ แต่ไม่ได้เงินคืน · ศาลาว่าการ ตลาด โกดัง ย้ายได้แต่รื้อไม่ได้') +
+        irow('unroad', 'รื้อถนน', 'ร้านค้า > เมือง > รื้อถนน แล้วลากบนถนน · ถ้ามีที่ไหนจะขาดถนน จะเตือนก่อน') +
+        irow('house', 'ของประชาชน: ต้องเวนคืน', 'บ้าน ที่นาที่มีเจ้าของ โรงสี โรงทอผ้า ย้ายไม่ได้ ต้องจ่ายค่าทดแทน · แต่ละคนขอไม่เท่ากัน ตามบ้าน คนในบ้าน อยู่มานานแค่ไหน และนิสัย') +
+        irow('coin', 'ต่อรองได้ครั้งเดียว', `ขอลด ${Math.round(XP.haggleCut * 100)}% บางคนยอม บางคนไม่ยอมแล้วไม่พอใจ · เวนคืนบ่อย ๆ ชาวเมืองจะไม่สบายใจเรื่องที่อยู่อาศัย`);
+    },
+    go: ['เข้าใจแล้ว', () => {}],
+  };
   // ทยอยแนะนำระบบที่ปลดล็อกแล้ว (เซฟเก่าที่เลเวลถึงแล้ว) วันละเรื่อง
   function nextLevelIntro() {
     const S = G.S, seen = S.seenNeeds || {};
-    const list = [['family', G.familyOn()], ['leisure', G.factorOn('leisure')], ['edu', G.factorOn('edu')], ['cloth', G.clothOn()]];
+    const list = [['build', S.level >= 3 && S.objects.some((o) => o.type === 'house')], ['family', G.familyOn()], ['leisure', G.factorOn('leisure')], ['edu', G.factorOn('edu')], ['cloth', G.clothOn()],
+      ['live', S.level >= D.zones.live.level], ['com', S.level >= D.zones.com.level], ['condo', S.level >= D.condo.level]];
     const k = list.find(([key, on]) => on && !seen[key]);
     if (k) queueIntro(k[0]);
   }
@@ -294,16 +348,188 @@
     lines += ` · ค่าดูแล ${sv.upkeep} เหรียญ/วัน`;
     const bb = R.bounds(o);
     showBubble({ kind: 'obj', o, ax: c[0], ay: bb ? bb[1] + 8 : c[1] - (n > 1 ? 118 : 70) },
-      `<div class="tip"><img src="${icon(o.type)}" alt=""><div class="tipbody"><b>${it ? it.name : o.type}</b><small>${lines}</small><button class="btn ghost sm" id="rmSvc">รื้อ</button></div></div>`);
-    const rm = $('rmSvc');
-    let armed = false;
-    rm.onclick = () => {
-      if (!armed) { armed = true; rm.textContent = 'แตะอีกครั้งเพื่อรื้อ' + (D.jobs[o.type] ? ' (คนทำงานจะตกงาน)' : ''); return; }
-      const r = G.removeObj(o);
-      if (r.ok) { FC.A.pop(); FC.M.poof(o, ['#ffffff', '#cfc8bb', '#9fd3ec']); UI.closeBubble(); UI.toast('รื้อ' + (it ? it.name : '') + 'แล้ว'); }
-      else UI.toast(r.msg || 'รื้อไม่ได้', 'warn');
-    };
+      `<div class="tip"><img src="${icon(o.type)}" alt=""><div class="tipbody"><b>${it ? it.name : o.type}</b><small>${lines}</small>${actsHtml(o)}</div></div>`);
+    wireActs(o, D.jobs[o.type] ? ' (คนทำงานจะตกงาน ไม่ได้เงินคืน)' : null);
   };
+
+  // =============================================================
+  //  ย้าย รื้อ เวนคืน (0.14)
+  //  ของรัฐ: ย้าย/รื้อได้ทันที ไม่เสียเงิน (รื้อไม่ได้เงินคืน) · ของประชาชน: ต้องเวนคืน จ่ายค่าทดแทนตามที่เจ้าของขอ
+  // =============================================================
+  const NAMES = { barn: 'โกดัง', silo: 'ไซโล', board: 'กระดานคำสั่งซื้อ', hall: 'ศาลาว่าการ', market: 'ตลาด', field: 'แปลงปลูก', house: 'บ้าน', plot: 'ที่นา', mill: 'โรงสี', textile: 'โรงทอผ้า', tree: 'ต้นไม้', pen: 'คอกสัตว์', condo: 'คอนโด' };
+  const nameOf = (o) => (o.type === 'house' && o.shop ? 'ตึกแถว' : o.type === 'pen' && D.animals[o.kind] ? D.animals[o.kind].pen : NAMES[o.type] || (G.shopItem(o.type) ? G.shopItem(o.type).name : o.type));
+  UI.nameOf = nameOf;
+  function actsHtml(o) {
+    let h = '';
+    if (G.movable(o)) h += '<button class="btn ghost sm" data-act="move">ย้าย</button>';
+    if (G.demolishable(o)) h += '<button class="btn ghost sm" data-act="rm">รื้อ</button>';
+    if (o.type === 'house' && o.abandoned && !o.b) h += '<button class="btn ghost sm" data-act="rm">รื้อทิ้ง</button>';
+    if (G.privateOwned(o)) h += '<button class="btn yellow sm" data-act="expro">เวนคืน</button>';
+    return h ? `<div class="acts">${h}</div>` : '';
+  }
+  function wireActs(o, rmWarn) {
+    $('bubble').querySelectorAll('[data-act]').forEach((b) => {
+      const a = b.dataset.act;
+      let armed = false;
+      b.onclick = () => {
+        if (a === 'move') { FC.A.click(); UI.startMoving(o); }
+        else if (a === 'expro') { FC.A.click(); UI.closeBubble(); UI.openExpro(o); }
+        else if (!armed) { armed = true; b.textContent = 'แตะอีกครั้งเพื่อรื้อ' + (rmWarn || ' (ไม่ได้เงินคืน)'); }
+        else demolish(o);
+      };
+    });
+  }
+  function demolish(o) {
+    const nm = o.type === 'house' ? 'ซากบ้าน' : nameOf(o);
+    const r = G.removeObj(o);
+    if (r.ok) { FC.A.pop(); FC.M.poof(o, ['#ffffff', '#cfc8bb', '#9fd3ec']); UI.closeBubble(); UI.toast('รื้อ' + nm + 'แล้ว'); }
+    else { FC.A.err(); UI.toast(r.msg || 'รื้อไม่ได้', 'warn'); }
+  }
+
+  // ---------- ย้าย: แตะ "ย้าย" (หรือกดค้างที่ของ) แล้วแตะที่ใหม่ ----------
+  UI.moving = null;
+  UI.startMoving = function (o) {
+    if (!G.movable(o)) return;
+    UI.closeBubble();
+    if (UI.zoning) UI.stopZoning();
+    UI.placing = null;
+    UI.moving = o;
+    $('placeCancel').textContent = 'ยกเลิก';
+    $('placeText').textContent = 'แตะที่ใหม่เพื่อย้าย' + nameOf(o) + ' · ย้ายฟรี' + (o.type === 'field' && o.crop ? ' พืชไม่เสีย' : D.jobs[o.type] ? ' คนทำงานตามไปด้วย' : '');
+    $('placeBar').className = '';
+    $('dock').classList.add('hidden');
+  };
+  UI.stopMoving = function () {
+    UI.moving = null;
+    $('placeBar').className = 'hidden';
+    $('dock').classList.remove('hidden');
+  };
+  UI.tryMoveTo = function ([x, y]) {
+    const o = UI.moving;
+    if (!o) return;
+    if (!G.S.objects.includes(o)) { UI.stopMoving(); return; }
+    if (FC.M.hiddenSpot && FC.M.hiddenSpot(o.type, x, y)) {
+      FC.A.err();
+      UI.toast('ตรงนี้อยู่หลังอาคาร มองไม่เห็นและแตะไม่ถึง ย้ายไปที่อื่นนะ', 'warn');
+      return;
+    }
+    const r = G.moveObj(o, x, y);
+    if (r.ok) {
+      FC.A.pop();
+      FC.M.poof(o, ['#ffffff', '#8fd14f', '#ffd84a']);
+      FC.M.pop(o);
+      UI.toast('ย้าย' + nameOf(o) + 'แล้ว');
+      UI.stopMoving();
+    } else {
+      FC.A.err();
+      UI.toast(r.msg || 'ย้ายมาตรงนี้ไม่ได้', 'warn');
+    }
+  };
+
+  // ---------- รื้อถนน: ลากเป็นสี่เหลี่ยมบนถนน ----------
+  function unroad(cells) {
+    const imp = G.roadImpact(cells);
+    if (!imp.n) { FC.A.err(); UI.toast('ตรงนี้ไม่มีถนน ลากบนถนนที่จะรื้อนะ', 'warn'); return; }
+    const go = () => {
+      G.removeRoads(cells);
+      FC.A.pop();
+      UI.toast(`รื้อถนนแล้ว ${imp.n} ช่อง (ไม่ได้เงินคืน)`);
+    };
+    if (!imp.houses.length && !imp.places.length && !imp.zcells) { go(); return; }
+    const what = [];
+    if (imp.houses.length) what.push(`บ้าน ${imp.houses.length} หลัง`);
+    if (imp.places.length) what.push([...new Set(imp.places.map(nameOf))].join(' '));
+    if (imp.zcells) what.push(`ที่ว่างในโซน ${imp.zcells} ช่อง`);
+    openPanel('unroad', 'รื้อถนนตรงนี้ไหม', (body) => {
+      body.innerHTML = `<p class="hint boxed">รื้อถนน ${imp.n} ช่องนี้แล้ว ${what.join(' · ')} จะไม่มีถนนต่อถึงในเมือง</p>` +
+        irow('road', 'จะเกิดอะไรขึ้น', 'ของที่สร้างไว้แล้วยังอยู่ แต่ที่ว่างแถวนั้นจะไม่มีใครมาสร้างเพิ่ม จนกว่าจะต่อถนนใหม่ให้ถึง · รื้อแล้วไม่ได้เงินคืน') +
+        '<div class="center btns"><button class="btn red big" id="urGo">รื้อเลย</button><button class="btn ghost" id="urNo">ไม่รื้อ</button></div>';
+      $('urGo').onclick = () => { UI.closePanel(); go(); };
+      $('urNo').onclick = () => { FC.A.click(); UI.closePanel(); };
+    }, false);
+  }
+
+  // ---------- เวนคืน: เจ้าของขอค่าทดแทน ต่อรองได้ครั้งเดียว ----------
+  UI.openExpro = function (o, note) {
+    if (!G.privateOwned(o)) return;
+    openPanel('expro', 'เวนคืน' + nameOf(o), (body) => renderExpro(body, o, note), false);
+  };
+  function renderExpro(body, o, note) {
+    const S = G.S, q = G.exproQuote(o), plan = G.exproPlan(o), XP = D.expro, day = S.town.day;
+    const nm = nameOf(o), who = q.who, owner = q.owner;
+    const lived = o.type === 'house' ? Math.max(0, day - (o.day || 1)) : owner && owner.since !== undefined ? Math.max(0, day - owner.since) : 0;
+    const said = o.type === 'house'
+      ? (S.citizens.some((c) => c.home === o.id) ? `ครอบครัวเราอยู่บ้านหลังนี้มา ${lived} วันแล้ว` : 'บ้านกำลังสร้างอยู่เลย เตรียมย้ายเข้าแล้วด้วย') + ` ขอค่าทดแทน ${fmt(q.price)} เหรียญนะ`
+      : o.type === 'plot' ? `ที่นาแปลงนี้ทำมาหากินมา ${lived} วัน${o.crop ? ' มีพืชปลูกอยู่ด้วย' : ''} ขอ ${fmt(q.price)} เหรียญ`
+      : o.type === 'pen' ? `เลี้ยง${D.animals[o.kind] ? D.animals[o.kind].name : 'สัตว์'}ที่นี่มา ${lived} วันแล้ว ต้องย้ายสัตว์ไปขายด้วย ขอ ${fmt(q.price)} เหรียญ`
+      : o.type === 'condo' ? `ลงทุนสร้างคอนโดไปเยอะ ยังต้องช่วยลูกบ้านหาที่อยู่ใหม่ด้วย ต้องได้ ${fmt(q.price)} เหรียญ`
+      : `ลงทุนสร้าง${nm}ไปเยอะแล้ว ต้องได้ ${fmt(q.price)} เหรียญ`;
+    const said2 = o.type === 'house' && o.shop ? ` ร้าน${G.shopName(o).replace(/^ร้าน/, '')}ชั้นล่างก็ต้องปิดด้วย` : '';
+    const face = owner ? `<img class="face md" src="${icon('face' + owner.face)}" alt="">` : `<img class="big" src="${icon(o.type)}" alt="">`;
+    let after;
+    if (o.type === 'house') {
+      const n = plan.people.length;
+      after = !n ? 'ยังไม่มีใครอยู่ คนที่รอย้ายเข้าจะกลับไปรอบ้านใหม่'
+        : plan.reloc === 'build' ? `ครอบครัว ${n} คนจะเอาเงินไปสร้างบ้านใหม่ในโซนที่อยู่อาศัย`
+        : plan.reloc === 'ruin' ? `ครอบครัว ${n} คนจะเอาเงินไปซ่อมบ้านร้างอยู่แทน`
+        : plan.reloc === 'condo' ? `ไม่มีที่สร้างบ้าน ครอบครัว ${n} คนจะย้ายเข้าห้องว่างในคอนโด`
+        : `ไม่มีที่ว่างในโซนที่อยู่อาศัย ครอบครัว ${n} คนจะย้ายไปอยู่กับญาติต่างเมือง (คนในเมืองลดลง)`;
+      if (o.shop) after += ` · ${G.shopName(o)}ปิด${plan.workers.length ? ' คนขายของ ' + plan.workers.length + ' คนตกงาน' : ''} บ้านแถวนี้จะไม่มีร้านใกล้ ๆ`;
+    } else if (o.type === 'pen') {
+      after = plan.rancher ? `${plan.rancher.name}จะไม่มีคอกแล้ว ต้องไปหางานใหม่` : 'คอกว่างอยู่';
+    } else if (o.type === 'condo') {
+      const n = plan.people.length, r = plan.rehome;
+      const parts = [];
+      if (r.condo) parts.push(`${r.condo} คนย้ายไปคอนโดอื่น`);
+      if (r.house) parts.push(`${r.house} คนสร้างบ้านใหม่ ${r.homes} หลัง`);
+      if (r.leave) parts.push(`${r.leave} คนย้ายไปอยู่กับญาติต่างเมือง (คนในเมืองลดลง)`);
+      after = !n ? 'ยังไม่มีใครอยู่' : `คนในคอนโด ${n} คน: ${parts.join(' · ')}`;
+      after += ' · ลบโซนที่อยู่อาศัยตรงนี้ 2×2 ช่องด้วย';
+    } else if (o.type === 'plot') {
+      after = plan.plotsLeft > 0 ? `${who}ยังเหลือที่นาอีก ${plan.plotsLeft} แปลง` : `${who}จะไม่มีที่นาแล้ว ต้องไปหางานใหม่`;
+    } else {
+      after = (plan.workers.length ? `คนงาน ${plan.workers.length} คนจะตกงาน ไปหางานใหม่` : 'ยังไม่มีคนงาน') + ' · ลบโซนอุตสาหกรรมตรงนี้ด้วย';
+    }
+    after += ` · ช่องนี้จะถูกลบโซน จะได้ไม่มีใครมาสร้างซ้ำ · ชาวเมืองจะไม่สบายใจเรื่องที่อยู่อาศัย ${XP.days} วัน${o.haggle === 'ok' ? ' (กดราคาแล้ว ไม่พอใจมากกว่าปกติ)' : ''}`;
+    const can = S.coins >= q.price;
+    body.innerHTML =
+      (note ? `<p class="hint boxed${note.warn ? ' warn' : ''}">${note.text}</p>` : '') +
+      `<div class="card row">${face}<div class="grow1"><b>${o.type === 'house' || o.type === 'plot' || (o.type === 'pen' && owner) ? who : 'นักลงทุนเจ้าของ' + nm}</b><small class="quote">“${said}${said2}”</small></div></div>` +
+      `<div class="exprice"><span>ค่าทดแทน</span><b><img src="${icon('coin')}" alt="">${fmt(q.price)}</b><small>เหรียญ · มีอยู่ ${fmt(S.coins)}</small></div>` +
+      `<div class="sub">ทำไมขอเท่านี้</div><ul class="why">${q.why.map((w) => `<li>${w}</li>`).join('')}</ul>` +
+      `<div class="sub">ถ้าเวนคืนแล้ว</div><p class="hint">${after}</p>` +
+      '<div class="center btns">' +
+      `<button class="btn green big" id="exPay" ${can ? '' : 'disabled'}>${can ? 'จ่าย ' + fmt(q.price) + ' เวนคืน' : 'เหรียญไม่พอ'}</button>` +
+      (o.haggle ? '' : `<button class="btn yellow" id="exHag">ต่อรองขอลด ${Math.round(XP.haggleCut * 100)}%</button>`) +
+      '<button class="btn ghost" id="exNo">ไม่เวนคืน</button></div>';
+    let armed = false;
+    $('exPay').onclick = () => {
+      if (!armed) { armed = true; $('exPay').textContent = 'แตะอีกครั้งเพื่อยืนยัน จ่าย ' + fmt(q.price); return; }
+      const r = G.expropriate(o);
+      if (!r.ok) { FC.A.err(); UI.toast(r.msg || 'เวนคืนไม่ได้', 'warn'); return; }
+      UI.closePanel();
+      FC.A.coin();
+      FC.M.poof(o, ['#ffffff', '#cfc8bb', '#ffd84a']);
+      const msg = o.type === 'house'
+        ? `เวนคืน${o.shop ? 'ตึกแถว' : 'บ้าน'}ของ${r.who}แล้ว จ่าย ${fmt(r.price)} เหรียญ` + (r.reloc === 'build' ? ' · ครอบครัวกำลังสร้างบ้านใหม่' : r.reloc === 'ruin' ? ' · ครอบครัวไปซ่อมบ้านร้างอยู่แทน' : r.reloc === 'condo' ? ' · ครอบครัวย้ายเข้าคอนโด' : r.reloc === 'leave' ? ' · ครอบครัวย้ายไปอยู่กับญาติต่างเมือง' : '')
+        : o.type === 'plot' ? `เวนคืนที่นาของ${r.who}แล้ว จ่าย ${fmt(r.price)} เหรียญ` + (r.plotsLeft ? '' : ` · ${r.who}ไปหางานใหม่`)
+        : o.type === 'pen' ? `เวนคืน${nm}ของ${r.who}แล้ว จ่าย ${fmt(r.price)} เหรียญ · ${r.who}ไปหางานใหม่`
+        : o.type === 'condo' ? `เวนคืนคอนโดแล้ว จ่ายนักลงทุน ${fmt(r.price)} เหรียญ` + (r.rehome ? [r.rehome.condo ? ` · ย้ายไปคอนโดอื่น ${r.rehome.condo} คน` : '', r.rehome.house ? ` · สร้างบ้านใหม่ ${r.rehome.homes} หลัง` : '', r.rehome.leave ? ` · ย้ายออกจากเมือง ${r.rehome.leave} คน` : ''].join('') : '')
+        : `เวนคืน${nm}แล้ว จ่ายนักลงทุน ${fmt(r.price)} เหรียญ` + (r.workers ? ` · คนงาน ${r.workers} คนไปหางานใหม่` : '');
+      UI.toast(msg, r.reloc === 'leave' || (r.rehome && r.rehome.leave) ? 'warn' : undefined, 3600);
+    };
+    const hb = $('exHag');
+    if (hb) hb.onclick = () => {
+      const r = G.haggle(o);
+      if (r.done) return;
+      if (r.ok) FC.A.pop(); else FC.A.err();
+      const nn = r.ok
+        ? { text: `${who}ยอมลดให้: “ก็ได้ ๆ เห็นแก่ส่วนรวม”` }
+        : { text: `${who}ไม่ยอมลด: “ให้แค่นี้อยู่ไม่ได้หรอก!” · ชาวเมืองไม่พอใจที่รัฐกดราคา`, warn: true };
+      renderExpro(body, o, nn);
+    };
+    $('exNo').onclick = () => { FC.A.click(); UI.closePanel(); };
+  }
 
   // ---------------- แนะนำระบบงาน (อัปเดต 0.8) โชว์ครั้งแรกที่มีคนว่างงาน ----------------
   let jobsIntroPending = false;
@@ -523,7 +749,8 @@
     }[o.type] || [o.type, '', 30];
     const cost = D.removeCost[o.type];
     let btn = '';
-    if (cost !== undefined && !(o.type === 'tree' && !o.wild && false)) {
+    if (G.movable(o)) btn = actsHtml(o);
+    else if (cost !== undefined) {
       btn = cost > 0
         ? `<button class="btn yellow sm" id="rmObj">เก็บออก <img class="mini" src="${icon('coin')}" alt="">${cost}</button>`
         : '<button class="btn yellow sm" id="rmObj">เก็บออก</button>';
@@ -531,6 +758,7 @@
     const ico = ICON[o.type] ? icon(o.type) : icon(o.type === 'bush' ? 'tree' : 'lot');
     showBubble({ kind: 'obj', o, ax: c[0], ay: c[1] - info[2] },
       `<div class="tip"><img src="${ico}" alt=""><div class="tipbody"><b>${info[0]}</b><small>${info[1]}</small>${btn}</div></div>`);
+    if (G.movable(o)) { wireActs(o); return; }
     if (!btn) return;
     $('rmObj').onclick = () => {
       const r = G.removeObj(o);
@@ -557,16 +785,18 @@
     else if (o.b) status = (o.lvl > 1 ? 'กำลังต่อเติม' : 'กำลังสร้าง') + ' · อีก ' + fmtTime((o.b - G.S.town.clock));
     else {
       const cap = G.houseCap(o);
-      status = 'บ้านเลเวล ' + o.lvl + ' · อยู่ ' + people.length + '/' + cap + ' คน';
+      status = (o.shop ? 'ตึกแถวเลเวล ' : 'บ้านเลเวล ') + o.lvl + ' · อยู่ ' + people.length + '/' + cap + ' คน';
       if (G.familyOn() && people.length < cap && people.filter((p) => !p.kid).length >= 2) status += ' · มีห้องว่างรอลูก';
     }
     // ครอบครัว (0.12): ใครเป็นเด็ก ใครอยากแยกบ้าน ใครกำลังย้ายไปบ้านใหม่ / ใครกำลังจะย้ายมาบ้านนี้
+    // บอกได้หลายอย่างพร้อมกัน เช่น "เด็ก · ป่วย" (เดิมเด็กที่ป่วยขึ้นแค่ "ป่วย")
     const tag = (p) => {
-      if (G.isSick(p)) return 'ป่วย';
-      if (p.moveTo) return 'กำลังย้ายไปบ้านใหม่';
-      if (p.wantHome) return 'อยากแยกบ้าน';
-      if (p.kid) return 'เด็ก' + (p.school ? ' ไปโรงเรียน' : '');
-      return '';
+      const sick = G.isSick(p), t = [];
+      if (p.kid) t.push('เด็ก' + (p.school && !sick ? ' ไปโรงเรียน' : ''));
+      if (sick) t.push('ป่วย');
+      if (p.moveTo) t.push('กำลังย้ายไปบ้านใหม่');
+      else if (p.wantHome) t.push('อยากแยกบ้าน');
+      return t.join(' · ');
     };
     const who = people.map((p) => { const tg = tag(p); return `<span class="who-chip${G.isSick(p) ? ' sick' : ''}${p.kid ? ' kid' : ''}">${faceImg(p, 'sm')}${p.name}${tg ? ` <em>(${tg})</em>` : ''}</span>`; }).join('');
     const coming = G.S.citizens.filter((p) => p.moveTo === o.id && p.home !== o.id);
@@ -578,8 +808,59 @@
     }
     const ill = people.filter(G.isSick);
     if (ill.length && !o.abandoned) status += ' · ' + ill.map((p) => `${p.name}${p.care === 'hospital' ? 'อยู่โรงพยาบาล' : 'พักอยู่บ้าน'} หายในอีก ${fmtTime(p.sick - G.S.town.clock)}`).join(' · ');
-    showBubble({ kind: 'house', o, ax: c[0], ay: c[1] - (o.lvl === 3 ? 74 : 56) },
-      `<div class="tip col"><b>${o.abandoned ? (o.burnt ? 'ซากบ้านไฟไหม้' : 'บ้านร้าง') : 'บ้านของ' + (people[0] ? people[0].name : 'ชาวเมือง')}</b><small id="houseStatus"${o.fire ? ' class="sicktxt"' : ''}>${status}</small>${who ? '<div class="chips">' + who + '</div>' : ''}</div>`);
+    // (0.15) ตึกแถว: ร้านชั้นล่าง คนขายของ บ้านรอบ ๆ ที่ได้ประโยชน์
+    if (o.shop && !o.abandoned && !o.fire) {
+      const ws = G.workersAt(o);
+      const near = G.S.objects.filter((h) => G.isHome(h) && !h.b && Math.hypot(h.x - o.x, h.y - o.y) <= D.shops.radius).length;
+      status = (G.shopOpen(o) ? `${G.shopName(o)}เปิดอยู่ · คนขายของ ${ws.length}/${D.jobs.shop.slots} คน${ws.length ? ' (' + ws.map((p) => p.name).join(' ') + ')' : ''} · บ้านใกล้ร้าน ${near} หลังพอใจ` : `จะเปิด${G.shopName(o)}เมื่อสร้างเสร็จ`) + '<br>' + status;
+    }
+    const title = o.shop ? (o.abandoned ? (o.burnt ? 'ซากตึกแถวไฟไหม้' : 'ตึกแถวร้าง') : 'ตึกแถว · ' + G.shopName(o))
+      : o.abandoned ? (o.burnt ? 'ซากบ้านไฟไหม้' : 'บ้านร้าง') : 'บ้านของ' + (people[0] ? people[0].name : 'ชาวเมือง');
+    showBubble({ kind: 'house', o, ax: c[0], ay: c[1] - (o.shop ? (o.lvl === 3 ? 92 : 74) : o.lvl === 3 ? 74 : 56) },
+      `<div class="tip col"><b>${title}</b><small id="houseStatus"${o.fire ? ' class="sicktxt"' : ''}>${status}</small>${who ? '<div class="chips">' + who + '</div>' : ''}${o.fire ? '' : actsHtml(o)}</div>`);
+    wireActs(o, ' (ไม่เสียเงิน)');
+  };
+
+  // ---------------- 0.15: คอกสัตว์ คอนโด ----------------
+  UI.openPenTip = function (o) {
+    const c = R.iso(o.x + 0.5, o.y + 0.5), EE = FC.E, A = D.animals[o.kind];
+    const owner = G.S.citizens.find((p) => p.id === o.owner);
+    let lines;
+    if (!A) lines = 'คอกสัตว์';
+    else if (!owner) lines = `${o.fresh ? 'คอกใหม่' : 'คอกว่าง'} · รอคนว่างงานมาเลี้ยง${A.name} (มีคนมาเมื่อ${D.crops[A.good].name}ขาดตลาด หรือยังไม่มีใครเลี้ยง)`;
+    else {
+      const g = A.good, y = EE.penYield(D, g), pr = G.price(g);
+      lines = `${owner.name}เลี้ยง${A.name}อยู่ · ได้${D.crops[g].name}วันละราว ${Math.round(y * 10) / 10} ${A.unit} · ตลาดวันนี้ ${pr} เหรียญ`;
+      if (owner.lastProfit !== undefined) lines += ` · กำไรเมื่อวาน ${owner.lastProfit >= 0 ? '+' : ''}${owner.lastProfit}`;
+      lines += ` · ค่าอาหารสัตว์วันละ ${Math.round(EE.feedCost(D, g))}`;
+      if (G.isSick(owner)) lines += '<br><span class="sicktxt">' + owner.name + 'ป่วย วันนี้ดูแลสัตว์ไม่ได้</span>';
+      else if (owner.lossDays) lines += `<br>ขาดทุนติดกัน ${owner.lossDays} วัน (ขาดทุน ${EE.CFG.quitDays} วันติดจะเลิกเลี้ยง)`;
+    }
+    const bb = R.bounds(o);
+    showBubble({ kind: 'obj', o, ax: c[0], ay: bb ? bb[1] + 8 : c[1] - 40 },
+      `<div class="tip"><img src="${icon('pen_' + (A ? o.kind : 'chicken'))}" alt=""><div class="tipbody"><b>${A ? A.pen : 'คอกสัตว์'}</b><small>${lines}</small>${owner ? actsHtml(o) : '<button class="btn yellow sm" id="rmObj">เก็บออก</button>'}</div></div>`);
+    wireActs(o, ' (ไม่เสียเงิน)');
+    const rm = $('rmObj');
+    if (rm) rm.onclick = () => {
+      const r = G.removeObj(o);
+      if (r.ok) { FC.A.pop(); FC.M.poof(o, ['#c08a4c', '#8b5a2b', '#ffffff']); UI.closeBubble(); }
+    };
+  };
+  UI.openCondoTip = function (o) {
+    const c = R.iso(o.x + 1, o.y + 1), CD = D.condo;
+    const people = G.S.citizens.filter((p) => p.home === o.id);
+    let lines;
+    if (o.b && o.b > G.S.town.clock) lines = `นักลงทุนกำลังสร้าง · อีก ${fmtTime(o.b - G.S.town.clock)} · อยู่ได้ ${CD.cap} คน`;
+    else {
+      lines = `อยู่ ${people.length}/${CD.cap} คน${G.condoFree(o) ? ' · ห้องว่าง ' + G.condoFree(o) + ' คน' : ' · เต็มแล้ว'}`;
+      const ill = people.filter(G.isSick).length;
+      if (ill) lines += ` · ป่วย ${ill} คน`;
+    }
+    const who = people.slice(0, 8).map((p) => `<span class="who-chip${G.isSick(p) ? ' sick' : ''}${p.kid ? ' kid' : ''}">${faceImg(p, 'sm')}${p.name}</span>`).join('') + (people.length > 8 ? `<span class="who-chip">อีก ${people.length - 8} คน</span>` : '');
+    const bb = R.bounds(o);
+    showBubble({ kind: 'obj', o, ax: c[0], ay: bb ? bb[1] + 10 : c[1] - 120 },
+      `<div class="tip col"><b>คอนโด (ของนักลงทุน)</b><small>${lines}</small>${who ? '<div class="chips">' + who + '</div>' : ''}${actsHtml(o)}</div>`);
+    wireActs(o, null);
   };
 
   UI.openLotTip = function (o) {
@@ -591,7 +872,7 @@
   UI.openVillagerTip = function (v) {
     let thought = FC.T.thought(v.id);
     const home = G.byId(v.c.home);
-    let sub = home ? 'บ้านเลเวล ' + home.lvl : '';
+    let sub = home ? (home.type === 'condo' ? 'อยู่คอนโด' : home.shop ? 'อยู่ตึกแถว' : 'บ้านเลเวล ' + home.lvl) : '';
     if (G.isSick(v.c)) {
       showBubble({ kind: 'villager', v, ax: 0, ay: 0, follow: v },
         `<div class="tip">${faceImg(v.c, 'md')}<div class="tipbody"><b>${v.c.name}</b><small class="sicktxt">ป่วย (${v.c.ill || 'ไข้หวัด'}) · หายในอีก ${fmtTime(v.c.sick - G.S.town.clock)}</small><span class="quote">“ไม่ค่อยสบาย ขอไปพักก่อนนะ”</span></div></div>`);
@@ -605,10 +886,18 @@
     else if (G.educated(v.c)) sub = 'มีความรู้ · ' + sub;
     else if (v.c.work && D.jobs[v.c.job]) {
       const wp = G.byId(v.c.work);
-      sub = D.jobs[v.c.job].name + (wp && wp.b && wp.b > G.S.town.clock ? ' (รอโรงสีสร้างเสร็จ)' : '') + ' · ' + sub;
-    } else if (v.c.job !== 'farmer') {
+      sub = (v.c.job === 'shop' && wp ? 'คนขายของที่' + G.shopName(wp) : D.jobs[v.c.job].name)
+        + (wp && wp.type !== 'house' && wp.b && wp.b > G.S.town.clock ? ' (รอ' + nameOf(wp) + 'สร้างเสร็จ)' : '') + ' · ' + sub;
+    } else if (v.c.job !== 'farmer' && v.c.job !== 'rancher') {
       sub = 'ว่างงาน กำลังหางาน · ' + sub;
       if (G.mood() !== 'protest' && Math.random() < 0.6) thought = FC.T.joblessLine();
+    }
+    if (v.c.job === 'rancher') {
+      // (0.15) คนเลี้ยงสัตว์: เลี้ยงอะไร กำไรเมื่อวาน
+      const e = G.S.econ, say = e && e.says ? e.says.find((q) => q.cid === v.id) : null;
+      const pen = G.S.objects.find((o) => o.type === 'pen' && o.owner === v.id), A = pen && D.animals[pen.kind];
+      sub = (A ? A.job : 'คนเลี้ยงสัตว์') + (v.c.lastProfit !== undefined ? ' · กำไรเมื่อวาน ' + (v.c.lastProfit >= 0 ? '+' : '') + v.c.lastProfit : '');
+      if (say && G.mood() !== 'protest') thought = say.text;
     }
     if (v.c.job === 'farmer') {
       // ชาวนา: บอกนิสัย กำไรเมื่อวาน และเหตุผลที่เลือกปลูกวันนี้
@@ -623,6 +912,7 @@
 
   // ---------------- วางของที่ซื้อ ----------------
   UI.startPlacing = function (id) {
+    UI.moving = null;
     UI.placing = id;
     $('placeCancel').textContent = 'ยกเลิก';
     $('placeText').textContent = id === 'lot' ? 'แตะพื้นหญ้าที่ติดถนน เพื่อวางที่ดินสร้างบ้าน'
@@ -643,12 +933,14 @@
   function zoneBarText() {
     const k = UI.zoning;
     if (!k) return;
-    const what = k === 'erase' ? 'ลบโซน' : 'วาด' + D.zones[k].name;
-    $('placeText').textContent = UI.zonePan ? 'ลากเพื่อเลื่อนจอ · กด "' + what + '" เพื่อวาดต่อ' : 'ลากบนพื้นเพื่อ' + what + ' (ลากเป็นสี่เหลี่ยม) · สองนิ้วเลื่อนจอ';
+    const what = k === 'erase' ? 'ลบโซน' : k === 'unroad' ? 'รื้อถนน' : 'วาด' + D.zones[k].name;
+    $('placeText').textContent = UI.zonePan ? 'ลากเพื่อเลื่อนจอ · กด "' + what + '" เพื่อ' + (k === 'unroad' ? 'รื้อ' : 'วาด') + 'ต่อ'
+      : k === 'unroad' ? 'ลากบนถนนเพื่อรื้อ (ลากเป็นสี่เหลี่ยม) · รื้อได้ทันที ไม่ได้เงินคืน' : 'ลากบนพื้นเพื่อ' + what + ' (ลากเป็นสี่เหลี่ยม) · สองนิ้วเลื่อนจอ';
     $('placePan').textContent = UI.zonePan ? what : 'เลื่อนจอ';
   }
   UI.startZoning = function (kind) {
     UI.stopPlacing();
+    UI.moving = null;
     UI.closeBubble();
     UI.zoning = kind;
     UI.zonePan = false;
@@ -668,11 +960,14 @@
   UI.applyZone = function (cells) {
     const k = UI.zoning;
     if (!k) return;
+    if (k === 'unroad') { unroad(cells); return; }
     const n = G.paintZone(k, cells);
     if (n) {
       FC.A.plant();
       const lost = k === 'erase' ? 0 : cells.filter(([x, y]) => G.zoneAt(x, y) === k && G.buildable(x, y) && !G.zoneServed(x, y, k)).length;
       if (lost) UI.toast(`วาด${D.zones[k].name}แล้ว ${n} ช่อง แต่ถนนยังไปไม่ถึง ${lost} ช่อง สร้างถนนต่อจากในเมืองไปให้ถึงก่อน ${k === 'ind' ? 'นักลงทุน' : 'ชาวเมือง'}ถึงจะมาสร้าง`, 'warn', 3800);
+      else if (k === 'live') { UI.toast(`วาด${D.zones[k].name}แล้ว ${n} ช่อง คนว่างงานจะมาทำคอกเลี้ยงสัตว์เอง`); queueIntro('live'); }
+      else if (k === 'com') { UI.toast(`วาด${D.zones[k].name}แล้ว ${n} ช่อง ครอบครัวใหม่จะมาสร้างตึกแถวเปิดร้าน`); queueIntro('com'); }
       else UI.toast(k === 'erase' ? `ลบโซนแล้ว ${n} ช่อง` : `วาด${D.zones[k].name}แล้ว ${n} ช่อง`);
     } else {
       FC.A.err();
@@ -688,9 +983,17 @@
       ? 'ถนนตรงนี้ยังไม่ต่อกับถนนในเมือง ต่อถนนให้ถึงก่อน ชาวเมืองถึงจะมาสร้าง'
       : kind === 'res' ? 'ถนนยังไปไม่ถึง รัฐต้องสร้างถนนจากในเมืองมาติดช่องนี้ก่อน ถึงจะมีคนมาสร้างบ้าน'
       : kind === 'ind' ? 'ถนนยังไปไม่ถึง สร้างถนนจากในเมืองมาติดโซนนี้ก่อน นักลงทุนถึงจะมาสร้างโรงสี'
+      : kind === 'com' ? 'ตึกแถวต้องติดถนน สร้างถนนจากในเมืองมาติดช่องนี้ก่อน ถึงจะมีคนมาเปิดร้าน'
+      : kind === 'live' ? 'ถนนยังไปไม่ถึง สร้างถนนมาติดโซนนี้ หรือรอให้คอกข้าง ๆ ขยายมาถึง'
       : 'ถนนยังไปไม่ถึง สร้างถนนมาติดโซนนี้ หรือรอให้ที่นาข้าง ๆ ขยายมาถึง';
     else if (kind === 'res') status = `ถนนถึงแล้ว ครอบครัวใหม่จะมาสร้างบ้านที่นี่ เมื่อความสุขถึง ${D.town.growAt}`;
     else if (kind === 'ind') status = `ถนนถึงแล้ว นักลงทุนจะมาสร้างโรงสี (ใช้ที่ 2×2) เมื่อมีคนว่างงาน ${D.mill.minJobless} คนขึ้นไป` + (G.clothOn() ? ' · หรือโรงทอผ้าเมื่อเมืองต้องการเสื้อผ้า' : '');
+    else if (kind === 'live') {
+      const want = FC.E.wantsRancher(G.S, D, G.pop());
+      status = want ? `ถนนถึงแล้ว คนว่างงานจะมาทำ${D.animals[want].pen}ที่นี่ (เลี้ยง${D.animals[want].name} เอา${D.crops[D.animals[want].good].name}ไปขาย)`
+        : FC.E.pens(G.S).some((p) => p.owner) ? 'ถนนถึงแล้ว ตอนนี้ของจากสัตว์ในตลาดพอแล้ว ถ้าขาดตลาดจะมีคนมาเลี้ยงเพิ่ม'
+        : 'ถนนถึงแล้ว แต่เมืองยังเล็ก คอกเดียวผลิตเยอะเกินกว่าที่ชาวเมืองกิน เมืองโตอีกนิดจะมีคนมาเลี้ยง';
+    } else if (kind === 'com') status = `ถนนถึงแล้ว ครอบครัวใหม่จะมาสร้างตึกแถว เปิดร้านชั้นล่าง (เมื่อความสุขถึง ${D.town.growAt})`;
     else status = 'ถนนถึงแล้ว คนว่างงานจะมาบุกเบิกเป็นที่นา เมื่อทำนาแล้วคุ้ม';
     showBubble({ kind: 'zone', o: { x, y, type: 'zone' }, ax: c[0], ay: c[1] - 10 },
       `<div class="tip"><img src="${icon('zone_' + kind)}" alt=""><div class="tipbody"><b>${Z.name} (ว่าง)</b><small>${status}</small><button class="btn ghost sm" id="zoneRm">ลบโซนช่องนี้</button></div></div>`);
@@ -724,8 +1027,26 @@
   };
 
   // ---------------- หน้าต่างกลางจอ ----------------
+  // ปุ่ม "ย้าย" ท้ายหน้าต่างของอาคารที่แตะแล้วเปิดหน้าต่าง (ไม่มีป๊อปอัปให้ใส่ปุ่ม) ชนิดหน้าต่าง → ชนิดอาคาร
+  const MOVE_PANEL = { hall: 'hall', market: 'market', barn: 'barn', orders: 'board' };
+  function addMoveRow(kind, body) {
+    const o = G.S.objects.find((q) => q.type === MOVE_PANEL[kind]);
+    if (!o || !G.movable(o)) return;
+    const row = document.createElement('div');
+    row.className = 'moverow';
+    row.innerHTML = `<button class="btn ghost sm" data-mv="1">ย้าย${nameOf(o)}</button><small>ย้ายฟรี แต่รื้อไม่ได้ · กดค้างที่อาคารก็ย้ายได้เหมือนกัน</small>`;
+    row.querySelector('[data-mv]').onclick = () => {
+      FC.A.click();
+      UI.closePanel();
+      UI.startMoving(o);
+    };
+    body.appendChild(row);
+  }
   function openPanel(kind, title, render, live) {
+    if (MOVE_PANEL[kind]) { const draw = render; render = (b) => { draw(b); addMoveRow(kind, b); }; }
     panel = { kind, render, live };
+    const tst = $('toast');
+    if (tst.classList.contains('show')) tst.classList.add('top'); // ข้อความที่ค้างอยู่ ย้ายขึ้นบน จะได้ไม่บังปุ่มในหน้าต่าง
     $('panelTitle').textContent = title;
     $('overlay').className = 'k-' + kind;
     render($('panelBody'));
@@ -833,7 +1154,8 @@
     const S = G.S;
     // ผังเมือง: วาดโซนแล้วชาวเมืองสร้างเอง (ไม่เสียเงิน)
     let h = '<div class="sub">ผังเมือง <small class="soft">วาดโซน แล้วชาวเมืองมาสร้างเอง (ไม่เสียเงิน)</small></div><div class="list">';
-    [['res', D.zones.res.name, D.zones.res.desc], ['farm', D.zones.farm.name, D.zones.farm.desc], ['ind', D.zones.ind.name, D.zones.ind.desc], ['erase', 'ลบโซน', 'ยกเลิกโซนในช่องที่ยังไม่มีใครสร้าง']].forEach(([k, name, desc]) => {
+    ['res', 'farm', 'live', 'com', 'ind'].map((k) => [k, D.zones[k].name, D.zones[k].desc + (k === 'res' && S.level >= D.condo.level ? ' · มีที่ว่าง 2×2 ติดถนน นักลงทุนจะมาสร้างคอนโดเมื่อที่อยู่ไม่พอ' : '')])
+      .concat([['erase', 'ลบโซน', 'ยกเลิกโซนในช่องที่ยังไม่มีใครสร้าง']]).forEach(([k, name, desc]) => {
       const locked = !G.zoneUnlocked(k);
       h += `<div class="card row ${locked ? 'locked' : ''}"><img class="big" src="${icon('zone_' + k)}" alt=""><div class="grow1"><b>${name}</b><small>${desc}</small></div>` +
         (locked ? `<span class="lvtag">Lv.${D.zones[k].level}</span>` : `<button class="btn ${k === 'erase' ? 'ghost' : 'green'}" data-zone="${k}">${k === 'erase' ? 'ลบ' : 'วาด'}</button>`) + '</div>';
@@ -851,9 +1173,11 @@
             : done ? '<span class="lvtag ok">มีแล้ว</span>'
             : `<button class="btn green" data-buy="${it.id}" ${S.coins < price ? 'disabled' : ''}><img class="mini" src="${icon('coin')}" alt="">${fmt(price)}</button>`) +
           '</div>';
+        if (it.id === 'road') h += `<div class="card row"><img class="big" src="${icon('unroad')}" alt=""><div class="grow1"><b>รื้อถนน</b><small>ลากบนถนนที่ไม่ใช้แล้ว รื้อได้ทันที (ไม่ได้เงินคืน)</small></div><button class="btn ghost" data-zone="unroad">รื้อ</button></div>`;
       });
       h += '</div>';
     });
+    h += '<p class="hint">ย้ายหรือรื้อของรัฐ: กดค้างที่ของชิ้นนั้น หรือแตะแล้วกด "ย้าย" · บ้าน ที่นา โรงงานของประชาชน ต้องเวนคืน</p>';
     h += '<div class="sub">เร็ว ๆ นี้</div><div class="list">';
     D.comingSoon.forEach((c) => {
       h += `<div class="card row locked"><img class="big" src="${icon('lock')}" alt=""><div class="grow1"><b>${c.name}</b><small>มาในอัปเดตถัดไป</small></div><span class="lvtag">Lv.${c.level}</span></div>`;
@@ -878,9 +1202,9 @@
     safety: ['ความปลอดภัย', 'มีขโมยขึ้นบ้านหรือไฟไหม้บ้างไหม', 'สร้างป้อมตำรวจใกล้บ้านและตลาด เปิด อปพร. ด้านล่าง และลดคนว่างงาน (ว่างงานเยอะ ขโมยเยอะ)'],
     clean: ['ความสะอาด', 'มีกองขยะทิ้งไว้ในเมืองไหม', 'สร้างธนาคารขยะใกล้บ้าน (กองขยะในวงถูกเก็บทุกเช้า) หรือแตะกองขยะเพื่อจ้างคนเก็บ'],
     price: ['ค่าครองชีพ', 'ราคาอาหารในตลาดแพงกว่าปกติไหม', 'เอาของจากโกดังไปวางขายตอนของขาดตลาด ราคาจะลดลงไม่เกินราคาปกติ'],
-    farm: ['รายได้ชาวนา', 'ชาวนาขายผลผลิตแล้วได้กำไรไหม', 'สร้างกระดานราคากลาง/สหกรณ์ หรือเปิดรับซื้อผลผลิตส่วนเกินที่ตลาด'],
+    farm: ['รายได้เกษตรกร', 'ชาวนาและคนเลี้ยงสัตว์ขายของแล้วได้กำไรไหม', 'สร้างกระดานราคากลาง/สหกรณ์ หรือเปิดรับซื้อผลผลิตส่วนเกินที่ตลาด · ของจากสัตว์ล้นตลาด คนเลี้ยงจะขาดทุนแล้วเลิกไปเอง'],
     jobs: ['งาน', 'คนวัยทำงานมีงานทำไหม', 'สร้างงานเพิ่ม: วาดโซนเกษตรให้คนมาทำนา สร้างสหกรณ์ หรือวาดโซนอุตสาหกรรมให้นักลงทุนมาสร้างโรงสี'],
-    housing: ['ที่อยู่อาศัย', 'ลูกที่โตแล้วมีบ้านของตัวเองไหม', 'วาดโซนที่อยู่อาศัย (สีเหลือง) ติดถนนเพิ่ม ลูกที่โตแล้วจะแยกไปสร้างบ้านเอง หรือซ่อมบ้านร้างก่อน'],
+    housing: ['ที่อยู่อาศัย', 'ลูกที่โตแล้วมีบ้านของตัวเองไหม · ช่วงนี้มีการเวนคืนไหม', 'วาดโซนที่อยู่อาศัย (สีเหลือง) ติดถนนเพิ่ม ลูกที่โตแล้วจะแยกไปสร้างบ้านเอง หรือซ่อมบ้านร้างก่อน · เวนคืนให้น้อยลง และจ่ายตามที่เจ้าของขอ ชาวเมืองจะไม่ค่อยว่า'],
     leisure: ['ที่พักผ่อน', 'บ้านอยู่ใกล้สวน สนามเด็กเล่น วัด หรือสนามฟุตบอลไหม', 'สร้างสนามเด็กเล่น (เลเวล 3) สวนสาธารณะและวัด (เลเวล 5) สนามฟุตบอล (เลเวล 6) ใกล้บ้าน'],
     edu: ['การศึกษา', 'เด็ก ๆ ได้ไปโรงเรียนไหม', 'สร้างโรงเรียนให้บ้านที่มีเด็กอยู่ในวงสีเขียว เด็กที่ได้เรียนโตขึ้นจะจ่ายภาษีมากขึ้น'],
     clothing: ['เครื่องนุ่งห่ม', 'ชาวเมืองมีเสื้อผ้าใหม่ใส่ไหม', 'ต้องมีโรงทอผ้า: วาดโซนอุตสาหกรรม (สีม่วง) ติดถนน นักลงทุนจะมาสร้างเอง · ฝ้ายไม่พอ ปลูกฝ้ายแล้วเอาไปวางที่ตลาด หรือวาดโซนเกษตรเพิ่มให้ชาวนาปลูก'],
@@ -947,6 +1271,7 @@
     });
     const chips = Object.keys(by).map((k) => `${D.jobs[k].place} ${by[k].n}/${by[k].slots}`);
     if (js.farmers) chips.push(`ชาวนา ${js.farmers}`);
+    if (js.ranchers) chips.push(`คนเลี้ยงสัตว์ ${js.ranchers}`);
     return `<small class="flive">มีงานทำ ${js.workers} คน · ว่างงาน ${js.jobless} คน<br>${chips.join(' · ')}</small>`;
   }
   function renderHall(body) {
@@ -967,8 +1292,11 @@
       `<div><img src="${icon('house')}" alt=""><b>${houses.filter((o) => !o.abandoned).length}</b><small>บ้าน</small></div>` +
       `<div><img src="${icon('zone_res')}" alt=""><b>${zst.resFree}</b><small>ที่ว่างโซนบ้าน</small></div>` +
       `<div><img src="${icon('sun')}" alt=""><b>${t.day}</b><small>วันที่</small></div></div>`;
-    h += `<p class="flowline">โซนบ้าน ${zst.res} ช่อง (ว่างพร้อมสร้าง ${zst.resFree}${zst.resNoRoad ? ' · ถนนยังไม่ถึง ' + zst.resNoRoad : ''}) · โซนเกษตร ${zst.farm} ช่อง${zst.ind ? ' · โซนอุตสาหกรรม ' + zst.ind + ' ช่อง' : ''}</p>`;
-    if (!zst.resFree) h += `<p class="hint warnline">${zst.resNoRoad ? 'โซนที่อยู่อาศัยที่ถนนไปถึงเต็มแล้ว สร้างถนนไปถึงโซนที่วาดไว้ หรือวาดโซนสีเหลืองติดถนนเพิ่ม' : 'โซนที่อยู่อาศัยเต็มแล้ว ครอบครัวใหม่จะย้ายมาไม่ได้ วาดโซนสีเหลืองติดถนนเพิ่มที่ร้านค้า > ผังเมือง'}</p>`;
+    const condos = G.condos(true);
+    h += `<p class="flowline">โซนบ้าน ${zst.res} ช่อง (ว่างพร้อมสร้าง ${zst.resFree}${zst.resNoRoad ? ' · ถนนยังไม่ถึง ' + zst.resNoRoad : ''}) · โซนเกษตร ${zst.farm} ช่อง` +
+      `${zst.live ? ' · โซนปศุสัตว์ ' + zst.live + ' ช่อง (' + zst.pens + ' คอก)' : ''}${zst.com ? ' · โซนพาณิชย์ ' + zst.com + ' ช่อง (ตึกแถว ' + zst.shops + ' หลัง' + (zst.comFree ? ' · ว่าง ' + zst.comFree : '') + ')' : ''}` +
+      `${zst.ind ? ' · โซนอุตสาหกรรม ' + zst.ind + ' ช่อง' : ''}${condos.length ? ' · คอนโด ' + condos.length + ' หลัง (ห้องว่าง ' + condos.reduce((a, o) => a + (o.b ? 0 : G.condoFree(o)), 0) + ' คน)' : ''}</p>`;
+    if (!zst.resFree && !zst.comFree && !condos.some((o) => !o.b && G.condoFree(o) >= 2)) h += `<p class="hint warnline">${zst.resNoRoad ? 'โซนที่อยู่อาศัยที่ถนนไปถึงเต็มแล้ว สร้างถนนไปถึงโซนที่วาดไว้ หรือวาดโซนสีเหลืองติดถนนเพิ่ม' : 'โซนที่อยู่อาศัยเต็มแล้ว ครอบครัวใหม่จะย้ายมาไม่ได้ วาดโซนสีเหลืองติดถนนเพิ่มที่ร้านค้า > ผังเมือง'}</p>`;
     h += '<div class="sub">ชาวเมืองพอใจแค่ไหน</div>';
     FGROUPS.forEach(([gname, gsub, keys]) => {
      keys = keys.filter((k) => G.factorOn(k));
@@ -1001,6 +1329,12 @@
       h += `<div class="fac"><div class="fhead"><b>${FACT[k][0]}</b><small>${FACT[k][1]}</small><span class="fval ${cls}">${v}</span></div>` +
         `<div class="fbar"><div class="${cls}" style="width:${v}%"></div></div>` + live + (v < 60 ? `<small class="ftip">${FACT[k][2]}</small>` : '') + '</div>';
      });
+     // (0.15) ร้านในตึกแถวใกล้บ้าน: โบนัสความสุข (ไม่มีร้านก็ไม่ลด)
+     if (gname === 'ชีวิตดี' && S.level >= D.shops.level) {
+       const sv = f.shops || 0, on = G.shopsOn();
+       h += `<div class="fac"><div class="fhead"><b>ร้านค้าใกล้บ้าน</b><small>โบนัส: บ้านที่มีร้านในตึกแถวอยู่ใกล้ ๆ</small><span class="fval ${on ? 'good' : 'mid'}">+${f.shopsBonus || 0}</span></div>` +
+         `<div class="fbar"><div class="good" style="width:${sv}%"></div></div><small class="flive">${on ? `บ้านใกล้ร้าน ${sv}% · ร้าน ${G.shopHouses().filter(G.shopOpen).length} ร้าน · ทุกบ้านมีร้านใกล้ได้ +${D.shops.bonus}` : 'ยังไม่มีร้าน วาดโซนพาณิชย์ (สีแดง) ติดถนน ครอบครัวใหม่จะมาสร้างตึกแถวเปิดร้าน'}</small></div>`;
+     }
      h += '</div>';
     });
     if (S.level >= D.health.osmLevel) {
@@ -1085,10 +1419,12 @@
     h += `<p class="flowline">วันนี้ขายแล้ว: ของชาวนา ${sum(e.soldF)} · ของคุณ ${sum(e.soldS)} · ยังไม่มาซื้อ ${due} คน · ` +
       (sum(e.milled) ? `โรงสีรับซื้อของล้นตลาด ${sum(e.milled)} ชิ้น · ` : '') +
       `ค่าครองชีพ <b class="${f.cpi > 1.25 ? 'down' : f.cpi < 0.8 ? 'up' : ''}">${Math.round(f.cpi * 100)}%</b> ของปกติ</p>`;
-    const tabs = [['prices', 'ราคาวันนี้'], ['farmers', 'ชาวนา'], ['policy', 'นโยบายรัฐ'], ['stock', 'ของคุณ']];
+    const tabs = [['prices', 'ราคาวันนี้'], ['farmers', 'ชาวนา']].concat(S.level >= D.zones.live.level ? [['ranch', 'ปศุสัตว์']] : []).concat([['policy', 'นโยบายรัฐ'], ['stock', 'ของคุณ']]);
+    if (mkTab === 'ranch' && S.level < D.zones.live.level) mkTab = 'prices';
     h += '<div class="tabs">' + tabs.map(([k, n]) => `<button class="tab ${mkTab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('') + '</div>';
     if (mkTab === 'prices') h += pricesTab(S, e);
     else if (mkTab === 'farmers') h += farmersTab(S, e);
+    else if (mkTab === 'ranch') h += ranchTab(S, e);
     else if (mkTab === 'policy') h += policyTab(S, e);
     else h += stockTab(S);
     body.innerHTML = h;
@@ -1125,6 +1461,17 @@
         spark(hist, p, p0) +
         `<div class="pinfo"><span class="farm">ของชาวนา ${fS}</span><span class="mine">ของคุณ ${sS}</span><span>ปลูกวันนี้ ${plan} แปลง</span>` +
         (fc ? `<span class="fc">พรุ่งนี้ ~${EE.unit(fc[c])}</span>` : '') + '</div></div>';
+    });
+    // ของจากสัตว์ (0.15): คนเลี้ยงเอามาขายเอง ไม่มีของรัฐ
+    (D.goodIds || []).filter((g) => S.level >= D.crops[g].level).forEach((g) => {
+      const p0 = EE.P0(D, g), raising = EE.pens(S).filter((q) => q.owner && EE.goodOfPen(D, q) === g).length;
+      const p = raising && e.price[g] ? e.price[g] : p0, hist = raising ? e.hist[g] || [] : [];
+      const prev = hist.length ? hist[hist.length - 1] : p, ch = prev ? (p - prev) / prev : 0, m = p / p0;
+      const cls = !raising ? '' : m >= 1.3 ? 'hot' : m <= 0.75 ? 'cool' : '';
+      h += `<div class="prow"><img src="${icon(g)}" alt=""><div class="pname"><b>${D.crops[g].name}</b><small>จาก${D.animals[D.crops[g].animal].pen} · ปกติ ${EE.unit(p0)}</small></div>` +
+        `<div class="pnow ${cls}"><b>${raising ? EE.unit(p) : '–'}</b><small class="${ch > 0.04 ? 'up' : ch < -0.04 ? 'down' : ''}">${!raising ? 'ยังไม่มีขาย' : Math.abs(ch) > 0.04 ? (ch > 0 ? '▲ ' : '▼ ') + pct(ch) : 'คงที่'}</small></div>` +
+        spark(hist, p, p0) +
+        `<div class="pinfo"><span class="farm">ของคนเลี้ยง ${EE.farmerStock(S, g)}</span><span>${raising ? 'เลี้ยงอยู่ ' + raising + ' คอก' : 'วาดโซนปศุสัตว์ แล้วจะมีคนมาเลี้ยง'}</span></div></div>`;
     });
     // เสื้อผ้าจากโรงทอผ้า (ราคาคงที่) (0.13)
     if (G.clothOn()) {
@@ -1181,6 +1528,30 @@
     return h;
   }
 
+  // (0.15) คนเลี้ยงสัตว์ในโซนปศุสัตว์
+  function ranchTab(S, e) {
+    const EE = E(), pens = EE.pens(S), rs = EE.ranchers(S), zs = G.zoneStats();
+    if (!pens.length) return '<p class="empty">ยังไม่มีคอกสัตว์ วาดโซนปศุสัตว์ (สีน้ำตาล) ติดถนน ที่ร้านค้า > ผังเมือง แล้วคนว่างงานจะมาทำคอกเลี้ยงเอง<br><button class="btn yellow sm" data-go="shop">ไปวาดโซน</button></p>';
+    const vacant = pens.filter((q) => !q.owner).length;
+    const goods = EE.goodsOf(S, D), stock = goods.reduce((a, g) => a + EE.farmerStock(S, g), 0);
+    let h = `<div class="mkhead three"><div><b>${rs.length}</b><small>คนเลี้ยงสัตว์</small></div><div><b>${pens.length}</b><small>คอกสัตว์${vacant ? ' · ว่าง ' + vacant : ''}</small></div>` +
+      `<div><b>${stock}</b><small>ของจากสัตว์ในตลาด (ชิ้น)</small></div></div>`;
+    h += `<p class="flowline">โซนปศุสัตว์ ${zs.live || 0} ช่อง · ยังว่าง ${zs.liveFree} ช่อง${zs.liveNoRoad ? ` · ถนนยังไม่ถึง ${zs.liveNoRoad} ช่อง` : ''} · คนว่างงาน ${zs.jobless} คน</p>`;
+    if (!zs.liveFree && EE.wantsRancher(S, D, G.pop())) h += '<p class="hint warnline">ของจากสัตว์ขาดตลาด แต่โซนปศุสัตว์เต็มแล้ว วาดโซนเพิ่มติดถนน</p>';
+    rs.forEach((f) => {
+      const pen = EE.penOf(S, f.id), A = pen && D.animals[pen.kind];
+      if (!A) return;
+      const pr = f.lastProfit;
+      const prTxt = pr === undefined ? '<small>เพิ่งเริ่ม</small>' : `<b class="${pr >= 0 ? 'up' : 'down'}">${pr >= 0 ? '+' : ''}${pr}</b><small>กำไรเมื่อวาน</small>`;
+      const say = e.says ? e.says.find((q) => q.cid === f.id) : null;
+      h += `<div class="card frow"><img class="face md" src="${icon('face' + f.face)}" alt=""><div class="grow1"><b>${f.name} <small class="trait t-ranch">${A.job}</small></b>` +
+        `<small>ได้${D.crops[A.good].name}วันละ ~${Math.round(EE.penYield(D, A.good) * 10) / 10} ${A.unit}${G.isSick(f) ? ' · ป่วย วันนี้หยุด' : ''}${f.lossDays ? ' · ขาดทุนติดกัน ' + f.lossDays + ' วัน' : ''}</small>${say ? `<span class="quote">“${say.text}”</span>` : ''}</div>` +
+        `<div class="fcrops"><img class="mini2" src="${icon(A.good)}" alt=""></div><div class="fprofit">${prTxt}</div></div>`;
+    });
+    h += '<p class="hint">ของขาดตลาด ราคาดี จะมีคนว่างงานมาทำคอกเพิ่ม (วันละ 1 คอก) · ขาดทุนหลายวันจนเงินเก็บหมดจะเลิกเลี้ยง · สัตว์ใหม่ปลดล็อกตามเลเวล: หมู (5) ปลา (6) วัว (7)</p>';
+    return h;
+  }
+
   function policyTab(S, e) {
     const EE = E(), C = EE.CFG;
     const board = G.has('priceboard'), coop = G.has('coop');
@@ -1232,9 +1603,10 @@
       const what = o.crop
         ? `ปลูก${D.crops[o.crop].name} · คาดว่าได้ ~${EE.yieldOf(D, o.crop, coop).toFixed(1)} ชิ้น<br>ราคาวันนี้ ${G.price(o.crop)} · ${EE.reason(D, o.crop, o.why)}`
         : 'วันนี้พักหน้าดิน (ราคาไม่คุ้มค่าเมล็ด)';
-      html = `<div class="tip"><img class="face md" src="${icon('face' + f.face)}" alt=""><div class="tipbody"><b>ที่นาของ${f.name}</b><small>นิสัย${EE.TRAIT_NAME[f.trait]} · ${what}</small></div>${o.crop ? `<img src="${icon(o.crop)}" alt="">` : ''}</div>`;
+      html = `<div class="tip"><img class="face md" src="${icon('face' + f.face)}" alt=""><div class="tipbody"><b>ที่นาของ${f.name}</b><small>นิสัย${EE.TRAIT_NAME[f.trait]} · ${what}</small>${actsHtml(o)}</div>${o.crop ? `<img src="${icon(o.crop)}" alt="">` : ''}</div>`;
     }
     showBubble({ kind: 'plot', o, ax: c[0], ay: c[1] - 30 }, html);
+    if (f) wireActs(o);
     const rm = $('rmObj');
     if (rm) rm.onclick = () => {
       const r = G.removeObj(o);
@@ -1245,8 +1617,9 @@
     const c = R.iso(o.x + 1, o.y + 1);
     const C = E().CFG;
     showBubble({ kind: 'obj', o, ax: c[0], ay: c[1] - 80 },
-      `<div class="tip"><img src="${icon('coop')}" alt=""><div class="tipbody"><b>สหกรณ์การเกษตร</b><small>ชาวนา ${E().farmers(G.S).length} คนเป็นสมาชิก<br>ผลผลิต +${Math.round((C.coopYield - 1) * 100)}% · ค่าเมล็ดถูกลงครึ่งหนึ่ง · ค่าดูแล ${C.upkeep.coop}/วัน</small><button class="btn ghost sm" id="mkGo">ดูตลาด</button></div></div>`);
+      `<div class="tip"><img src="${icon('coop')}" alt=""><div class="tipbody"><b>สหกรณ์การเกษตร</b><small>ชาวนา ${E().farmers(G.S).length} คนเป็นสมาชิก<br>ผลผลิต +${Math.round((C.coopYield - 1) * 100)}% · ค่าเมล็ดถูกลงครึ่งหนึ่ง · ค่าดูแล ${C.upkeep.coop}/วัน</small><div class="acts"><button class="btn ghost sm" id="mkGo">ดูตลาด</button></div>${actsHtml(o)}</div></div>`);
     $('mkGo').onclick = () => { UI.closeBubble(); UI.openMarket('farmers'); };
+    wireActs(o);
   };
 
   UI.openMillTip = function (o) {
@@ -1260,19 +1633,11 @@
       const sm = G.smokyHouses().length;
       body = `<b>โรงสี</b><small>คนงาน ${G.workersAt(o).length}/${D.jobs.mill.slots} คน (จ่ายภาษีทุกคน)<br>` +
         `รับซื้อ${D.mill.crops.map((k) => D.crops[k].name).join('/')}ที่ล้นตลาดจากชาวนา วันละไม่เกิน ${D.mill.buy} ชิ้น` +
-        (got ? `<br>วันนี้รับซื้อ: ${got}` : '') + (sm ? `<br>ควันโรงสีโดนบ้าน ${sm} หลัง` : '') + '</small>' +
-        '<button class="btn ghost sm" id="rmMill">รื้อโรงสี</button>';
+        (got ? `<br>วันนี้รับซื้อ: ${got}` : '') + (sm ? `<br>ควันโรงสีโดนบ้าน ${sm} หลัง` : '') + '</small>';
     }
     showBubble({ kind: 'obj', o, ax: c[0], ay: c[1] - 96 },
-      `<div class="tip"><img src="${icon('mill')}" alt=""><div class="tipbody">${body}</div></div>`);
-    const rm = $('rmMill');
-    if (!rm) return;
-    let armed = false;
-    rm.onclick = () => {
-      if (!armed) { armed = true; rm.textContent = 'แตะอีกครั้ง: คนงานจะตกงาน และลบโซนตรงนี้'; return; }
-      const r = G.removeObj(o);
-      if (r.ok) { FC.A.pop(); FC.M.poof(o, ['#ffffff', '#b5533c', '#cfc8bb']); UI.closeBubble(); UI.toast('รื้อโรงสีแล้ว คนงานกลับไปหางานใหม่'); }
-    };
+      `<div class="tip"><img src="${icon('mill')}" alt=""><div class="tipbody">${body}${actsHtml(o)}</div></div>`);
+    wireActs(o);
   };
 
   // ---------------- โรงทอผ้า (0.13) ----------------
@@ -1286,19 +1651,11 @@
       body = `<b>โรงทอผ้า</b><small>ช่างทอผ้า ${G.workersAt(o).length}/${D.jobs.textile.slots} คน (จ่ายภาษีทุกคน)<br>` +
         `รับซื้อฝ้ายวันละไม่เกิน ${D.textile.buy} ชิ้น · ฝ้าย 1 ชิ้นทอได้ ${D.cloth.perCotton} ชุด` +
         `<br>เช้านี้รับซื้อฝ้าย ${e.cottonIn || 0} ชิ้น ทอได้ ${e.wove || 0} ชุด · ราคาฝ้ายวันนี้ ${G.price('cotton')}` +
-        `<br>เสื้อผ้าในตลาด ${G.clothStock()} ชุด${plan.cottonWant ? ' · ยังต้องการฝ้ายอีก ~' + plan.cottonWant + ' ชิ้น' : ''}</small>` +
-        '<button class="btn ghost sm" id="rmTex">รื้อโรงทอผ้า</button>';
+        `<br>เสื้อผ้าในตลาด ${G.clothStock()} ชุด${plan.cottonWant ? ' · ยังต้องการฝ้ายอีก ~' + plan.cottonWant + ' ชิ้น' : ''}</small>`;
     }
     showBubble({ kind: 'obj', o, ax: c[0], ay: c[1] - 96 },
-      `<div class="tip"><img src="${icon('textile')}" alt=""><div class="tipbody">${body}</div></div>`);
-    const rm = $('rmTex');
-    if (!rm) return;
-    let armed = false;
-    rm.onclick = () => {
-      if (!armed) { armed = true; rm.textContent = 'แตะอีกครั้ง: ช่างทอผ้าจะตกงาน และลบโซนตรงนี้'; return; }
-      const r = G.removeObj(o);
-      if (r.ok) { FC.A.pop(); FC.M.poof(o, ['#ffffff', '#6a8fd6', '#f2efe6']); UI.closeBubble(); UI.toast('รื้อโรงทอผ้าแล้ว ช่างทอผ้ากลับไปหางานใหม่'); }
-    };
+      `<div class="tip"><img src="${icon('textile')}" alt=""><div class="tipbody">${body}${actsHtml(o)}</div></div>`);
+    wireActs(o);
   };
 
   // ---------------- แนะนำระบบชาวนา (อัปเดต 0.6) ----------------
@@ -1390,7 +1747,12 @@
       }
       if (d.zones && d.zones.length) {
         h += '<div class="sub">ผังเมืองมีโซนใหม่</div><div class="unlocks">' + d.zones.map((k) =>
-          `<div class="unl"><img src="${icon('zone_' + k)}" alt=""><b>${D.zones[k].name}</b></div>`).join('') + '</div>';
+          `<div class="unl"><img src="${icon('zone_' + k)}" alt=""><b>${D.zones[k].name}</b>${k === 'live' ? '<small>เลี้ยงไก่ได้ไข่</small>' : k === 'com' ? '<small>ตึกแถวเปิดร้าน</small>' : ''}</div>`).join('') + '</div>';
+      }
+      if ((d.animals && d.animals.length) || d.condo) {
+        h += '<div class="sub">ของใหม่ในเมือง</div><div class="unlocks">' + (d.animals || []).map((a) =>
+          `<div class="unl"><img src="${icon('pen_' + a)}" alt=""><b>${D.animals[a].pen}</b><small>ได้${D.crops[D.animals[a].good].name}</small></div>`).join('') +
+          (d.condo ? `<div class="unl"><img src="${icon('condo')}" alt=""><b>คอนโด</b><small>นักลงทุนสร้างเอง</small></div>` : '') + '</div>';
       }
       h += '<button class="btn green big" id="lvGo">เยี่ยมเลย!</button></div>';
       body.innerHTML = h;

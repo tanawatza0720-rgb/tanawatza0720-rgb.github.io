@@ -24,7 +24,7 @@
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2 };
+  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2 };
   G.size = (type) => SIZES[type] || 1;
   G.isPath = (x, y) => pathSet.has(x + ',' + y);
   G.inMap = (x, y) => x >= 0 && y >= 0 && x < D.MAP_W && y < D.MAP_H;
@@ -265,10 +265,11 @@
   // ---------------- ถนนของรัฐ: โซนจะพัฒนาได้ต้องมีถนนเชื่อมกับในเมืองไปถึง ----------------
   //   netSet = ถนนที่ต่อถึงศาลาว่าการ/ตลาด · farmNet = ที่นาที่เดินต่อจากถนนนั้นได้
   //   noRoad = กลุ่มช่องว่างในโซนที่ยังไม่มีถนนไปถึง (ไว้วาดป้ายเตือน)
-  let netSet = new Set(), farmNet = new Set(), noRoad = [];
+  let netSet = new Set(), farmNet = new Set(), penNet = new Set(), noRoad = [];
   const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  function computeService() {
-    netSet = new Set();
+  // ถนนที่ต่อกันถึงช่องรอบศาลาว่าการ/ตลาด (pset = ชุดถนนที่จะคิด ใช้จำลองตอนรื้อถนนได้)
+  function netFrom(pset) {
+    const net = new Set();
     const q = [];
     S.objects.forEach((o) => {
       if (o.type !== 'hall' && o.type !== 'market') return;
@@ -276,26 +277,35 @@
       for (let i = -1; i <= n; i++)
         for (let j = -1; j <= n; j++) {
           const x = o.x + i, y = o.y + j, k = x + ',' + y;
-          if (pathSet.has(k) && !netSet.has(k)) { netSet.add(k); q.push([x, y]); }
+          if (pset.has(k) && !net.has(k)) { net.add(k); q.push([x, y]); }
         }
     });
     while (q.length) {
       const [x, y] = q.pop();
       N4.forEach(([dx, dy]) => {
         const k = (x + dx) + ',' + (y + dy);
-        if (pathSet.has(k) && !netSet.has(k)) { netSet.add(k); q.push([x + dx, y + dy]); }
+        if (pset.has(k) && !net.has(k)) { net.add(k); q.push([x + dx, y + dy]); }
       });
     }
-    farmNet = new Set();
-    const fq = [];
-    S.objects.forEach((o) => { if (o.type === 'plot' && roadOK(o.x, o.y)) { farmNet.add(o.x + ',' + o.y); fq.push(o); } });
+    return net;
+  }
+  // ที่นา/คอกสัตว์ที่ติดถนน แล้วต่อกันเป็นผืน (เดินทะลุกันไปได้)
+  function chainNet(type) {
+    const net = new Set(), fq = [];
+    S.objects.forEach((o) => { if (o.type === type && roadOK(o.x, o.y)) { net.add(o.x + ',' + o.y); fq.push(o); } });
     while (fq.length) {
       const p = fq.pop();
       N4.forEach(([dx, dy]) => {
-        const nb = occ[(p.y + dy) * D.MAP_W + (p.x + dx)];
-        if (nb && nb.type === 'plot' && !farmNet.has(nb.x + ',' + nb.y)) { farmNet.add(nb.x + ',' + nb.y); fq.push(nb); }
+        const nb = G.objAt(p.x + dx, p.y + dy);
+        if (nb && nb.type === type && !net.has(nb.x + ',' + nb.y)) { net.add(nb.x + ',' + nb.y); fq.push(nb); }
       });
     }
+    return net;
+  }
+  function computeService() {
+    netSet = netFrom(pathSet);
+    farmNet = chainNet('plot');
+    penNet = chainNet('pen'); // (0.15) คอกสัตว์ต่อกันถึงถนนก็ได้ เหมือนที่นา
     // กลุ่มช่องว่างในโซนที่ถนนยังไปไม่ถึง
     const lost = new Map();
     zoneArr.forEach(([x, y, k]) => { if (buildable(x, y) && !G.zoneServed(x, y, k)) lost.set(x + ',' + y, [x, y, k]); });
@@ -325,6 +335,7 @@
     if (roadOK(x, y)) return true;
     // โรงสีใช้ที่ 2×2 ขอแค่ช่องใดช่องหนึ่งติดถนน: แถวหลังที่ติดช่องโซนเดียวกันที่ติดถนนก็นับว่าถึง
     if (kind === 'ind') return N4.some(([dx, dy]) => G.zoneAt(x + dx, y + dy) === 'ind' && roadOK(x + dx, y + dy));
+    if (kind === 'live') return N4.some(([dx, dy]) => penNet.has((x + dx) + ',' + (y + dy)));
     return kind === 'farm' && N4.some(([dx, dy]) => farmNet.has((x + dx) + ',' + (y + dy)));
   };
   G.noRoadAreas = () => noRoad;
@@ -497,7 +508,8 @@
     if (kind === 'erase') return !!z && (!o || wild(o));
     if (z === kind) return false;
     if (!o || wild(o)) return true;
-    return (kind === 'res' && o.type === 'house') || (kind === 'farm' && o.type === 'plot') || (kind === 'ind' && (o.type === 'mill' || o.type === 'textile'));
+    return (kind === 'res' && ((o.type === 'house' && !o.shop) || o.type === 'condo')) || (kind === 'com' && o.type === 'house' && !!o.shop)
+      || (kind === 'farm' && o.type === 'plot') || (kind === 'live' && o.type === 'pen') || (kind === 'ind' && (o.type === 'mill' || o.type === 'textile'));
   };
   G.zoneUnlocked = (kind) => kind === 'erase' || S.level >= D.zones[kind].level;
   G.paintZone = function (kind, cells) {
@@ -516,16 +528,27 @@
   G.homeSpots = () => zoneArr.filter(([x, y, k]) => k === 'res' && buildable(x, y) && roadOK(x, y));
   // ช่องว่างในโซนเกษตร (นับเฉพาะที่ชาวนาเดินไปถึงได้: ติดถนนหรือติดที่นา หรือต่อกันเป็นผืน)
   G.farmSpots = () => zoneArr.filter(([x, y, k]) => k === 'farm' && buildable(x, y));
+  // (0.15) ช่องว่างในโซนปศุสัตว์ (คอกติดถนน หรือติดคอกที่ต่อถึงถนน) · โซนพาณิชย์ (ตึกแถวต้องติดถนน)
+  G.liveSpots = () => zoneArr.filter(([x, y, k]) => k === 'live' && buildable(x, y));
+  G.shopSpots = () => zoneArr.filter(([x, y, k]) => k === 'com' && buildable(x, y) && roadOK(x, y));
   G.zoneStats = function () {
     const farmFree = G.farmSpots();
     const out = { res: 0, farm: 0, resFree: G.homeSpots().length, farmFree: farmFree.filter(([x, y]) => G.zoneServed(x, y, 'farm')).length };
     out.resNoRoad = zoneArr.filter(([x, y, k]) => k === 'res' && buildable(x, y) && !roadOK(x, y)).length;
     out.farmNoRoad = farmFree.length - out.farmFree;
+    const liveFree = G.liveSpots();
+    out.liveFree = liveFree.filter(([x, y]) => G.zoneServed(x, y, 'live')).length;
+    out.liveNoRoad = liveFree.length - out.liveFree;
+    out.comFree = G.shopSpots().length;
+    out.comNoRoad = zoneArr.filter(([x, y, k]) => k === 'com' && buildable(x, y) && !roadOK(x, y)).length;
+    out.shops = G.shopHouses().length;
+    out.pens = S.objects.filter((o) => o.type === 'pen').length;
     out.ind = out.ind || 0;
     zoneArr.forEach(([, , k]) => { out[k] = (out[k] || 0) + 1; });
     const adults = G.residents().filter((c) => !c.kid);
     out.adults = adults.length;
     out.farmers = adults.filter((c) => c.job === 'farmer').length;
+    out.ranchers = adults.filter((c) => c.job === 'rancher').length;
     out.jobless = adults.filter((c) => !G.hasJob(c)).length;
     return out;
   };
@@ -680,24 +703,301 @@
   };
 
   G.removeObj = function (o) {
-    const cost = D.removeCost[o.type];
+    if (G.privateOwned(o)) return { ok: false, msg: 'เป็นของประชาชน ต้องเวนคืนและจ่ายค่าทดแทนก่อน' };
+    if (D.fixedState.includes(o.type)) return { ok: false, msg: 'อันนี้รื้อไม่ได้ ย้ายได้อย่างเดียว' };
+    const cost = o.type === 'tree' && !o.wild ? 0 : D.removeCost[o.type]; // (0.14) ต้นไม้ที่รัฐปลูกเองรื้อฟรี
     if (cost === undefined) return { ok: false };
     if (S.coins < cost) return { ok: false, msg: 'เหรียญไม่พอ' };
     S.coins -= cost;
+    removeInternal(o);
+    if ((o.type === 'tree' && o.wild) || o.type === 'rock') G.addXp(D.treeRemoveXp); // ถางป่าได้ XP (ต้นไม้ที่ปลูกเองไม่ได้)
+    return { ok: true };
+  };
+  function removeInternal(o) {
     S.objects = S.objects.filter((x) => x !== o);
     if (o.type === 'plot' && o.owner) {
       const f = S.citizens.find((c) => c.id === o.owner);
       if (f && !E.plotsOf(S, f.id).length) f.job = null; // ไม่เหลือที่ดินแล้ว
+    }
+    if (o.type === 'pen' && o.owner) {
+      const f = S.citizens.find((c) => c.id === o.owner);
+      if (f && f.job === 'rancher') f.job = null; // (0.15) ไม่มีคอกแล้ว ไปหางานใหม่
     }
     if (o.type === 'mill' || o.type === 'textile') {
       // รื้อโรงสี/โรงทอผ้า: ลบโซนอุตสาหกรรมตรงนั้นด้วย นักลงทุนจะได้ไม่มาสร้างซ้ำ · คนงานกลับไปว่างงาน
       for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) delete S.zones[(o.x + i) + ',' + (o.y + j)];
     }
     rebuild();
-    if (D.jobs[o.type]) assignJobs();
+    if (D.jobs[o.type] || o.shop) assignJobs();
     emit('remove', { o });
-    if (o.type === 'tree' || o.type === 'rock') G.addXp(D.treeRemoveXp);
-    return { ok: true };
+  }
+
+  // =============================================================
+  //  ย้าย รื้อ เวนคืน (0.14)
+  //  ของรัฐ ย้าย/รื้อได้ทันทีไม่เสียเงิน · ของประชาชน (บ้าน ที่นาที่มีเจ้าของ โรงสี โรงทอผ้า) ต้องเวนคืน จ่ายค่าทดแทน
+  // =============================================================
+  const MOVABLE = new Set(['field', 'barn', 'silo', 'board', 'hall', 'market', 'well', 'bench', 'hedge', 'flowers', 'priceboard', 'coop']);
+  G.privateOwned = (o) => !!o && ((o.type === 'house' && !o.abandoned) || (o.type === 'plot' && !!o.owner) || (o.type === 'pen' && !!o.owner)
+    || o.type === 'mill' || o.type === 'textile' || o.type === 'condo');
+  G.movable = (o) => !!o && (MOVABLE.has(o.type) || !!D.services[o.type] || (o.type === 'tree' && !o.wild));
+  G.demolishable = (o) => G.movable(o) && !D.fixedState.includes(o.type);
+  // ย้ายของไปที่ (x, y) ได้ไหม (ไม่นับตัวมันเอง) · คืนเหตุผลถ้าไม่ได้
+  G.moveCheck = function (o, x, y) {
+    if (!G.movable(o)) return 'ย้ายอันนี้ไม่ได้';
+    if (o.x === x && o.y === y) return 'อยู่ตรงนี้อยู่แล้ว';
+    const n = G.size(o.type);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const tx = x + i, ty = y + j, q = G.objAt(tx, ty);
+      if (!G.isLand(tx, ty)) return 'ต้องวางบนพื้นดินของเกาะ';
+      if (G.isPath(tx, ty)) return 'วางทับถนนไม่ได้';
+      if (q && q !== o) return 'วางตรงนี้ไม่ได้ มีของวางอยู่แล้ว';
+    }
+    if ((o.type === 'hall' || o.type === 'market')) {
+      // ศาลาว่าการ/ตลาดเป็นจุดเริ่มของถนนในเมือง ต้องติดถนนที่ต่อกับในเมืองอยู่แล้ว
+      let ok = false;
+      for (let i = -1; i <= n && !ok; i++) for (let j = -1; j <= n && !ok; j++) if ((i < 0 || i >= n || j < 0 || j >= n) && netSet.has((x + i) + ',' + (y + j)) && (i === -1 || i === n) !== (j === -1 || j === n)) ok = true;
+      if (!ok) return (o.type === 'hall' ? 'ศาลาว่าการ' : 'ตลาด') + 'ต้องติดถนนที่ต่อกับในเมือง';
+    }
+    if (D.services[o.type] && !G.touchesRoad(o.type, x, y)) return (G.shopItem(o.type) ? G.shopItem(o.type).name : 'อาคารบริการ') + 'ต้องอยู่ติดถนน คนจะได้เดินทางไปได้';
+    if (o.type === 'waterplant' && !G.nearPond(x, y, n, D.water.plantNear)) return 'โรงผลิตน้ำประปาต้องอยู่ใกล้บึงน้ำ (ห่างไม่เกิน ' + D.water.plantNear + ' ช่อง)';
+    return null;
+  };
+  G.canMove = (o, x, y) => !G.moveCheck(o, x, y);
+  G.moveObj = function (o, x, y) {
+    const why = G.moveCheck(o, x, y);
+    if (why) return { ok: false, msg: why };
+    const from = [o.x, o.y];
+    o.x = x; o.y = y;
+    rebuild();
+    if (D.services[o.type]) refreshCare();
+    emit('move', { o, from });
+    return { ok: true, o };
+  };
+
+  // ---------- ถนน: รื้อได้ทันที (ไม่ได้เงินคืน) ----------
+  // รื้อถนนช่องเหล่านี้แล้วอะไรจะไม่มีถนนต่อถึงในเมือง (ใช้เตือนก่อนรื้อ)
+  G.roadImpact = function (cells) {
+    const del = cells.filter(([x, y]) => pathSet.has(x + ',' + y)).map(([x, y]) => x + ',' + y);
+    const after = new Set([...pathSet].filter((k) => !del.includes(k)));
+    const net2 = netFrom(after);
+    const touch = (net, o) => {
+      const n = G.size(o.type);
+      for (let i = -1; i <= n; i++) for (let j = -1; j <= n; j++) {
+        if ((i === -1 || i === n) === (j === -1 || j === n)) continue; // เฉพาะช่องที่ติดด้านข้าง ไม่นับมุม
+        if (net.has((o.x + i) + ',' + (o.y + j))) return true;
+      }
+      return false;
+    };
+    const houses = [], places = [];
+    // ช่องว่างในโซนที่จะไม่มีถนนต่อถึงแล้ว (ชาวเมือง/นักลงทุนจะยังมาสร้างไม่ได้ จนกว่าจะต่อถนนใหม่)
+    const near = (net, x, y) => N4.some(([dx, dy]) => net.has((x + dx) + ',' + (y + dy)));
+    const zcells = zoneArr.filter(([x, y]) => buildable(x, y) && !del.includes(x + ',' + y) && near(netSet, x, y) && !near(net2, x, y)).length;
+    S.objects.forEach((o) => {
+      const isHome = (o.type === 'house' && !o.abandoned) || o.type === 'condo';
+      const isPlace = D.jobs[o.type] || D.services[o.type];
+      if (!isHome && !isPlace) return;
+      if (!touch(netSet, o) || touch(net2, o)) return;
+      if (isHome) houses.push(o); else places.push(o);
+    });
+    return { n: del.length, houses, places, zcells };
+  };
+  G.removeRoads = function (cells) {
+    const imp = G.roadImpact(cells);
+    if (!imp.n) return imp;
+    const del = new Set(cells.map(([x, y]) => x + ',' + y));
+    S.paths = S.paths.filter(([x, y]) => !del.has(x + ',' + y));
+    S.plaza = (S.plaza || []).filter(([x, y]) => !del.has(x + ',' + y));
+    rebuild();
+    emit('road', { removed: imp.n });
+    return imp;
+  };
+
+  // ---------- เวนคืน: ค่าทดแทนตามที่เจ้าของขอ ----------
+  const XP = D.expro;
+  const r5 = (v) => Math.max(20, Math.round(v / 5) * 5);
+  const ownerOf = (o) => {
+    if (o.type === 'plot' || o.type === 'pen') return S.citizens.find((c) => c.id === o.owner) || null;
+    if (o.type === 'house') {
+      let fam = S.citizens.filter((c) => c.home === o.id);
+      if (!fam.length) fam = S.citizens.filter((c) => c.moveTo === o.id); // บ้านใหม่ที่กำลังสร้างรอย้ายเข้า
+      return fam.find((c) => !c.kid) || fam[0] || null;
+    }
+    return null; // โรงงานเป็นของนักลงทุน (ไม่ใช่ชาวเมือง)
+  };
+  G.exproOwner = ownerOf;
+  // ราคาที่เจ้าของขอ + เหตุผล (ไม่สุ่ม เปิดดูกี่ครั้งก็ได้ราคาเดิม จนกว่าสภาพจะเปลี่ยน)
+  G.exproQuote = function (o) {
+    if (!G.privateOwned(o)) return null;
+    const t = T(), owner = ownerOf(o), why = [];
+    let base = 0, mul = 1;
+    const pct = (m) => (m >= 1 ? '+' : '−') + Math.round(Math.abs(m - 1) * 100) + '%';
+    if (o.type === 'house') {
+      const fam = S.citizens.filter((c) => c.home === o.id);
+      base = XP.house[o.lvl || 1] + XP.perPerson * fam.length;
+      why.push(`บ้านเลเวล ${o.lvl || 1} อยู่ ${fam.length} คน ${base}`);
+      const d = Math.max(0, t.day - (o.day || 1));
+      const stay = Math.min(XP.stayMax, d * XP.stayDay);
+      if (stay >= 0.05) { mul *= 1 + stay; why.push(`อยู่มา ${d} วัน ผูกพันกับบ้าน ${pct(1 + stay)}`); }
+      if (o.b && o.b > t.clock) { mul *= XP.building; why.push(`บ้านยังสร้างไม่เสร็จ ${pct(XP.building)}`); }
+      if (o.shop) { mul *= D.shops.expro; why.push(`ตึกแถว มี${G.shopName(o)}อยู่ชั้นล่าง ต้องปิดร้าน ${pct(D.shops.expro)}`); }
+    } else if (o.type === 'pen') {
+      const A = D.animals[o.kind];
+      base = XP.pen;
+      why.push(`${A ? A.pen : 'คอกสัตว์'} 1 คอก ${base}`);
+      if (owner && owner.lossDays > 0) { mul *= XP.loss; why.push(`กำลังขาดทุน อยากเลิกอยู่แล้ว ${pct(XP.loss)}`); }
+      const d = owner && owner.since !== undefined ? Math.max(0, t.day - owner.since) : 0;
+      const stay = Math.min(XP.stayMax, d * XP.stayDay);
+      if (stay >= 0.05) { mul *= 1 + stay; why.push(`เลี้ยงมา ${d} วัน ${pct(1 + stay)}`); }
+    } else if (o.type === 'condo') {
+      const n = S.citizens.filter((c) => c.home === o.id || c.moveTo === o.id).length;
+      base = D.condo.price + D.condo.perPerson * n;
+      why.push(`นักลงทุนสร้างคอนโดไปแล้ว ${D.condo.price}`);
+      if (n) why.push(`มีคนอยู่ ${n} คน ต้องช่วยหาที่อยู่ใหม่ +${D.condo.perPerson * n}`);
+      if (o.b && o.b > t.clock) { mul *= XP.building * 0.85; why.push(`ยังสร้างไม่เสร็จ ${pct(XP.building * 0.85)}`); }
+    } else if (o.type === 'plot') {
+      base = XP.plot;
+      why.push(`ที่นา 1 แปลง ${base}`);
+      if (o.crop) {
+        const v = Math.round(E.P0(D, o.crop) * E.yieldOf(D, o.crop, G.has('coop')) * (o.mul || 1));
+        base += v;
+        why.push(`มี${D.crops[o.crop].name}ปลูกอยู่ +${v}`);
+      }
+      if (o.mul > 1) { mul *= XP.big; why.push(`แปลงใหญ่ ได้ผลผลิตดี ${pct(XP.big)}`); }
+      if (owner && owner.lossDays > 0) { mul *= XP.loss; why.push(`กำลังขาดทุน อยากเลิกอยู่แล้ว ${pct(XP.loss)}`); }
+      const d = owner && owner.since !== undefined ? Math.max(0, t.day - owner.since) : 0;
+      const stay = Math.min(XP.stayMax, d * XP.stayDay);
+      if (stay >= 0.05) { mul *= 1 + stay; why.push(`ทำนามา ${d} วัน ${pct(1 + stay)}`); }
+    } else {
+      base = XP[o.type];
+      const w = S.citizens.filter((c) => c.work === o.id).length;
+      why.push(`นักลงทุนลงทุนสร้าง${o.type === 'mill' ? 'โรงสี' : 'โรงทอผ้า'}ไปแล้ว ${base}`);
+      if (o.b && o.b > t.clock) { mul *= XP.building * 0.85; why.push(`ยังสร้างไม่เสร็จ ${pct(XP.building * 0.85)}`); }
+      if (w) why.push(`คนงาน ${w} คนจะตกงาน`);
+    }
+    if (owner && owner.trait && XP.trait[owner.trait] && XP.trait[owner.trait] !== 1) {
+      mul *= XP.trait[owner.trait];
+      why.push(`นิสัย${E.TRAIT_NAME[owner.trait]} ${pct(XP.trait[owner.trait])}`);
+    }
+    if (t.H < TC.complainAt) { mul *= XP.unhappy; why.push(`ชาวเมืองไม่พอใจรัฐอยู่ ขอแพงขึ้น ${pct(XP.unhappy)}`); }
+    mul *= 0.93 + hsh(o.id, 77) * 0.14; // ใจคนไม่เท่ากัน ±7%
+    if (o.haggle === 'ok') { mul *= 1 - XP.haggleCut; why.push(`ต่อรองแล้ว ยอมลดให้ ${pct(1 - XP.haggleCut)}`); }
+    return { price: r5(base * mul), why, owner, who: owner ? owner.name : o.type === 'house' ? 'เจ้าของบ้าน' : 'นักลงทุน', haggle: o.haggle || null };
+  };
+  // ครอบครัวที่โดนเวนคืนบ้านจะไปไหน (ใช้บอกผู้เล่นก่อนกดยืนยัน): ซ่อมบ้านร้าง / สร้างบ้านใหม่ในโซนบ้าน / ย้ายออกจากเมือง
+  function relocSpot(skip) {
+    const ruin = S.objects.find((o) => o.type === 'house' && o.abandoned && !o.b && o !== skip && !S.citizens.some((c) => c.moveTo === o.id));
+    if (ruin) return { ruin };
+    const hall = S.objects.find((o) => o.type === 'hall');
+    const spots = G.homeSpots().filter(([x, y]) => !skip || x !== skip.x || y !== skip.y)
+      .map(([x, y]) => [x, y, hall ? Math.hypot(x - hall.x - 1, y - hall.y - 1) : 0]).sort((a, b) => a[2] - b[2]);
+    if (spots.length) return { at: spots[0] };
+    const room = skip && skip.type === 'house' ? condoRoom(S.citizens.filter((c) => c.home === skip.id).length) : null;
+    return room ? { condo: room } : null; // (0.15) ไม่มีที่สร้างบ้าน: ย้ายเข้าคอนโดที่มีห้องว่าง
+  }
+  G.exproPlan = function (o) {
+    const out = { people: [], workers: [], reloc: null, plotsLeft: null };
+    if (o.type === 'house') {
+      out.people = S.citizens.filter((c) => c.home === o.id);
+      const r = relocSpot(o);
+      out.reloc = !r ? 'leave' : r.ruin ? 'ruin' : r.condo ? 'condo' : 'build';
+      if (o.shop) out.workers = S.citizens.filter((c) => c.work === o.id);
+    } else if (o.type === 'plot') {
+      const f = ownerOf(o);
+      if (f) out.plotsLeft = E.plotsOf(S, f.id).length - 1;
+    } else if (o.type === 'pen') {
+      out.rancher = ownerOf(o);
+    } else if (o.type === 'condo') {
+      out.people = S.citizens.filter((c) => c.home === o.id || c.moveTo === o.id);
+      out.rehome = rehomePlan(out.people.length, o);
+    } else out.workers = S.citizens.filter((c) => c.work === o.id);
+    return out;
+  };
+  const exproLog = (k, o) => { const t = T(); t.expro = (t.expro || []).filter((e) => e.day > t.day - XP.days).concat([{ day: t.day, k, type: o.type }]); };
+  G.exproRecent = () => { const t = T(); return (t.expro || []).filter((e) => e.day > t.day - XP.days); };
+  // ต่อรองราคา ได้ครั้งเดียวต่อที่ · ยอมไหมขึ้นกับนิสัย · ไม่ยอม = ไม่พอใจที่โดนกดราคา
+  G.haggle = function (o) {
+    if (!G.privateOwned(o) || o.haggle) return { ok: false, done: true };
+    const owner = ownerOf(o);
+    const chance = owner ? XP.haggleOk[owner.trait] || 0.4 : XP.haggleOk.investor;
+    const yes = Math.random() < chance;
+    o.haggle = yes ? 'ok' : 'no';
+    if (!yes) exproLog('angry', o);
+    emit('haggle', { o, ok: yes, who: owner ? owner.name : 'นักลงทุน', owner });
+    return { ok: yes };
+  };
+  G.expropriate = function (o) {
+    if (!G.privateOwned(o)) return { ok: false, msg: 'ไม่ต้องเวนคืน' };
+    if (o.fire) return { ok: false, msg: 'บ้านกำลังไฟไหม้ ดับไฟก่อนนะ' };
+    const q = G.exproQuote(o);
+    if (S.coins < q.price) return { ok: false, msg: `เหรียญไม่พอ ต้องจ่ายค่าทดแทน ${q.price} เหรียญ` };
+    const t = T(), owner = q.owner;
+    S.coins -= q.price;
+    if (owner) owner.wallet = (owner.wallet || 0) + q.price;
+    const res = { ok: true, price: q.price, who: q.who, type: o.type };
+    if (o.type === 'house') {
+      const fam = S.citizens.filter((c) => c.home === o.id);
+      S.citizens.forEach((c) => { if (c.moveTo === o.id) { delete c.moveTo; c.wantHome = true; } }); // คนที่รอย้ายเข้าบ้านนี้ กลับไปรอบ้านใหม่
+      delete S.zones[o.x + ',' + o.y];
+      S.objects = S.objects.filter((x) => x !== o);
+      rebuild();
+      const r = fam.length ? relocSpot(null) || (condoRoom(fam.length) ? { condo: condoRoom(fam.length) } : null) : null;
+      if (r && r.condo) {
+        fam.forEach((c) => { c.home = r.condo.id; });
+        res.reloc = 'condo';
+        res.h = r.condo;
+      } else if (r) {
+        let h;
+        if (r.ruin) {
+          h = r.ruin;
+          h.abandoned = false; delete h.burnt;
+          h.lvl = Math.max(1, o.lvl || 1);
+          h.b = t.clock + TC.upgradeDays * D.DAY_LEN;
+        } else {
+          const [x, y] = r.at;
+          clearWild(x, y);
+          h = { id: S.nextId++, type: 'house', x, y, lvl: Math.max(1, o.lvl || 1), v: o.v || rnd(0, 99), b: t.clock + TC.buildDays * D.DAY_LEN };
+          S.objects.push(h);
+          rebuild();
+        }
+        h.day = t.day;
+        fam.forEach((c) => { c.home = h.id; });
+        res.reloc = r.ruin ? 'ruin' : 'build';
+        res.h = h;
+      } else if (fam.length) {
+        // ไม่มีที่ว่าง: ครอบครัวย้ายไปอยู่กับญาติต่างเมือง (ไม่มีใครเจ็บ)
+        S.citizens = S.citizens.filter((c) => !fam.includes(c));
+        S.usedNames = S.usedNames.filter((n) => !fam.some((g) => g.name === n));
+        forgetCitizens(fam);
+        assignJobs();
+        res.reloc = 'leave';
+      }
+      res.people = fam.map((c) => c.name);
+      if (o.shop) { res.workers = S.citizens.filter((c) => c.work === o.id).length; assignJobs(); } // ร้านปิด คนขายของไปหางานใหม่
+    } else if (o.type === 'pen') {
+      delete S.zones[o.x + ',' + o.y];
+      removeInternal(o);
+      if (owner) { owner.job = null; owner.lossDays = 0; delete owner.lastProfit; assignJobs(); }
+    } else if (o.type === 'condo') {
+      const people = S.citizens.filter((c) => c.home === o.id || c.moveTo === o.id);
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) delete S.zones[(o.x + i) + ',' + (o.y + j)];
+      S.objects = S.objects.filter((x) => x !== o);
+      rebuild();
+      res.rehome = rehome(people);
+      res.people = people.map((c) => c.name);
+    } else if (o.type === 'plot') {
+      delete S.zones[o.x + ',' + o.y];
+      removeInternal(o);
+      if (owner) {
+        res.plotsLeft = E.plotsOf(S, owner.id).length;
+        if (!res.plotsLeft) { owner.job = null; owner.lossDays = 0; delete owner.lastProfit; assignJobs(); } // ไม่มีที่นาแล้ว ไปหางานใหม่
+      }
+    } else {
+      res.workers = S.citizens.filter((c) => c.work === o.id).length;
+      removeInternal(o); // ลบโซนอุตสาหกรรม 2×2 ตรงนั้นด้วย + คนงานไปหางานใหม่
+    }
+    exproLog(o.haggle === 'ok' ? 'haggle' : 'fair', o);
+    emit('expro', res);
+    return res;
   };
 
   // ---------------- คำสั่งซื้อ ----------------
@@ -765,7 +1065,8 @@
       newCrops.forEach((c) => { S.items[c] = G.count(c) + D.levelGiftSeeds; });
       const newShop = D.shop.filter((s) => s.level === S.level);
       const newZones = Object.keys(D.zones).filter((k) => D.zones[k].level === S.level);
-      emit('levelup', { level: S.level, crops: newCrops, shop: newShop, zones: newZones });
+      const newAnimals = (D.animalIds || []).filter((a) => D.animals[a].level === S.level && D.animals[a].level > D.zones.live.level);
+      emit('levelup', { level: S.level, crops: newCrops, shop: newShop, zones: newZones, animals: newAnimals, condo: S.level === D.condo.level });
       if (S.level >= D.farm.unlockLevel) G.grantFarmland();
     }
   };
@@ -775,7 +1076,8 @@
   // =============================================================
   const T = () => S.town;
   G.houses = () => S.objects.filter((o) => o.type === 'house');
-  G.homeReady = (c) => { const h = G.byId(c.home); return !!h && h.type === 'house' && !h.b && !h.abandoned; };
+  G.homeReady = (c) => { const h = G.byId(c.home); return !!h && ((h.type === 'house' && !h.abandoned) || h.type === 'condo') && !h.b; };
+  G.isHome = (o) => !!o && ((o.type === 'house' && !o.abandoned) || o.type === 'condo'); // (0.15) บ้าน ตึกแถว คอนโด
   G.residents = () => S.citizens.filter(G.homeReady);
   G.pop = () => G.residents().length;
   G.marketStock = () => Object.values(T().market).reduce((a, b) => a + b, 0);
@@ -822,8 +1124,8 @@
   // อาหารในตลาด (ของรัฐ + ของชาวนา) · all = รวมฝ้ายและเสื้อผ้าของโรงทอผ้าด้วย (ใช้วาดของในตลาด)
   G.goods = function (all) {
     const out = {};
-    (all ? D.cropIds : D.foodIds).forEach((c) => {
-      const n = (T().market[c] || 0) + (S.econ ? E.farmerStock(S, c) : 0);
+    (all ? D.cropIds : D.foodIds).concat(D.goodIds || []).forEach((c) => {
+      const n = (T().market[c] || 0) + (S.econ && S.econ.stock[c] ? E.farmerStock(S, c) : 0);
       if (n > 0) out[c] = n;
     });
     if (all && S.econ && S.econ.cloth >= 1) out.cloth = Math.floor(S.econ.cloth);
@@ -842,6 +1144,7 @@
       board: G.has('priceboard'),
       barnRoom: () => S.barnCap - G.barnUsed(),
       plots: S.objects.filter((o) => o.type === 'plot'),
+      pens: S.objects.filter((o) => o.type === 'pen'),
       mills: S.objects.filter((o) => o.type === 'mill' && !o.b).length,
       millBuy: D.mill.buy,
       millCrops: D.mill.crops,
@@ -853,10 +1156,16 @@
     if (S.econ && S.econ.day !== T().day) {
       // คนว่างงานบุกเบิกที่นาใหม่ในโซนเกษตร ถ้าทำนาน่าจะคุ้ม และยังไม่มีที่นาว่างรออยู่
       const plots = S.objects.filter((o) => o.type === 'plot');
-      const jobless = G.residents().some((c) => !c.kid && !c.job);
+      let jobless = G.residents().filter((c) => !c.kid && !c.job).length;
       if (S.level >= D.farm.unlockLevel && jobless && !plots.some((p) => !p.owner) && E.wantsFarmers(S, D)) {
         const made = G.breakGround(E.CFG.plotsPerFarmer);
-        if (made.length) emit('plotnew', { cells: made });
+        if (made.length) { emit('plotnew', { cells: made }); jobless--; }
+      }
+      // (0.15) คนว่างงานมาทำคอกสัตว์ในโซนปศุสัตว์ ถ้ามีสัตว์ที่ยังไม่มีใครเลี้ยง หรือของจากสัตว์ขาดตลาด
+      if (S.level >= D.zones.live.level && jobless > 0 && !S.objects.some((o) => o.type === 'pen' && !o.owner)) {
+        const want = E.wantsRancher(S, D, G.pop());
+        const pen = want ? G.breakPen(want) : null;
+        if (pen) emit('pennew', { o: pen });
       }
       updateClusters();
       trashMorning();  // เก็บขยะ/กองขยะใหม่ (ก่อนดูว่าใครป่วย เมืองสกปรกป่วยง่าย)
@@ -882,9 +1191,13 @@
   //  งาน: ที่ทำงานมีตำแหน่งจำกัด ทุกเช้าคนว่างงานไปสมัครเอง · คนมีงานจ่ายภาษี
   // =============================================================
   const building = (o) => !!o.b && o.b > T().clock;
-  G.workplaces = () => S.objects.filter((o) => D.jobs[o.type] && !building(o));
+  // (0.15) ตำแหน่งงานของที่นี่: อาคารตาม D.jobs · ตึกแถวที่เปิดร้านอยู่ = งานขายของ (D.jobs.shop)
+  G.shopOpen = (o) => !!o && o.type === 'house' && !!o.shop && !o.abandoned && (!building(o) || !!o.open);
+  G.jobOf = (o) => (o.type === 'house' ? (G.shopOpen(o) ? D.jobs.shop : null) : D.jobs[o.type] || null);
+  G.jobKey = (o) => (o.type === 'house' ? 'shop' : o.type);
+  G.workplaces = () => S.objects.filter((o) => G.jobOf(o) && (o.type === 'house' || !building(o)));
   G.workersAt = (o) => S.citizens.filter((c) => c.work === o.id);
-  G.hasJob = (c) => c.job === 'farmer' || !!c.work;
+  G.hasJob = (c) => c.job === 'farmer' || c.job === 'rancher' || !!c.work;
   function assignJobs() {
     const places = G.workplaces();
     const ids = new Set(places.map((o) => o.id));
@@ -892,21 +1205,28 @@
     const jobless = shuffle(G.residents().filter((c) => !c.kid && !G.hasJob(c)));
     places.forEach((o) => {
       let have = G.workersAt(o).length;
-      while (have < D.jobs[o.type].slots && jobless.length) {
+      while (have < G.jobOf(o).slots && jobless.length) {
         const c = jobless.pop();
-        c.work = o.id; c.job = o.type;
+        c.work = o.id; c.job = G.jobKey(o);
         have++;
       }
     });
   }
   G.assignJobs = assignJobs;
+  // (0.15) ชาวเมืองย้ายออกจากเมือง/บ้านไหม้: ที่นาและคอกของเขากลายเป็นที่ว่างทันที ของที่ยังขายไม่หมดหายไปด้วย
+  function forgetCitizens(gone) {
+    if (!gone.length) return;
+    const ids = new Set(gone.map((c) => c.id));
+    S.objects.forEach((p) => { if ((p.type === 'plot' || p.type === 'pen') && p.owner && ids.has(p.owner)) { p.owner = null; if (p.type === 'plot') p.crop = null; } });
+    if (S.econ) Object.values(S.econ.stock).forEach((st) => ids.forEach((id) => { delete st[id]; }));
+  }
   G.jobStats = function () {
     const adults = G.residents().filter((c) => !c.kid);
     const employed = adults.filter(G.hasJob);
     const workers = employed.length;
     const sick = employed.filter(G.isSick).length;
-    const places = G.workplaces().map((o) => ({ o, type: o.type, slots: D.jobs[o.type].slots, filled: G.workersAt(o).length }));
-    return { adults: adults.length, workers, working: workers - sick, sick, jobless: adults.length - workers, farmers: adults.filter((c) => c.job === 'farmer').length, places };
+    const places = G.workplaces().map((o) => ({ o, type: G.jobKey(o), slots: G.jobOf(o).slots, filled: G.workersAt(o).length }));
+    return { adults: adults.length, workers, working: workers - sick, sick, jobless: adults.length - workers, farmers: adults.filter((c) => c.job === 'farmer').length, ranchers: adults.filter((c) => c.job === 'rancher').length, places };
   };
   // =============================================================
   //  สุขภาพ (0.10): ป่วยแล้วทำงานไม่ได้ (ไม่ได้ภาษี ชาวนาไม่ได้ทำนา) · หายเองได้ · ไม่มีใครตาย
@@ -919,7 +1239,7 @@
   G.healthOn = () => S.level >= HC.level;
   // หัวข้อความพอใจที่ปลดล็อกแล้ว (หัวข้อที่ยังล็อกนับเป็น 100 และไม่โชว์)
   G.factorOn = (k) => (k === 'health' ? G.healthOn() : k === 'safety' ? G.safetyOn() : k === 'clean' ? G.cleanOn()
-    : k === 'housing' ? G.familyOn() : k === 'leisure' ? S.level >= G.shopItem('playground').level : k === 'edu' ? S.level >= G.shopItem('school').level
+    : k === 'housing' ? G.familyOn() || G.exproRecent().length > 0 : k === 'leisure' ? S.level >= G.shopItem('playground').level : k === 'edu' ? S.level >= G.shopItem('school').level
     : k === 'clothing' ? G.clothOn() : true);
   // อาคารบริการที่สร้างเสร็จแล้ว และระยะดูแลบ้าน/ช่องที่ (x, y)
   const center = (o) => { const n = G.size(o.type); return [o.x + n / 2, o.y + n / 2]; };
@@ -1019,7 +1339,7 @@
   const SC = D.safety, CC = D.clean;
   G.safetyOn = () => S.level >= SC.level;
   G.cleanOn = () => S.level >= CC.level;
-  const liveHouses = () => S.objects.filter((o) => o.type === 'house' && !o.abandoned && !o.b);
+  const liveHouses = () => S.objects.filter((o) => G.isHome(o) && !o.b); // รวมตึกแถวและคอนโด (0.15)
   G.tapWater = (h) => G.coveredBy('waterplant', h.x, h.y) || G.coveredBy('watertower', h.x, h.y);
   // ตำรวจดูแลช่องนี้ไหม (คืนตัวคูณโอกาสโดนขโมย 1 = ไม่มีใครดูแล)
   G.policeGuard = function (x, y) {
@@ -1029,7 +1349,7 @@
   G.safetyScore = function () {
     if (!G.safetyOn()) return 100;
     const t = T();
-    const n = Math.max(5, S.objects.filter((o) => o.type === 'house' && !o.abandoned).length);
+    const n = Math.max(5, S.objects.filter(G.isHome).length);
     const crimes = (t.crimes || []).filter((c) => c.day > t.day - SC.days).length;
     const burns = (t.burns || []).filter((c) => c.day > t.day - SC.burntDays).length;
     return Math.max(0, Math.min(100, Math.round(100 - (200 * crimes) / n - 25 * burns)));
@@ -1078,7 +1398,7 @@
     if (!t.fireAt && !S.objects.some((o) => o.fire)) {
       const smoky = new Set(G.smokyHouses().map((h) => h.id));
       const guard = G.services('firestation').length ? SC.fireGuard : 1;
-      const h = shuffle(liveHouses()).find((o) => Math.random() < (SC.fire + (smoky.has(o.id) ? SC.fireSmoke : 0)) * guard);
+      const h = shuffle(liveHouses().filter((o) => o.type === 'house')).find((o) => Math.random() < (SC.fire + (smoky.has(o.id) ? SC.fireSmoke : 0)) * guard);
       if (h) t.fireAt = { h: h.id, at: t.clock + (0.15 + Math.random() * 0.6) * D.DAY_LEN };
     }
   }
@@ -1123,10 +1443,11 @@
     const gone = S.citizens.filter((c) => c.home === h.id);
     S.citizens = S.citizens.filter((c) => c.home !== h.id);
     S.usedNames = S.usedNames.filter((n) => !gone.some((g) => g.name === n));
+    forgetCitizens(gone);
     h.abandoned = true;
     h.burnt = true;
     t.burns = (t.burns || []).concat([{ day: t.day, h: h.id }]);
-    if (gone.some((c) => c.work)) assignJobs();
+    if (gone.some((c) => c.work) || h.shop) assignJobs();
     emit('burnt', { o: h, names: gone.map((c) => c.name) });
   }
   let fireAcc = 0;
@@ -1176,7 +1497,7 @@
     if (picked.length) { S.objects = S.objects.filter((o) => !picked.includes(o)); rebuild(); }
     // ขายของรีไซเคิล
     const res = G.residents();
-    const homes = new Map(S.objects.filter((o) => o.type === 'house').map((o) => [o.id, o]));
+    const homes = new Map(S.objects.filter((o) => o.type === 'house' || o.type === 'condo').map((o) => [o.id, o]));
     const served = res.filter((c) => { const h = homes.get(c.home); return h && G.trashLeft(h) < 1; }).length;
     const coins = Math.floor(served * CC.sell);
     if (coins) S.coins += coins;
@@ -1215,11 +1536,12 @@
   const FA = D.family;
   G.familyOn = () => S.level >= FA.level;
   // บ้านหลังนี้อยู่ได้กี่คน (ตั้งแต่มีครอบครัว มีห้องเผื่อลูกเพิ่ม)
-  G.houseCap = (h) => TC.houseCap[h.lvl || 1] + (G.familyOn() ? FA.kidRoom || 0 : 0);
+  G.houseCap = (h) => (h.type === 'condo' ? D.condo.cap : TC.houseCap[h.lvl || 1] + (G.familyOn() ? FA.kidRoom || 0 : 0));
   G.waitingHome = () => S.citizens.filter((c) => c.wantHome && !c.moveTo);
   G.housingScore = function () {
-    if (!G.familyOn()) return 100;
-    return Math.max(0, 100 - FA.waitScore * G.waitingHome().length);
+    if (!G.factorOn('housing')) return 100;
+    const expro = G.exproRecent().reduce((a, e) => a + (D.expro.penalty[e.k] || 0), 0); // (0.14) โดนเวนคืน/ถูกกดราคา ไม่สบายใจ
+    return Math.max(0, 100 - (G.familyOn() ? FA.waitScore * G.waitingHome().length : 0) - expro);
   };
   G.leisureOf = (h) => D.leisure.some((k) => G.coveredBy(k, h.x, h.y));
   G.leisureScore = function () {
@@ -1256,8 +1578,9 @@
     }
     c.edu = (c.schoolDays || 0) >= FA.growDays * FA.eduShare;
     delete c.school;
-    // ยังอยู่บ้านเดียวกับพ่อแม่ → อยากมีบ้านของตัวเอง
-    if (S.citizens.some((q) => q !== c && q.home === c.home && !q.kid)) c.wantHome = true;
+    // ยังอยู่บ้านเดียวกับพ่อแม่ → อยากมีบ้านของตัวเอง (อยู่คอนโดมีห้องของตัวเองอยู่แล้ว ไม่ต้องย้าย)
+    const home = G.byId(c.home);
+    if ((!home || home.type !== 'condo') && S.citizens.some((q) => q !== c && q.home === c.home && !q.kid)) c.wantHome = true;
     return old;
   }
   G.growUp = grow; // ใช้ทดสอบ
@@ -1270,14 +1593,18 @@
       delete ruin.burnt;
       ruin.lvl = 1;
       ruin.b = t.clock + TC.upgradeDays * D.DAY_LEN;
+      ruin.day = t.day;
       return { h: ruin, repair: true };
     }
     const hall = S.objects.find((o) => o.type === 'hall');
     const spots = G.homeSpots().map(([x, y]) => [x, y, hall ? Math.hypot(x - hall.x - 1, y - hall.y - 1) : 0]).sort((a, b) => a[2] - b[2]);
-    if (!spots.length) return null;
+    if (!spots.length) {
+      const room = condoRoom(2); // (0.15) ไม่มีที่สร้างบ้าน: ย้ายเข้าห้องว่างในคอนโด
+      return room ? { h: room, condo: true } : null;
+    }
     const [x, y] = spots[Math.floor(Math.random() * Math.min(3, spots.length))];
     clearWild(x, y);
-    const h = { id: S.nextId++, type: 'house', x, y, lvl: 1, v: rnd(0, 99), b: t.clock + TC.buildDays * D.DAY_LEN };
+    const h = { id: S.nextId++, type: 'house', x, y, lvl: 1, v: rnd(0, 99), b: t.clock + TC.buildDays * D.DAY_LEN, day: t.day };
     S.objects.push(h);
     rebuild();
     return { h, repair: false };
@@ -1323,7 +1650,8 @@
       const r = moveOutHome();
       if (!r) break;
       c.wantHome = false;
-      c.moveTo = r.h.id;
+      if (r.condo) c.home = r.h.id; // คอนโดสร้างเสร็จแล้ว ย้ายเข้าได้เลย
+      else c.moveTo = r.h.id;
       let partner = null;
       if (Math.random() < FA.marry) {
         partner = addCitizen(S, newPerson(S, false), r.h.id);
@@ -1336,6 +1664,157 @@
       ev.festival = true;
     }
     if (ev.born.length || ev.grown.length || ev.moved.length || ev.festival) emit('family', ev);
+  }
+
+  // =============================================================
+  //  ตึกแถว (0.15): ครอบครัวใหม่สร้างเองในโซนพาณิชย์ ชั้นล่างเปิดร้าน (จ้าง 2 คน) ชั้นบนอยู่อาศัย
+  //  ตึกแถว = บ้าน (type 'house') ที่มี o.shop · บ้านที่อยู่ใกล้ร้านที่เปิดอยู่ ชาวเมืองพอใจขึ้นนิดหน่อย (โบนัส ไม่มีร้านก็ไม่ลด)
+  // =============================================================
+  const SH = D.shops;
+  G.shopHouses = () => S.objects.filter((o) => o.type === 'house' && o.shop && !o.abandoned);
+  G.shopKind = (o) => SH.kinds.find((k) => k.id === (o && o.shop)) || SH.kinds[0];
+  G.shopName = (o) => G.shopKind(o).name;
+  G.nearShop = (h) => G.shopHouses().some((o) => G.shopOpen(o) && Math.hypot(o.x - h.x, o.y - h.y) <= SH.radius);
+  G.shopsOn = () => S.level >= SH.level && G.shopHouses().some(G.shopOpen);
+  // บ้านที่มีร้านใกล้ ๆ กี่ % (ใช้โชว์) และโบนัสความสุข
+  G.shopsScore = function () {
+    const hs = liveHouses();
+    if (!hs.length || !G.shopsOn()) return 0;
+    return Math.round((100 * hs.filter(G.nearShop).length) / hs.length);
+  };
+  G.shopsBonus = () => (G.shopsOn() ? Math.round((SH.bonus * G.shopsScore()) / 100) : 0);
+  // ครอบครัวใหม่อยากเปิดร้านไหม: มีที่ว่างในโซนพาณิชย์ และร้านยังน้อย (หรือโซนบ้านเต็มแล้ว)
+  function shopWanted(resSpots) {
+    if (S.level < SH.level || !G.shopSpots().length) return false;
+    const homes = S.objects.filter(G.isHome).length;
+    return G.shopHouses().length < 1 + Math.floor(homes / SH.perHomes) || !resSpots;
+  }
+  // ร้านแบบไหนดี: ร้านที่ในเมืองยังมีน้อยที่สุด (ร้านหลากหลาย)
+  function pickShopKind() {
+    const n = (id) => G.shopHouses().filter((o) => o.shop === id).length;
+    const min = Math.min(...SH.kinds.map((k) => n(k.id)));
+    return pick(SH.kinds.filter((k) => n(k.id) === min)).id;
+  }
+  function buildShopHouse(t) {
+    const hall = S.objects.find((o) => o.type === 'hall');
+    const spots = G.shopSpots().map(([x, y]) => [x, y, hall ? Math.hypot(x - hall.x - 1, y - hall.y - 1) : 0]).sort((a, b) => a[2] - b[2]);
+    if (!spots.length) return null;
+    const [x, y] = spots[Math.floor(Math.random() * Math.min(3, spots.length))];
+    clearWild(x, y);
+    const h = { id: S.nextId++, type: 'house', x, y, lvl: 1, v: rnd(0, 99), shop: pickShopKind(), b: t.clock + TC.buildDays * D.DAY_LEN, day: t.day };
+    S.objects.push(h);
+    rebuild();
+    return h;
+  }
+  G.buildShopHouse = () => buildShopHouse(T()); // ใช้ทดสอบ
+
+  // =============================================================
+  //  คอนโด (0.15): นักลงทุนสร้างในโซนที่อยู่อาศัย (ที่ว่าง 2×2 ติดถนน) ตอนเลเวลสูงและที่อยู่ไม่พอ
+  //  อยู่ได้ D.condo.cap คน · คนที่รอบ้าน (ลูกที่อยากแยกบ้าน ครอบครัวใหม่) ย้ายเข้าห้องว่างได้เลย
+  // =============================================================
+  const CD = D.condo;
+  G.condos = (all) => S.objects.filter((o) => o.type === 'condo' && (all || !building(o)));
+  G.condoPeople = (o) => S.citizens.filter((c) => c.home === o.id || c.moveTo === o.id).length;
+  G.condoFree = (o) => Math.max(0, CD.cap - G.condoPeople(o));
+  // คอนโดที่สร้างเสร็จแล้วและมีห้องว่างพอ n คน
+  function condoRoom(n, skip) {
+    if (!n) return null;
+    return G.condos().filter((o) => o !== skip && G.condoFree(o) >= n).sort((a, b) => G.condoFree(b) - G.condoFree(a))[0] || null;
+  }
+  // ที่ 2×2 ในโซนที่อยู่อาศัย: ว่างทั้ง 4 ช่อง ติดถนนอย่างน้อย 1 ช่อง (ใกล้ศาลาว่าการก่อน)
+  G.condoSpot = function () {
+    const hall = S.objects.find((o) => o.type === 'hall');
+    let best = null, bd = Infinity;
+    for (const [x, y, k] of zoneArr) {
+      if (k !== 'res') continue;
+      let ok = true, road = false;
+      for (let i = 0; i < 2 && ok; i++)
+        for (let j = 0; j < 2 && ok; j++) {
+          if (G.zoneAt(x + i, y + j) !== 'res' || !buildable(x + i, y + j)) ok = false;
+          else if (roadOK(x + i, y + j)) road = true;
+        }
+      if (!ok || !road) continue;
+      const d = hall ? Math.hypot(x - hall.x, y - hall.y) : 0;
+      if (d < bd) { bd = d; best = [x, y]; }
+    }
+    return best;
+  };
+  // นักลงทุนมาสร้างคอนโด: เลเวลถึง + มีคนรอที่อยู่ + คอนโดเดิมห้องเต็ม + ไม่ได้เพิ่งสร้าง
+  G.buildCondo = function (pressure) {
+    const t = T();
+    if (S.level < CD.level || !(pressure > 0)) return null;
+    if (G.homeSpots().length >= 3 && pressure < 3) return null; // ยังมีที่สร้างบ้านพอ ไม่ต้องมีคอนโด
+    const all = G.condos(true);
+    if (all.some(building) || all.some((o) => G.condoFree(o) >= 2)) return null;
+    if (t.condoDay !== undefined && t.day - t.condoDay < CD.gap) return null;
+    const at = G.condoSpot();
+    if (!at) return null;
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) clearWild(at[0] + i, at[1] + j);
+    const o = { id: S.nextId++, type: 'condo', x: at[0], y: at[1], v: rnd(0, 99), b: t.clock + CD.buildDays * D.DAY_LEN, day: t.day };
+    S.objects.push(o);
+    rebuild();
+    t.condoDay = t.day;
+    emit('condonew', { o });
+    return o;
+  };
+  // คอนโดสร้างเสร็จ: คนที่รอแยกบ้านอยู่ ย้ายเข้าเลย
+  function condoOpen(o) {
+    const moved = [];
+    for (const c of G.waitingHome()) {
+      if (G.condoFree(o) <= 0) break;
+      c.home = o.id; c.wantHome = false;
+      moved.push(c.name);
+    }
+    return moved;
+  }
+  // คนจากคอนโดที่โดนเวนคืนไปอยู่ไหน: คอนโดอื่นที่ว่าง → บ้านร้าง/บ้านใหม่ในโซนบ้าน (หลังละ 3 คน) → ย้ายไปอยู่กับญาติต่างเมือง
+  const PER_HOME = 3;
+  function rehomePlan(n, skip) {
+    const out = { condo: 0, house: 0, homes: 0, leave: 0 };
+    let left = n;
+    G.condos().forEach((o) => { if (o === skip) return; const k = Math.min(left, G.condoFree(o)); out.condo += k; left -= k; });
+    const ruins = S.objects.filter((o) => o.type === 'house' && o.abandoned && !o.b && !S.citizens.some((c) => c.moveTo === o.id)).length;
+    out.homes = Math.min(ruins + G.homeSpots().length, Math.ceil(left / PER_HOME));
+    out.house = Math.min(left, out.homes * PER_HOME);
+    left -= out.house;
+    out.leave = left;
+    return out;
+  }
+  G.rehomePlan = rehomePlan;
+  function rehome(people) {
+    const t = T(), out = { condo: 0, house: 0, homes: 0, leave: 0 };
+    const rest = people.slice();
+    rest.forEach((c) => { delete c.moveTo; });
+    G.condos().forEach((o) => { while (rest.length && G.condoFree(o) > 0) { rest.shift().home = o.id; out.condo++; } });
+    while (rest.length) {
+      const r = relocSpot(null);
+      if (!r || !(r.ruin || r.at)) break;
+      let h;
+      if (r.ruin) {
+        h = r.ruin;
+        h.abandoned = false; delete h.burnt;
+        h.lvl = Math.max(2, h.lvl || 1);
+        h.b = t.clock + TC.upgradeDays * D.DAY_LEN;
+      } else {
+        const [x, y] = r.at;
+        clearWild(x, y);
+        h = { id: S.nextId++, type: 'house', x, y, lvl: 2, v: rnd(0, 99), b: t.clock + TC.buildDays * D.DAY_LEN };
+        S.objects.push(h);
+        rebuild();
+      }
+      h.day = t.day;
+      const grp = rest.splice(0, PER_HOME);
+      grp.forEach((c) => { c.home = h.id; });
+      out.house += grp.length; out.homes++;
+    }
+    if (rest.length) {
+      S.citizens = S.citizens.filter((c) => !rest.includes(c));
+      S.usedNames = S.usedNames.filter((n) => !rest.some((g) => g.name === n));
+      forgetCitizens(rest);
+      out.leave = rest.length;
+    }
+    assignJobs();
+    return out;
   }
 
   // =============================================================
@@ -1481,6 +1960,28 @@
     }
     return made;
   };
+  // (0.15) ทำคอกสัตว์ใหม่ 1 คอกในโซนปศุสัตว์ (ต้องเดินไปถึง: ติดถนน หรือติดคอกที่ต่อถึงถนน) ชอบอยู่ติดคอกเดิม
+  G.breakPen = function (kind) {
+    const cand = G.liveSpots().filter(([x, y]) => G.zoneServed(x, y, 'live'));
+    if (!cand.length) return null;
+    const pens = S.objects.filter((o) => o.type === 'pen');
+    const score = ([x, y]) => {
+      let sc = 0;
+      N4.forEach(([dx, dy]) => { const o = G.objAt(x + dx, y + dy); if (o && o.type === 'pen') sc += 4; });
+      if (roadOK(x, y)) sc += 2;
+      if (pens.length) sc -= Math.min(...pens.map((q) => Math.abs(q.x - x) + Math.abs(q.y - y))) * 0.3;
+      return sc;
+    };
+    cand.sort((a, b) => score(b) - score(a) || a[1] - b[1] || a[0] - b[0]);
+    const [x, y] = cand[0];
+    clearWild(x, y);
+    const o = { id: S.nextId++, type: 'pen', x, y, kind, owner: null, fresh: true };
+    S.objects.push(o);
+    rebuild();
+    return o;
+  };
+  G.pens = () => S.objects.filter((o) => o.type === 'pen');
+
   // แปลงใหญ่: ที่นาที่ติดกันเป็นผืนเดียวได้ผลผลิตเพิ่ม
   function updateClusters() {
     const plots = S.objects.filter((o) => o.type === 'plot');
@@ -1595,7 +2096,7 @@
   G.waterScore = function (pop) {
     const res = G.residents();
     pop = Math.max(pop || 0, res.length);
-    const homes = new Map(S.objects.filter((o) => o.type === 'house').map((o) => [o.id, o]));
+    const homes = new Map(S.objects.filter((o) => o.type === 'house' || o.type === 'condo').map((o) => [o.id, o]));
     const piped = res.filter((c) => { const h = homes.get(c.home); return h && G.tapWater(h); }).length;
     const wells = S.objects.filter((o) => o.type === 'well').length;
     const served = piped + Math.min(Math.max(0, pop - piped), wells * TC.wellServes);
@@ -1625,7 +2126,9 @@
     Object.keys(w).forEach((k) => { if (v[k] === undefined || !G.factorOn(k)) return; sw += w[k]; sv += w[k] * v[k]; });
     let target = Math.round(sv / Math.max(1e-6, sw));
     if (G.festivalToday()) target = Math.min(100, target + D.community.festivalBonus); // งานวัด ชาวเมืองมีความสุข
-    return Object.assign(v, { cpi: ec.cpi, target });
+    const shopsBonus = G.shopsBonus(); // (0.15) มีร้านในตึกแถวใกล้บ้าน
+    if (shopsBonus) target = Math.min(100, target + shopsBonus);
+    return Object.assign(v, { cpi: ec.cpi, target, shops: G.shopsScore(), shopsBonus });
   };
   // เรื่องที่ชาวเมืองไม่พอใจที่สุด
   G.worstFactor = function (f) {
@@ -1655,7 +2158,8 @@
     t.taxDue = (t.taxDue || 0) + tax; // ภาษีรออยู่ที่ศาลาว่าการ ให้ผู้เล่นแตะเก็บ
     const events = [];
 
-    // เศรษฐกิจดี: ชาวเมืองสร้างบ้านเอง
+    // เศรษฐกิจดี: ชาวเมืองสร้างบ้านเอง (0.15: บางครอบครัวสร้างตึกแถวเปิดร้านในโซนพาณิชย์ · ไม่มีที่ก็เข้าคอนโด)
+    let nospace = false;
     if (t.H >= TC.growAt) {
       const ruins = S.objects.filter((o) => o.type === 'house' && o.abandoned);
       // ที่ว่างในโซนที่อยู่อาศัย: ใกล้ศาลาว่าการ/บ้านเดิมก่อน สุ่มจาก 3 ที่ที่ดีที่สุด
@@ -1667,19 +2171,32 @@
         delete h.burnt;
         h.lvl = 1;
         h.b = t.clock + TC.upgradeDays * D.DAY_LEN;
+        h.day = t.day;
         const a = addCitizen(S, freeName(), h.id), b = addCitizen(S, freeName(), h.id);
         events.push({ k: 'move', text: `ครอบครัวของ${a.name}ย้ายเข้ามาซ่อมบ้านร้าง`, o: h.id });
+      } else if (shopWanted(spots.length)) {
+        const h = buildShopHouse(t);
+        const a = addCitizen(S, freeName(), h.id);
+        addCitizen(S, freeName(), h.id);
+        events.push({ k: 'move', text: `ครอบครัวของ${a.name}ย้ายมาสร้างตึกแถว จะเปิด${G.shopName(h)}ที่ชั้นล่าง!`, o: h.id });
       } else if (spots.length) {
         const [x, y] = spots[Math.floor(Math.random() * Math.min(3, spots.length))];
         clearWild(x, y);
-        const h = { id: S.nextId++, type: 'house', x, y, lvl: 1, v: rnd(0, 99), b: t.clock + TC.buildDays * D.DAY_LEN };
+        const h = { id: S.nextId++, type: 'house', x, y, lvl: 1, v: rnd(0, 99), b: t.clock + TC.buildDays * D.DAY_LEN, day: t.day };
         S.objects.push(h);
         rebuild();
         const a = addCitizen(S, freeName(), h.id);
         addCitizen(S, freeName(), h.id);
         events.push({ k: 'move', text: `ครอบครัวของ${a.name}ย้ายมาอยู่ กำลังสร้างบ้านใหม่!`, o: h.id });
+      } else if (condoRoom(2)) {
+        const h = condoRoom(2);
+        const a = addCitizen(S, freeName(), h.id);
+        addCitizen(S, freeName(), h.id);
+        events.push({ k: 'move', text: `ครอบครัวของ${a.name}ย้ายเข้ามาอยู่คอนโด`, o: h.id });
       } else {
-        events.push({ k: 'nospace', text: 'มีครอบครัวอยากย้ายมา แต่ไม่มีที่ว่างในโซนที่อยู่อาศัยที่ถนนไปถึง วาดโซนสีเหลืองเพิ่ม หรือสร้างถนนไปถึงโซนที่วาดไว้' });
+        nospace = true;
+        events.push({ k: 'nospace', text: 'มีครอบครัวอยากย้ายมา แต่ไม่มีที่ว่างในโซนที่อยู่อาศัยที่ถนนไปถึง วาดโซนสีเหลืองเพิ่ม หรือสร้างถนนไปถึงโซนที่วาดไว้'
+          + (S.level >= CD.level ? ' (ถ้ามีที่ว่าง 2×2 ติดถนน นักลงทุนจะมาสร้างคอนโด)' : '') });
       }
     }
     if (t.H >= TC.upgradeAt && Math.random() < 0.6) {
@@ -1707,12 +2224,30 @@
           const gone = S.citizens.filter((c) => c.home === h.id);
           S.citizens = S.citizens.filter((c) => c.home !== h.id);
           S.usedNames = S.usedNames.filter((n) => !gone.some((g) => g.name === n));
+          forgetCitizens(gone);
           h.abandoned = true;
+          if (h.shop || gone.some((c) => c.work)) assignJobs(); // ตึกแถวร้าง ร้านปิด
           events.push({ k: 'leave', text: `ครอบครัวของ${gone[0] ? gone[0].name : 'ชาวบ้าน'}ทนไม่ไหว ย้ายออกจากเมืองไปแล้ว`, o: h.id });
+        } else {
+          // (0.15) เหลือแต่คอนโด: คนในคอนโดย้ายออกบางส่วน
+          const cs = G.condos().filter((o) => S.citizens.some((c) => c.home === o.id));
+          if (cs.length) {
+            const h = pick(cs);
+            const gone = S.citizens.filter((c) => c.home === h.id).slice(0, 3);
+            S.citizens = S.citizens.filter((c) => !gone.includes(c));
+            S.usedNames = S.usedNames.filter((n) => !gone.some((g) => g.name === n));
+            forgetCitizens(gone);
+            assignJobs();
+            events.push({ k: 'leave', text: `${gone[0].name}กับเพื่อนบ้านในคอนโดทนไม่ไหว ย้ายออกจากเมืองไปแล้ว`, o: h.id });
+          }
         }
         t.protestDays = 0;
       }
     } else t.protestDays = 0;
+
+    // (0.15) คอนโด: มีคนรอที่อยู่ (ลูกที่อยากแยกบ้าน / ครอบครัวที่หาที่ไม่ได้) นักลงทุนมาสร้างให้
+    const cd = G.buildCondo(G.waitingHome().length + (nospace ? 2 : 0));
+    if (cd) events.push({ k: 'condo', text: `นักลงทุนเห็นว่าที่อยู่ไม่พอ เลยมาสร้างคอนโดในโซนที่อยู่อาศัย อยู่ได้ ${CD.cap} คน`, o: cd.id });
 
     t.report = { day: t.day, sold: t.sold, demand: t.buys.length, tax, workers, sick: js.sick, svc, H: t.H, protest, events, f, econ: er };
     if (G.clothOn()) t.report.cloth = { sold: t.clothSold || 0, want: (t.cbuys || []).length, stock: G.clothStock() };
@@ -1741,9 +2276,11 @@
     healthTick();
     fireTick();
     S.objects.forEach((o) => {
-      if ((o.type === 'house' || o.type === 'mill' || o.type === 'textile') && o.b && t.clock >= o.b) {
+      if ((o.type === 'house' || o.type === 'mill' || o.type === 'textile' || o.type === 'condo') && o.b && t.clock >= o.b) {
+        if (o.type === 'condo') { o.b = 0; emit('built', { o, moved: condoOpen(o) }); return; }
         if (o.type !== 'house') { o.b = 0; assignJobs(); emit('built', { o }); return; }
         o.b = 0;
+        if (o.shop && !o.open) { o.open = true; assignJobs(); } // (0.15) ร้านในตึกแถวเปิดวันแรก รับคนขายของ
         if (o.type === 'house') S.citizens.forEach((c) => { if (c.moveTo === o.id) { c.home = o.id; delete c.moveTo; } });
         emit('built', { o });
       }

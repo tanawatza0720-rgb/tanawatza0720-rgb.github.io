@@ -179,7 +179,7 @@
     FC.W.drawGround(ctx, view, z * dpr);
     FC.W.drawPondLive(ctx, t);
     FC.W.drawRoads(ctx);
-    R.drawZones(ctx, view, { strong: !!FC.UI.zoning, preview: zonePreview() });
+    R.drawZones(ctx, view, { strong: !!FC.UI.zoning && FC.UI.zoning !== 'unroad', preview: zonePreview() });
 
     const S = G.S;
     const infos = new Map();
@@ -197,13 +197,20 @@
       R.drawTileHL(ctx, sel.x, sel.y, G.size(sel.type), 'rgba(255,255,255,.25)', 'rgba(255,255,255,.9)');
     }
 
-    const placing = FC.UI.placing;
+    const placing = FC.UI.placing, moving = FC.UI.moving;
     if (placing && hover) {
       const ok = G.canPlace(placing, hover[0], hover[1]) && !hiddenSpot(placing, hover[0], hover[1]);
       R.drawTileHL(ctx, hover[0], hover[1], G.size(placing), ok ? 'rgba(255,255,255,.35)' : 'rgba(255,80,80,.38)', ok ? '#ffffff' : '#ff5a4a');
     }
-    // วงระยะดูแลของอาคารบริการ (ตอนกำลังวาง และตอนแตะดู) วาดบนพื้นก่อนตัวอาคาร
+    // ย้ายของ (0.14): กรอบที่เดิม (เส้นประ) + กรอบที่ใหม่
+    const moveOk = moving && hover ? G.canMove(moving, hover[0], hover[1]) && !hiddenSpot(moving.type, hover[0], hover[1]) : false;
+    if (moving) {
+      R.drawTileHL(ctx, moving.x, moving.y, G.size(moving.type), 'rgba(255,216,74,.22)', '#ffd84a');
+      if (hover && (hover[0] !== moving.x || hover[1] !== moving.y)) R.drawTileHL(ctx, hover[0], hover[1], G.size(moving.type), moveOk ? 'rgba(255,255,255,.35)' : 'rgba(255,80,80,.38)', moveOk ? '#ffffff' : '#ff5a4a');
+    }
+    // วงระยะดูแลของอาคารบริการ (ตอนกำลังวาง/ย้าย และตอนแตะดู) วาดบนพื้นก่อนตัวอาคาร
     const ringOf = placing && hover && D.services[placing] ? { type: placing, x: hover[0], y: hover[1], bad: !G.canPlace(placing, hover[0], hover[1]) }
+      : moving && hover && D.services[moving.type] ? { type: moving.type, x: hover[0], y: hover[1], bad: !moveOk }
       : sel && D.services[sel.type] && sel.x !== undefined ? { type: sel.type, x: sel.x, y: sel.y, bad: false } : null;
     if (ringOf) R.coverRing(ctx, ringOf.type, ringOf.x, ringOf.y, t, ringOf.bad);
 
@@ -264,6 +271,13 @@
       const ghost = { id: 0, x: hover[0], y: hover[1], v: 1, type: placing };
       if (placing === 'field' || placing === 'plot') R.drawFieldSoil(ctx, ghost, { state: 'empty' }, false);
       else if (placing === 'road') R.fillPoly(ctx, R.dia(hover[0], hover[1], 1, 1, 0.12), '#c56d3b');
+      else R.drawObject(ctx, ghost, t);
+      ctx.globalAlpha = 1;
+    }
+    if (moving && hover && moveOk) {
+      ctx.globalAlpha = 0.7;
+      const ghost = Object.assign({}, moving, { id: 0, x: hover[0], y: hover[1] });
+      if (moving.type === 'field') R.drawFieldSoil(ctx, ghost, { state: 'empty' }, false);
       else R.drawObject(ctx, ghost, t);
       ctx.globalAlpha = 1;
     }
@@ -425,7 +439,7 @@
     const k = FC.UI.zoning, cells = zoneRect(drag.a, drag.b);
     const x0 = Math.min(...cells.map((c) => c[0])), x1 = Math.max(...cells.map((c) => c[0]));
     const y0 = Math.min(...cells.map((c) => c[1])), y1 = Math.max(...cells.map((c) => c[1]));
-    return { kind: k, rect: [x0, y0, x1, y1], cells: cells.map(([x, y]) => [x, y, G.canZone(k, x, y)]) };
+    return { kind: k, rect: [x0, y0, x1, y1], cells: cells.map(([x, y]) => [x, y, k === 'unroad' ? G.isPath(x, y) : G.canZone(k, x, y)]) };
   }
 
   // ---------------- การแตะ ----------------
@@ -543,6 +557,8 @@
     }
     else if (o.type === 'lot') UI.openLotTip(o);
     else if (o.type === 'plot') UI.openPlotTip(o);
+    else if (o.type === 'pen') UI.openPenTip(o);
+    else if (o.type === 'condo') UI.openCondoTip(o);
     else if (o.type === 'priceboard') { UI.closeBubble(); UI.openMarket('prices'); }
     else if (o.type === 'coop') UI.openCoopTip(o);
     else if (o.type === 'mill') UI.openMillTip(o);
@@ -578,7 +594,7 @@
       drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false, zonePan: true };
       return;
     }
-    if (FC.UI.placing) {
+    if (FC.UI.placing || FC.UI.moving) {
       drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false, place: true };
       return;
     }
@@ -595,11 +611,23 @@
       return;
     }
     drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false, target: o, tile: tileAt(e.clientX, e.clientY) };
+    // กดค้าง (0.14): ของรัฐ = เริ่มย้าย · ของประชาชน = เปิดหน้าเวนคืน
+    if (o && !o.villager && (G.movable(o) || G.privateOwned(o))) {
+      const d = drag;
+      d.lp = setTimeout(() => {
+        if (drag !== d || d.moved || ptrs.size !== 1) return;
+        d.lpDone = true;
+        A.pop();
+        try { if (navigator.vibrate) navigator.vibrate(25); } catch (_) { /* */ }
+        if (G.movable(o)) FC.UI.startMoving(o);
+        else { FC.UI.closeBubble(); FC.UI.openExpro(o); }
+      }, 550);
+    }
   });
 
   window.addEventListener('pointermove', (e) => {
     if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (e.pointerType === 'mouse' || FC.UI.placing) hover = tileAt(e.clientX, e.clientY);
+    if (e.pointerType === 'mouse' || FC.UI.placing || FC.UI.moving) hover = tileAt(e.clientX, e.clientY);
     if (!drag) return;
     if (drag.mode === 'pinch') {
       if (ptrs.size >= 2) {
@@ -620,7 +648,7 @@
     }
     if (drag.mode === 'pan') {
       const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
-      if (!drag.moved && Math.hypot(dx, dy) > 7) { drag.moved = true; FC.UI.closeBubble(); }
+      if (!drag.moved && Math.hypot(dx, dy) > 7) { drag.moved = true; clearTimeout(drag.lp); FC.UI.closeBubble(); }
       if (drag.moved) {
         cam.x = drag.cx - dx / cam.z;
         cam.y = drag.cy - dy / cam.z;
@@ -638,6 +666,8 @@
   function endPtr(e) {
     const had = ptrs.delete(e.pointerId);
     if (!drag) return;
+    clearTimeout(drag.lp);
+    if (drag.lpDone) { drag = null; return; } // กดค้างไปแล้ว ไม่นับเป็นการแตะ
     if (drag.mode === 'pinch') { if (ptrs.size === 0) drag = null; return; }
     if (drag.mode === 'zone') {
       if (had && e.type === 'pointerup') FC.UI.applyZone(zoneRect(drag.a, drag.b));
@@ -646,7 +676,7 @@
     }
     if (drag.mode === 'pan' && !drag.moved && had && e.type === 'pointerup') {
       if (drag.zonePan) { /* โหมดเลื่อนจอระหว่างวาดโซน */ }
-      else if (drag.place) FC.UI.tryPlaceAt(tileAt(e.clientX, e.clientY));
+      else if (drag.place) { if (FC.UI.moving) FC.UI.tryMoveTo(tileAt(e.clientX, e.clientY)); else FC.UI.tryPlaceAt(tileAt(e.clientX, e.clientY)); }
       else if (drag.bubble) { FC.UI.closeBubble(); collect(drag.bubble); }
       else if (!drag.target && drag.tile && G.zoneAt(drag.tile[0], drag.tile[1])) { A.click(); FC.UI.openZoneTip(drag.tile[0], drag.tile[1], G.zoneAt(drag.tile[0], drag.tile[1])); }
       else handleTap(drag.target);
@@ -733,6 +763,9 @@
   G.on('farmgrant', (d) => {
     d.cells.forEach(([x, y]) => M.poof({ x, y }, ['#ffffff', '#8fd14f', '#a8703f']));
   });
+  // (0.15) คอกสัตว์ใหม่ / นักลงทุนเริ่มสร้างคอนโด
+  G.on('pennew', (d) => { M.poof(d.o, ['#ffffff', '#e2b47a', '#8fd14f']); M.pop(d.o); });
+  G.on('condonew', (d) => { M.poof(d.o, ['#ffffff', '#bfe6ef', '#ffd84a']); });
   G.on('built', (d) => {
     M.poof(d.o, ['#ffffff', '#ffd84a', '#ff9fb8']);
     M.pop(d.o);

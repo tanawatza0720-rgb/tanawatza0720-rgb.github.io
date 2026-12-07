@@ -28,6 +28,11 @@
       sugarcane: { v: 13.2, pref: 0.08 },
       // (0.13) ฝ้าย: ชาวเมืองไม่กิน (pref 0) ความต้องการมาจากโรงทอผ้าอย่างเดียว · ไม่มีโรงทอผ้า = ราคาต่ำสุด ชาวนาไม่ปลูก
       cotton:    { v: 13.5, pref: 0 },
+      // (0.15) ของจากสัตว์ (คนเลี้ยงคนละ 1 คอก): มูลค่าต่อคอกต่อวัน ≈ 1.6 แปลง · ค่าอาหารสัตว์ = seedShare ของมูลค่า
+      egg:       { v: 19,   pref: 0.35 },
+      pork:      { v: 19.5, pref: 0.25 },
+      fish:      { v: 19.2, pref: 0.28 },
+      milk:      { v: 19,   pref: 0.22 },
     },
     vRef: 12,
     elastic: 0.8,       // ราคาไวต่อของขาด/ล้นแค่ไหน
@@ -40,6 +45,7 @@
     plotsPerFarmer: 2,
     quitDays: 3,        // ขาดทุนติดกันกี่วัน (และเงินเก็บเหลือน้อย) จึงเลิกทำนา
     quitWallet: 30,
+    penMin: 0.75,       // (0.15) เริ่มเลี้ยงสัตว์ชนิดใหม่เมื่อชาวเมืองกินได้อย่างน้อย 75% ของที่คอกหนึ่งผลิต
     coopYield: 1.25,    // สหกรณ์: ผลผลิต +25%
     coopSeed: 0.5,      //         ค่าเมล็ดถูกลงครึ่งหนึ่ง (ซื้อรวมกัน)
     upkeep: { priceboard: 2, coop: 4 },
@@ -85,7 +91,39 @@
   E.P0 = (D, c) => D.crops[c].price * D.town.marketMult;               // ราคาปกติ
   E.cropsOf = (S, D) => D.cropIds.filter((c) => S.level >= D.crops[c].level && C.crops[c]);
   E.isFood = (D, c) => D.crops[c].food !== false;
-  E.foodOf = (S, D) => E.cropsOf(S, D).filter((c) => E.isFood(D, c)); // พืชที่ชาวเมืองซื้อกิน (ไม่รวมฝ้าย)
+  // (0.15) ของจากสัตว์: นับเฉพาะของที่ปลดล็อกแล้วและมีคนเลี้ยงอยู่ (ยังไม่มีใครเลี้ยง = ไม่มีขาย ไม่ดึงความต้องการไปจากพืช)
+  E.isGood = (D, c) => !!(D.crops[c] && D.crops[c].good);
+  E.pens = (S) => S.objects.filter((o) => o.type === 'pen');
+  E.goodOfPen = (D, p) => (p && p.kind && D.animals[p.kind] ? D.animals[p.kind].good : null);
+  E.goodsOf = (S, D) => (D.goodIds || []).filter((g) => C.crops[g] && S.level >= D.crops[g].level
+    && S.objects.some((o) => o.type === 'pen' && o.owner && E.goodOfPen(D, o) === g));
+  E.foodOf = (S, D) => E.cropsOf(S, D).filter((c) => E.isFood(D, c)).concat(E.goodsOf(S, D)); // อาหารที่ชาวเมืองซื้อกิน (ไม่รวมฝ้าย)
+  E.ranchers = (S) => S.citizens.filter((c) => c.job === 'rancher');
+  E.penOf = (S, cid) => S.objects.find((o) => o.type === 'pen' && o.owner === cid) || null;
+  E.penYield = (D, g) => C.crops[g].v / E.P0(D, g);
+  E.feedCost = (D, g) => C.seedShare * C.crops[g].v;
+  // ถ้าเริ่มมีของ g ขาย ชาวเมือง pop คนจะซื้อวันละกี่ชิ้น (แบ่งความนิยมกับอาหารที่มีอยู่)
+  E.goodDemand = function (S, D, g, pop) {
+    const foods = E.foodOf(S, D), tot = foods.reduce((a, c) => a + C.crops[c].pref, 0) + (foods.includes(g) ? 0 : C.crops[g].pref);
+    return (pop * C.crops[g].pref) / (tot || 1);
+  };
+  // อยากให้มีคนมาเลี้ยงสัตว์อะไร: สัตว์ที่ปลดล็อกแล้วแต่ยังไม่มีใครเลี้ยงก่อน (ถ้าเมืองใหญ่พอจะกินหมด) ไม่งั้นตัวที่ของขาดตลาดที่สุด
+  //  pop = ชาวเมือง (ไม่ใส่ = ใช้ความต้องการของวันนี้ใน S.econ.dem)
+  E.wantsRancher = function (S, D, pop) {
+    const e = S.econ;
+    const ok = (D.animalIds || []).filter((a) => S.level >= D.animals[a].level && C.crops[D.animals[a].good]);
+    if (!ok.length) return null;
+    if (pop === undefined) pop = e && e.dem ? Object.keys(e.dem).filter((c) => E.isFood(D, c)).reduce((a, c) => a + e.dem[c], 0) : 0;
+    const pens = E.pens(S);
+    const none = ok.filter((a) => !pens.some((p) => p.kind === a && p.owner) && E.goodDemand(S, D, D.animals[a].good, pop) >= C.penMin * E.penYield(D, D.animals[a].good));
+    if (none.length) return none[0];
+    let best = null, br = 1.05;
+    ok.forEach((a) => {
+      const g = D.animals[a].good, r = (e && e.price[g] ? e.price[g] : E.P0(D, g)) / E.P0(D, g);
+      if (r >= br) { br = r; best = a; }
+    });
+    return best;
+  };
   E.yieldOf = (D, c, coop) => (C.crops[c].v / E.P0(D, c)) * (coop ? C.coopYield : 1);
   E.seedCost = (D, c, coop) => C.seedShare * C.crops[c].v * (coop ? C.coopSeed : 1);
   E.farmers = (S) => S.citizens.filter((c) => c.job === 'farmer');
@@ -105,7 +143,7 @@
   // ต้องใช้ที่ดินทำกินกี่แปลงถึงจะพอเลี้ยงชาวเมือง pop คน (ที่ราคาปกติ)
   E.plotsNeeded = function (S, D, pop, coop) {
     const dem = E.demand(S, D, pop);
-    return Object.keys(dem).reduce((a, c) => a + dem[c] / E.yieldOf(D, c, coop), 0);
+    return Object.keys(dem).filter((c) => !E.isGood(D, c)).reduce((a, c) => a + dem[c] / E.yieldOf(D, c, coop), 0);
   };
   // ราคา = ราคาปกติ × (ความต้องการ ÷ ของที่มี)^ความไว
   E.priceFor = function (D, c, demand, supply) {
@@ -128,7 +166,7 @@
       };
     }
     const e = S.econ;
-    D.cropIds.forEach((c) => {
+    D.cropIds.concat(D.goodIds || []).forEach((c) => {
       if (!C.crops[c]) return;
       if (e.price[c] === undefined) e.price[c] = E.P0(D, c);
       e.hist[c] = e.hist[c] || [];
@@ -141,7 +179,10 @@
     });
     // คนย้ายออกไปแล้ว: ที่ดินกลายเป็นแปลงว่าง ของในมือหายไปด้วย
     const ids = new Set(S.citizens.map((c) => c.id));
-    S.objects.forEach((o) => { if (o.type === 'plot' && o.owner && !ids.has(o.owner)) { o.owner = null; o.crop = null; } });
+    S.objects.forEach((o) => {
+      if (o.type === 'plot' && o.owner && !ids.has(o.owner)) { o.owner = null; o.crop = null; }
+      if (o.type === 'pen' && o.owner && !ids.has(o.owner)) o.owner = null; // (0.15) คนเลี้ยงย้ายออกไปแล้ว คอกว่าง
+    });
     Object.values(e.stock).forEach((st) => Object.keys(st).forEach((k) => { if (!ids.has(+k)) delete st[k]; }));
     return e;
   };
@@ -271,9 +312,16 @@
       e.eff[c] = E.farmerStock(S, c) + e.stateCnt[c];
       if (E.isFood(D, c)) e.price[c] = E.priceFor(D, c, dem[c], e.eff[c]);
     });
+    // (0.15) ของจากสัตว์: ไม่มีของรัฐ ราคาตามของที่คนเลี้ยงมีเทียบกับความต้องการ
+    const goods = E.goodsOf(S, D);
+    goods.forEach((g) => {
+      e.stateCnt[g] = 0;
+      e.eff[g] = E.farmerStock(S, g);
+      e.price[g] = E.priceFor(D, g, dem[g], e.eff[g]);
+    });
     // ข่าวราคา: เอาเฉพาะพืชที่ราคาเปลี่ยนแรงที่สุดของวัน
     let big = null;
-    crops.forEach((c) => {
+    crops.concat(goods).forEach((c) => {
       if (!e.hist[c].length || !prev[c]) return;
       const ch = (e.price[c] - prev[c]) / prev[c];
       const score = ch < 0 ? -ch / 0.45 : ch / 0.7;
@@ -292,14 +340,14 @@
     // เลิกทำนา: ขาดทุนติดกันหลายวัน
     E.farmers(S).forEach((f) => {
       if (f.lossDays < C.quitDays || f.wallet >= C.quitWallet) return;
-      f.job = null; f.lossDays = 0;
+      f.job = null; f.lossDays = 0; f.quitDay = S.town.day; // เพิ่งเลิก วันนี้ไม่กลับมาทำใหม่
       E.plotsOf(S, f.id).forEach((p) => { p.owner = null; p.crop = null; });
       news.push({ k: 'quit', cid: f.id, warn: true, text: `${f.name}เลิกทำนา เพราะขาดทุนติดกัน ${C.quitDays} วัน` });
     });
     // ชาวนาใหม่: มีที่ดินว่าง + มีคนว่างงาน + ทำนาน่าจะได้กำไร (หรืออาหารไม่พอ)
     const vacant = ctx.plots.filter((p) => !p.owner);
     if (vacant.length && E.wantsFarmers(S, D)) {
-      const cand = ctx.adults.filter((c) => !c.job);
+      const cand = ctx.adults.filter((c) => !c.job && c.quitDay !== S.town.day);
       if (cand.length) {
         const f = cand[Math.floor(rng(S) * cand.length)];
         f.job = 'farmer'; f.lossDays = 0; delete f.lastProfit; f.since = S.town.day;
@@ -311,6 +359,38 @@
           : `${f.name}มารับที่ดินทำกิน เริ่มเป็นชาวนาแล้ว (นิสัย${E.TRAIT_NAME[f.trait]})` });
       }
     }
+
+    // ---------- (0.15) คนเลี้ยงสัตว์: เลิก / คนใหม่มารับคอกว่าง / ค่าอาหารสัตว์ ----------
+    E.ranchers(S).forEach((f) => {
+      if (f.lossDays < C.quitDays || f.wallet >= C.quitWallet) return;
+      const p = E.penOf(S, f.id);
+      f.job = null; f.lossDays = 0; f.quitDay = S.town.day;
+      if (p) p.owner = null;
+      news.push({ k: 'quit', cid: f.id, warn: true, text: `${f.name}เลิกเลี้ยง${p && D.animals[p.kind] ? D.animals[p.kind].name : 'สัตว์'} เพราะขาดทุนติดกัน ${C.quitDays} วัน` });
+    });
+    const vacantPens = (ctx.pens || E.pens(S)).filter((p) => !p.owner);
+    const want = vacantPens.length ? E.wantsRancher(S, D, ctx.pop) : null;
+    const cand = want ? ctx.adults.filter((c) => !c.job && c.quitDay !== S.town.day) : [];
+    if (want && cand.length) {
+      const f = cand[Math.floor(rng(S) * cand.length)];
+      const p = vacantPens.find((q) => q.kind === want) || vacantPens[0];
+      p.kind = want; delete p.fresh;
+      p.owner = f.id;
+      f.job = 'rancher'; f.lossDays = 0; delete f.lastProfit; f.since = S.town.day;
+      const A = D.animals[want];
+      news.push({ k: 'ranch', cid: f.id, text: `${f.name}เริ่มเลี้ยง${A.name}ในโซนปศุสัตว์ จะเอา${D.crops[A.good].name}ไปขายที่ตลาด` });
+    }
+    E.ranchers(S).forEach((f) => {
+      const p = E.penOf(S, f.id), g = E.goodOfPen(D, p);
+      if (!p || !g) return;
+      p.idle = !!(ctx.sick && ctx.sick.has(f.id)); // ป่วยอยู่: วันนี้ดูแลสัตว์ไม่ได้ ไม่ได้ผลผลิต
+      if (p.idle) { says.push({ cid: f.id, text: 'ไม่สบาย วันนี้ดูแลสัตว์ไม่ไหว ขอพักก่อนนะ', crop: null }); return; }
+      const cost = E.feedCost(D, g);
+      f.cost = (f.cost || 0) + cost;
+      f.wallet -= cost;
+      const r = (e.price[g] || E.P0(D, g)) / E.P0(D, g), n = D.crops[g].name, a = D.animals[p.kind].name;
+      says.push({ cid: f.id, crop: g, text: r >= 1.3 ? `${n}ขาดตลาด ราคาดีมาก เลี้ยง${a}คุ้มสุด ๆ` : r <= 0.7 ? `${n}ล้นตลาด ราคาตก ขายได้น้อยหน่อย` : `ให้อาหาร${a}ทุกเช้า ได้${n}ไปขายที่ตลาด` });
+    });
 
     // ตัดสินใจปลูก
     const lastPlan = e.plan || {}, lastTot = sum(lastPlan);
@@ -464,6 +544,25 @@
       p.last = p.crop;
       p.crop = null;
     });
+    // (0.15) คอกสัตว์ผลิตของทุกวัน (คนเลี้ยงป่วย = วันนี้ไม่ได้)
+    S.objects.forEach((p) => {
+      if (p.type !== 'pen' || !p.owner || p.idle) return;
+      const g = E.goodOfPen(D, p);
+      if (!g || !C.crops[g]) return;
+      const y = E.penYield(D, g);
+      const n = Math.floor(y) + (rng(S) < y - Math.floor(y) ? 1 : 0);
+      if (n > 0) { e.stock[g] = e.stock[g] || {}; e.stock[g][p.owner] = (e.stock[g][p.owner] || 0) + n; }
+      harvest.push({ id: p.id, crop: g, n });
+    });
+    let nr = 0;
+    E.ranchers(S).forEach((f) => {
+      if (f.since === S.town.day) { f.rev = 0; f.cost = 0; return; }
+      const profit = Math.round((f.rev || 0) - (f.cost || 0));
+      f.lastProfit = profit;
+      f.lossDays = profit < 0 ? (f.lossDays || 0) + 1 : 0;
+      f.rev = 0; f.cost = 0;
+      nr++;
+    });
     let tot = 0, nf = 0;
     E.farmers(S).forEach((f) => {
       const profit = Math.round((f.rev || 0) - (f.cost || 0));
@@ -476,7 +575,8 @@
     let upkeep = 0;
     Object.keys(ctx.upkeep || {}).forEach((k) => { upkeep += (ctx.upkeep[k] || 0) * (C.upkeep[k] || 0); });
     if (upkeep) S.coins = Math.max(0, S.coins - upkeep);
-    E.cropsOf(S, D).forEach((c) => {
+    E.cropsOf(S, D).concat(E.goodsOf(S, D)).forEach((c) => {
+      e.hist[c] = e.hist[c] || [];
       e.hist[c].push(Math.round(e.price[c] * 10) / 10);
       if (e.hist[c].length > C.hist) e.hist[c].shift();
     });
@@ -484,7 +584,7 @@
     e.report = {
       day: S.town.day, sold: Object.assign({}, e.sold), soldF: Object.assign({}, e.soldF), soldS: Object.assign({}, e.soldS),
       plan: Object.assign({}, e.plan), bought: Object.assign({}, e.bought), harvest,
-      cpi: e.cpiN ? e.cpiSum / e.cpiN : 1, farmers: nf, avgProfit: nf ? tot / nf : 0, upkeep, unmet: e.unmet,
+      cpi: e.cpiN ? e.cpiSum / e.cpiN : 1, farmers: nf, avgProfit: nf ? tot / nf : 0, ranchers: nr, upkeep, unmet: e.unmet,
     };
     return e.report;
   };
@@ -497,11 +597,13 @@
     const cpi = e.cpiN ? e.cpiSum / e.cpiN : e.report ? e.report.cpi : 1;
     const price = Math.round(clamp(100 - (cpi - 1) * 90, 0, 100));
     const ref = C.vRef * (1 - C.fee - C.seedShare);
-    const fs = E.farmers(S).filter((f) => f.lastProfit !== undefined);
+    const fs = E.farmers(S).concat(E.ranchers(S)).filter((f) => f.lastProfit !== undefined);
     let farm = 100;
     if (fs.length) {
       farm = Math.round(fs.reduce((a, f) => {
-        const per = f.lastProfit / Math.max(1, E.plotsOf(S, f.id).length);
+        let per;
+        if (f.job === 'rancher') { const g = E.goodOfPen(D, E.penOf(S, f.id)); per = f.lastProfit * C.vRef / (g ? C.crops[g].v : C.vRef); } // คอก 1 คอก เทียบเป็นแปลง
+        else per = f.lastProfit / Math.max(1, E.plotsOf(S, f.id).length);
         return a + clamp(60 + (40 * per) / ref, 0, 100);
       }, 0) / fs.length);
     }

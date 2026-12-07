@@ -242,7 +242,8 @@
   // ---------------------------------------------------------
   //  ผังเมือง: สีโซนบนพื้น (จาง ๆ ตอนเล่นปกติ ชัดขึ้นตอนวาดโซน)
   // ---------------------------------------------------------
-  const ZC = { res: [242, 184, 51], farm: [95, 174, 58], ind: [155, 106, 214] };
+  const ZC = { res: [242, 184, 51], farm: [95, 174, 58], ind: [155, 106, 214], live: [192, 138, 76], com: [224, 82, 74] };
+  R.ZC = ZC;
   function noRoadSign(ctx, x, y, s) {
     const [cx, cy] = iso(x + 0.5, y + 0.5);
     ctx.strokeStyle = '#8a8478'; ctx.lineWidth = 1.6 * s;
@@ -264,11 +265,19 @@
       if (kind === 'farm') {
         c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2;
         c.moveTo(-3, 15); c.lineTo(15, -3); c.moveTo(-3, 3); c.lineTo(3, -3); c.moveTo(9, 15); c.lineTo(15, 9);
+      } else if (kind === 'live') {
+        // (0.15) ปศุสัตว์: จุดขาวเหมือนรอยเท้าสัตว์
+        c.fillStyle = 'rgba(255,255,255,.95)';
+        c.arc(3, 3, 1.7, 0, Math.PI * 2); c.moveTo(10.7, 9); c.arc(9, 9, 1.7, 0, Math.PI * 2); c.fill();
+      } else if (kind === 'com') {
+        // (0.15) พาณิชย์: ตารางสีขาวเหมือนแผนผังร้านค้า
+        c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.6;
+        c.moveTo(0, 6); c.lineTo(12, 6); c.moveTo(6, 0); c.lineTo(6, 12);
       } else {
         c.strokeStyle = 'rgba(150,88,232,.95)'; c.lineWidth = 3.2;
         c.moveTo(-3, -3); c.lineTo(15, 15); c.moveTo(9, -3); c.lineTo(15, 3); c.moveTo(-3, 9); c.lineTo(3, 15);
       }
-      c.stroke();
+      if (kind !== 'live') c.stroke();
       e = pats[kind] = { cv, pat: null, ctx: null };
     }
     if (e.ctx !== ctx) {
@@ -294,7 +303,7 @@
       const d = R.dia(x, y, 1, 1, 0.04);
       // ถนนยังไปไม่ถึง: สีจาง ๆ เทา ๆ (ยังพัฒนาไม่ได้)
       const ok = built || G.zoneServed(x, y, k);
-      R.fillPoly(ctx, d, ok ? zfill(k, k === 'farm' ? a * 0.8 : k === 'ind' ? a * 0.7 : a) : `rgba(150,150,140,${(a * 0.9).toFixed(2)})`);
+      R.fillPoly(ctx, d, ok ? zfill(k, k === 'farm' || k === 'live' ? a * 0.8 : k === 'ind' || k === 'com' ? a * 0.7 : a) : `rgba(150,150,140,${(a * 0.9).toFixed(2)})`);
       // โซนเกษตร/อุตสาหกรรม: ลายทแยงแบบผังเมืองจริง (สีเขียว/ม่วงบนหญ้ามองยาก)
       const pat = k !== 'res' ? zonePattern(ctx, k) : null;
       if (pat) {
@@ -329,6 +338,14 @@
     const pv = opt && opt.preview;
     if (pv) {
       pv.cells.forEach(([x, y, ok]) => {
+        if (pv.kind === 'unroad') { // รื้อถนน: ช่องที่เป็นถนนสีแดงสด + กากบาทขาว
+          if (!ok) return;
+          R.fillPoly(ctx, R.dia(x, y, 1, 1, 0.06), 'rgba(235,60,45,.72)');
+          ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+          R.line(ctx, P(x + 0.3, y + 0.3), P(x + 0.7, y + 0.7)); R.line(ctx, P(x + 0.7, y + 0.3), P(x + 0.3, y + 0.7));
+          ctx.restore();
+          return;
+        }
         const col = !ok ? 'rgba(255,80,70,.28)' : pv.kind === 'erase' ? 'rgba(255,255,255,.45)' : zfill(pv.kind, 0.55);
         R.fillPoly(ctx, R.dia(x, y, 1, 1, 0.06), col);
       });

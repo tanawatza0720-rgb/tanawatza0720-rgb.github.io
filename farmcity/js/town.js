@@ -26,6 +26,9 @@
     edu: ['ลูกยังไม่มีโรงเรียนใกล้บ้าน', 'อยากให้ลูกได้เรียนหนังสือ', 'ขอโรงเรียนให้เด็ก ๆ หน่อย'],
     clothing: ['เสื้อผ้าเก่าจนขาดแล้ว', 'ตลาดไม่มีเสื้อผ้าขายเลย', 'อยากได้เสื้อตัวใหม่จัง', 'ไม่มีชุดใหม่ใส่ไปงานวัด'],
   };
+  // พูดถึงการเวนคืน (0.14): จ่ายตามที่ขอ = พอเข้าใจ · กดราคา = ไม่พอใจ
+  const EXPRO = ['ได้ข่าวว่ามีบ้านโดนเวนคืน', 'ไม่รู้บ้านเราจะโดนเวนคืนไหมนะ', 'เวนคืนก็จ่ายให้คุ้มหน่อยนะ', 'สงสารครอบครัวที่ต้องย้ายบ้าน'];
+  const EXPRO_ANGRY = ['กดราคาค่าเวนคืนแบบนี้ไม่ไหวนะ', 'เวนคืนแล้วยังต่อราคาอีก', 'รัฐไม่เห็นใจชาวบ้านเลย'];
   // คนว่างงานบ่นเบา ๆ (บอกผู้เล่นทางอ้อมว่าเมืองต้องการงานเพิ่ม)
   const JOBLESS = ['มีงานให้ทำบ้างไหมนะ', 'ยังหางานไม่ได้เลย', 'อยากไปทำนาหรือทำงานโรงสีจัง', 'ว่างงานมาหลายวันแล้ว'];
   T.joblessLine = () => pick(JOBLESS);
@@ -40,8 +43,8 @@
   const key = (x, y) => x + ',' + y;
   const eq = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
 
-  // ชาวนาเดินบนคันนา (ที่ดินทำกิน) ได้ด้วย
-  const isPlot = (x, y) => { const o = G.objAt(x, y); return !!o && o.type === 'plot'; };
+  // ชาวนาเดินบนคันนา (ที่ดินทำกิน) ได้ด้วย · คนเลี้ยงสัตว์เดินเข้าคอกได้ (0.15)
+  const isPlot = (x, y) => { const o = G.objAt(x, y); return !!o && (o.type === 'plot' || o.type === 'pen'); };
   function roadNbrs(x, y, farm) {
     const out = [];
     const ok = farm ? (a, b) => G.isWalk(a, b) || isPlot(a, b) : G.isWalk;
@@ -123,7 +126,7 @@
 
   function goTo(v, target) {
     if (!target || eq(v.tile, target)) return false;
-    const farm = v.c && v.c.job === 'farmer' || isPlot(v.tile[0], v.tile[1]);
+    const farm = v.c && (v.c.job === 'farmer' || v.c.job === 'rancher') || isPlot(v.tile[0], v.tile[1]);
     const p = bfs(v.tile, (x, y) => x === target[0] && y === target[1], 3000, farm);
     if (!p || p.length < 2) return false;
     v.path = p; v.seg = 0; v.prog = 0; v.moving = true;
@@ -147,22 +150,25 @@
     v.bubble = { s, t0: T.t || 0, dur: dur || 3.2, warn: !!warn };
   };
   function lineFor(mood, worst) {
+    const ex = G.exproRecent ? G.exproRecent() : [];
+    if (ex.length && mood !== 'happy' && Math.random() < 0.4) return pick(ex.some((e) => e.k !== 'fair') ? EXPRO_ANGRY : EXPRO);
     if (mood === 'happy') return pick(LINES.happy);
     if ((mood === 'complain' || mood === 'protest') && worst) return pick(LINES[worst]);
     return pick(LINES.ok);
   }
   T.thought = function (cid) {
     const mood = G.mood(), worst = G.worstFactor();
-    if (mood === 'protest') return PROTEST[worst || 'none'];
+    if (mood === 'protest') return worst === 'housing' && G.exproRecent && G.exproRecent().length ? 'หยุดเวนคืน!' : PROTEST[worst || 'none'];
     return lineFor(mood, worst);
   };
 
   // ชาวนาไปทำงานที่แปลงช่วงเช้าถึงบ่าย (สลับไปดูอีกแปลงตอนสาย)
-  let plotsBy = new Map();
+  let plotsBy = new Map(), pensBy = new Map();
   function workPlot(v, town) {
-    if (!v.c || v.c.job !== 'farmer') return null;
+    if (!v.c || (v.c.job !== 'farmer' && v.c.job !== 'rancher')) return null;
     const p = town.time / D.DAY_LEN;
     if (p < 0.04 || p > 0.62) return null;
+    if (v.c.job === 'rancher') { const pen = pensBy.get(v.id); return pen && !pen.idle ? pen : null; } // (0.15) ไปดูแลสัตว์ที่คอก
     const list = (plotsBy.get(v.id) || []).filter((o) => o.crop);
     if (!list.length) return null;
     return list[Math.floor(p * 4) % list.length];
@@ -198,8 +204,9 @@
     sync();
     T.updateCars(dt);
     const town = G.S.town;
-    plotsBy = new Map();
+    plotsBy = new Map(); pensBy = new Map();
     G.S.objects.forEach((o) => {
+      if (o.type === 'pen' && o.owner) pensBy.set(o.owner, o);
       if (o.type !== 'plot' || !o.owner) return;
       if (!plotsBy.has(o.owner)) plotsBy.set(o.owner, []);
       plotsBy.get(o.owner).push(o);
@@ -329,11 +336,23 @@
   };
   // ชาวนาบ่น/ดีใจเรื่องราคาพืชที่ตัวเองปลูก
   function farmLine(plot) {
+    if (plot.type === 'pen') return penLine(plot);
     const c = plot.crop, n = D.crops[c].name;
     const m = G.price(c) / (D.crops[c].price * D.town.marketMult);
     if (m >= 1.4) return pick([`${n}ราคาดีจัง ขอให้ราคาดีถึงพรุ่งนี้`, `ปลูก${n}รอบนี้รวยแน่!`]);
     if (m <= 0.65) return pick([`${n}ราคาตก กลัวขาดทุนจัง`, `ทำไม${n}ล้นตลาดอีกแล้วนะ`]);
     return pick([`${n}โตดีนะเนี่ย`, 'เย็นนี้เก็บเกี่ยวได้แล้ว', 'ทำนาเหนื่อยแต่สนุก']);
+  }
+
+  // (0.15) คนเลี้ยงสัตว์คุยเรื่องสัตว์และราคาของ
+  function penLine(pen) {
+    const A = D.animals[pen.kind];
+    if (!A) return 'ให้อาหารสัตว์ก่อนนะ';
+    const g = A.good, n = D.crops[g].name, m = G.price(g) / (D.crops[g].price * D.town.marketMult);
+    if (m >= 1.4) return pick([`${n}ขาดตลาด ขายได้ราคาดีเลย`, `เลี้ยง${A.name}รอบนี้คุ้มมาก!`]);
+    if (m <= 0.65) return pick([`${n}ล้นตลาด ราคาตกอีกแล้ว`, `ช่วงนี้${n}ขายยากจัง`]);
+    const LINES = { chicken: ['ไก่ออกไข่ทุกเช้าเลย', 'กุ๊ก ๆ มากินข้าวเร็ว'], pig: ['หมูอ้วนท้วนดีนะ', 'อาบน้ำให้หมูหน่อย'], fish: ['ปลาโตเร็วจัง', 'ให้อาหารปลาก่อนนะ'], cow: ['วัวให้นมเยอะเลย', 'มอ ๆ กินหญ้าเยอะ ๆ'] };
+    return pick(LINES[pen.kind] || ['ให้อาหารสัตว์ก่อนนะ']);
   }
 
   T.list = () => [...vs.values()].filter((v) => v.state !== 'home' && v.state !== 'atwork' && v.state !== 'hospital');

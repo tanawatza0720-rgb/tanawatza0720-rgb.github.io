@@ -7,7 +7,7 @@ window.FC = window.FC || {};
 (function () {
   const D = {};
 
-  D.VERSION = '0.13.0';
+  D.VERSION = '0.15.0';
   D.SAVE_KEY = 'farmcity_save_v4';
   D.OLD_SAVE_KEY = 'farmcity_save_v3'; // เซฟจากเวอร์ชัน 0.4 (เกาะเล็ก) จะถูกย้ายมาเกาะใหม่ให้อัตโนมัติ
 
@@ -45,6 +45,24 @@ window.FC = window.FC || {};
   };
   D.cropIds = Object.keys(D.crops);
   D.foodIds = D.cropIds.filter((c) => D.crops[c].food !== false); // พืชที่ชาวเมืองซื้อกิน
+  // ---------- ปศุสัตว์ (0.15): ของจากสัตว์ที่ชาวเมืองเลี้ยงเอง ขายในตลาดเป็นอาหาร ----------
+  //  ใส่ใน D.crops เพื่อใช้ชื่อ/ราคาร่วมกัน แต่ไม่อยู่ใน D.cropIds/D.foodIds: ผู้เล่นปลูก เก็บเข้าโกดัง
+  //  ส่งคำสั่งซื้อ หรือรัฐรับซื้อไม่ได้ → ไม่เข้าโกดังผู้เล่นเลย ระบบกันโกงบน Supabase ไม่ต้องแก้
+  D.goodIds = ['egg', 'pork', 'fish', 'milk'];
+  Object.assign(D.crops, {
+    egg:  { name: 'ไข่ไก่',  price: 3, level: 4, good: true, animal: 'chicken' },
+    pork: { name: 'เนื้อหมู', price: 8, level: 5, good: true, animal: 'pig' },
+    fish: { name: 'ปลา',    price: 5, level: 6, good: true, animal: 'fish' },
+    milk: { name: 'นมสด',   price: 4, level: 7, good: true, animal: 'cow' },
+  });
+  // สัตว์: ชาวเมืองที่ว่างงานมาเลี้ยงเองในโซนปศุสัตว์ คนละ 1 คอก (pen) ผลิตทุกวัน
+  D.animals = {
+    chicken: { name: 'ไก่', pen: 'เล้าไก่', good: 'egg',  level: 4, unit: 'ฟอง', job: 'คนเลี้ยงไก่' },
+    pig:     { name: 'หมู', pen: 'คอกหมู', good: 'pork', level: 5, unit: 'ชิ้น', job: 'คนเลี้ยงหมู' },
+    fish:    { name: 'ปลา', pen: 'บ่อปลา', good: 'fish', level: 6, unit: 'ตัว', job: 'คนเลี้ยงปลา' },
+    cow:     { name: 'วัว', pen: 'คอกวัว', good: 'milk', level: 7, unit: 'ขวด', job: 'คนเลี้ยงวัว' },
+  };
+  D.animalIds = Object.keys(D.animals);
   D.YIELD = 2;
   D.FREE_CROP = 'wheat';
 
@@ -121,7 +139,8 @@ window.FC = window.FC || {};
   D.barn = { startCap: 50, step: 25, basePrice: 100, growth: 1.6 };
   D.orders = { slots: 3, refillSec: 20, coinBonus: 1.5, xpBonus: 1.5 };
   D.treeRemoveCost = 10;
-  D.removeCost = { tree: 10, bush: 5, rock: 15, flowers: 0, bench: 0, hedge: 0, plot: 0, priceboard: 0, coop: 0, mill: 0, clinic: 0, hospital: 0, watertower: 0, waterplant: 0, policebox: 0, police: 0, firestation: 0, trashbank: 0, recycle: 0, trash: 3, school: 0, college: 0, playground: 0, park: 0, temple: 0, football: 0, textile: 0 };
+  D.removeCost = { tree: 10, bush: 5, rock: 15, flowers: 0, bench: 0, hedge: 0, plot: 0, priceboard: 0, coop: 0, mill: 0, clinic: 0, hospital: 0, watertower: 0, waterplant: 0, policebox: 0, police: 0, firestation: 0, trashbank: 0, recycle: 0, trash: 3, school: 0, college: 0, playground: 0, park: 0, temple: 0, football: 0, textile: 0, field: 0, house: 0, well: 0, pen: 0 };
+  // (0.14) house: 0 = รื้อได้ฟรีเฉพาะบ้านร้าง · บ้านที่มีคนอยู่ ที่นาที่มีเจ้าของ โรงสี โรงทอผ้า ต้องเวนคืน (D.expro)
 
   // ---------- ชาวนา (ชาวเมืองปลูกเอง) ----------
   //   ตัวเลขเศรษฐกิจละเอียด (ผลผลิต ราคา นิสัย) อยู่ใน js/econ.js → E.CFG
@@ -149,6 +168,7 @@ window.FC = window.FC || {};
     trashbank: { slots: 1, name: 'พนักงานธนาคารขยะ', place: 'ธนาคารขยะ' },
     recycle: { slots: 4, name: 'พนักงานคัดแยกขยะ', place: 'โรงคัดแยกขยะ' },
     school: { slots: 3, name: 'ครู', place: 'โรงเรียน' },
+    shop: { slots: 2, name: 'คนขายของ', place: 'ร้านในตึกแถว' }, // (0.15) ร้านชั้นล่างของตึกแถว ใช้ G.jobOf(o)
     college: { slots: 4, name: 'อาจารย์', place: 'วิทยาลัย' },
     textile: { slots: 4, name: 'ช่างทอผ้า', place: 'โรงทอผ้า' },
   };
@@ -217,6 +237,28 @@ window.FC = window.FC || {};
   };
   D.water = { plantNear: 3 }; // โรงผลิตน้ำประปาต้องอยู่ห่างบึงน้ำไม่เกินกี่ช่อง
 
+  // ---------- ย้าย รื้อ เวนคืน (0.14) ----------
+  //   ของรัฐ (อาคารบริการ ชุมชน ของแต่ง แปลงปลูก ถนน): ย้าย/รื้อได้ทันที ไม่เสียเงิน ไม่ได้เงินคืน
+  //   ของประชาชน (บ้าน ที่นาที่มีเจ้าของ โรงสี โรงทอผ้า): ต้องเวนคืน จ่ายค่าทดแทนตามที่เจ้าของขอ (แต่ละคนขอไม่เท่ากัน)
+  D.expro = {
+    house: [0, 150, 260, 380], // ค่าทดแทนบ้านตามเลเวล
+    perPerson: 25,             // + ต่อคนที่อยู่ในบ้าน
+    plot: 50,                  // ที่นา 1 แปลง (+ ค่าพืชที่ปลูกอยู่)
+    pen: 80,                   // คอกสัตว์ 1 คอก (0.15)
+    mill: 600, textile: 750,   // โรงงานของนักลงทุน
+    stayDay: 0.01, stayMax: 0.4, // อยู่มานาน ผูกพัน ขอเพิ่มวันละ 1% ไม่เกิน 40%
+    trait: { careful: 1.25, thinker: 1.1, follower: 1, bold: 0.95 }, // นิสัยเจ้าของ
+    unhappy: 1.2,              // ชาวเมืองไม่พอใจรัฐอยู่ (ความสุขต่ำกว่าระดับบ่น) ขอแพงขึ้น
+    building: 0.6,             // ยังสร้างไม่เสร็จ
+    loss: 0.8,                 // ชาวนาที่กำลังขาดทุน ยอมง่าย
+    big: 1.1,                  // ที่นาแปลงใหญ่ ได้ผลผลิตดี
+    haggleCut: 0.2,            // ต่อรองขอลด 20% (ได้ครั้งเดียวต่อที่)
+    haggleOk: { bold: 0.6, follower: 0.5, thinker: 0.4, careful: 0.25, investor: 0.35 }, // โอกาสยอม
+    days: 3,                   // ชาวเมืองจำเรื่องเวนคืนกี่วัน
+    penalty: { fair: 10, haggle: 20, angry: 8 }, // คะแนนที่อยู่อาศัยลด ต่อครั้ง: จ่ายตามที่ขอ / ต่อรองสำเร็จ / ต่อรองแล้วเขาไม่ยอม
+  };
+  D.fixedState = ['barn', 'silo', 'board', 'hall', 'market']; // ย้ายได้แต่รื้อไม่ได้ (หัวใจของเมืองและฟาร์ม)
+
   // ---------- ความปลอดภัย (0.11): ขโมยขึ้นบ้าน ไฟไหม้ (ไม่มีใครบาดเจ็บ) ----------
   D.safety = {
     level: 3,             // เริ่มมีขโมย/ไฟไหม้ตั้งแต่เลเวลนี้ (พร้อมป้อมตำรวจและ อปพร.)
@@ -262,6 +304,36 @@ window.FC = window.FC || {};
             desc: 'นักลงทุนจะมาเปิดโรงสีเองเมื่อมีคนว่างงาน (ใช้ที่ 2×2 ช่อง ถนนต้องไปถึง) จ้างงาน 4 คน รับซื้อผลผลิตส่วนเกินจากชาวนา แต่มีควัน อย่าวางติดบ้าน · เลเวล 8 มีโรงทอผ้าด้วย (ต้องการที่ 2×2 อีกแห่ง)' },
     farm: { name: 'โซนเกษตรกรรม', short: 'เกษตรกรรม', color: '#5fae3a', level: 2,
             desc: 'คนว่างงานจะมาบุกเบิกที่นาเองเมื่อทำนาแล้วคุ้ม (ถนนต้องไปถึง) ที่นาติดกัน 4 แปลงขึ้นไปเป็นแปลงใหญ่ ได้ผลผลิตเพิ่ม' },
+    // (0.15)
+    live: { name: 'โซนปศุสัตว์', short: 'ปศุสัตว์', color: '#c08a4c', level: 4,
+            desc: 'คนว่างงานจะมาเลี้ยงสัตว์เอง (ไก่ หมู ปลา วัว ตามเลเวล) แล้วเอาไข่ เนื้อหมู ปลา นมสด ไปขายที่ตลาด อาหารหลากหลายขึ้น · ถนนต้องไปถึง (คอกติดกันต่อถึงถนนก็ได้)' },
+    com:  { name: 'โซนพาณิชยกรรม', short: 'พาณิชย์', color: '#e0524a', level: 5,
+            desc: 'ครอบครัวใหม่จะมาสร้างตึกแถวเอง ชั้นล่างเปิดร้าน ชั้นบนอยู่อาศัย (ความสุข 70 ขึ้นไป ต้องติดถนน) ร้านจ้างงาน 2 คน และบ้านที่อยู่ใกล้ร้านจะพอใจ' },
+  };
+  // (0.15) ตึกแถว = บ้าน (type 'house') ที่มี o.shop = ชนิดร้าน อยู่ในโซนพาณิชย์ ระบบบ้านทุกอย่างใช้ได้เหมือนเดิม
+  D.shops = {
+    level: 5,        // เท่ากับโซนพาณิชย์
+    perHomes: 4,     // ครอบครัวใหม่เลือกสร้างตึกแถวเมื่อร้านยังน้อยกว่า บ้าน ÷ เท่านี้ (หรือโซนบ้านเต็ม)
+    radius: 6,       // บ้านที่อยู่ห่างร้านไม่เกินกี่ช่อง นับว่า "มีร้านใกล้บ้าน"
+    expro: 1.3,      // เวนคืนตึกแถวแพงกว่าบ้านธรรมดา (เสียร้านด้วย)
+    bonus: 4,        // ความสุขเพิ่มสูงสุด (ทุกบ้านมีร้านใกล้ ๆ) ไม่มีร้านก็ไม่ลด
+    kinds: [
+      { id: 'rice', name: 'ร้านข้าวแกง', sign: 'ข้าวแกง', pal: 0 },
+      { id: 'grocery', name: 'ร้านชำ', sign: 'ร้านชำ', pal: 1 },
+      { id: 'coffee', name: 'ร้านกาแฟ', sign: 'กาแฟ', pal: 2 },
+      { id: 'barber', name: 'ร้านตัดผม', sign: 'ตัดผม', pal: 0 },
+      { id: 'pharmacy', name: 'ร้านขายยา', sign: 'ขายยา', pal: 1 },
+      { id: 'repair', name: 'ร้านซ่อมรถ', sign: 'ซ่อมรถ', pal: 2 },
+    ],
+  };
+  // (0.15) คอนโด: นักลงทุนสร้างในโซนบ้านเมื่อเลเวลสูงและที่อยู่ไม่พอ (ที่ 2×2 ติดถนน)
+  D.condo = {
+    level: 9,
+    cap: 12,         // อยู่ได้กี่คน
+    buildDays: 1,
+    gap: 2,          // สร้างหลังใหม่ห่างกันอย่างน้อยกี่วัน
+    price: 1500,     // ค่าเวนคืนพื้นฐาน + perPerson × คนที่อยู่
+    perPerson: 40,
   };
   D.treeRemoveXp = 2;
   D.levelGiftSeeds = 2;
