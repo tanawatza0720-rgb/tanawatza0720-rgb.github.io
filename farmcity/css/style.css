@@ -692,7 +692,7 @@ html.rot body {
   #panelBody { font-size: 14px; padding: 2px 2px 4px; }
   .card { padding: 6px 8px; border-width: 2px; border-radius: 12px; }
   .card.row { gap: 8px; margin-bottom: 6px; }
-  img.big { width: 38px; height: 38px; }
+  img.big { width: 46px; height: 46px; }
   .grow1 b { font-size: 14px; line-height: 1.3; }
   .grow1 small { font-size: 11.5px; line-height: 1.35; }
   .btn { font-size: 14px; padding: 6px 12px; border-radius: 12px; }
@@ -779,7 +779,7 @@ html.rot body {
 :where(html.rot) #panelBody { font-size: 14px; padding: 2px 2px 4px; }
 :where(html.rot) .card { padding: 6px 8px; border-width: 2px; border-radius: 12px; }
 :where(html.rot) .card.row { gap: 8px; margin-bottom: 6px; }
-:where(html.rot) img.big { width: 38px; height: 38px; }
+:where(html.rot) img.big { width: 46px; height: 46px; }
 :where(html.rot) .grow1 b { font-size: 14px; line-height: 1.3; }
 :where(html.rot) .grow1 small { font-size: 11.5px; line-height: 1.35; }
 :where(html.rot) .btn { font-size: 14px; padding: 6px 12px; border-radius: 12px; }

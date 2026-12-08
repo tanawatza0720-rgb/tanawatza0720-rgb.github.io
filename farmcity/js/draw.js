@@ -948,6 +948,8 @@
   R.FACES = FACES;
   R.ICONS = ICONS;
   R.drawIcon = function (ctx, id, size) {
+    const im = FC.ASSETS && FC.ASSETS.icon ? FC.ASSETS.icon(id) : null; // (0.17.5) ไอคอนจาก Canva
+    if (im) { ctx.drawImage(im, 0, 0, size, size); return; }
     const fn = ICONS[id];
     if (!fn) return;
     ctx.save();

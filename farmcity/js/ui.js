@@ -25,6 +25,8 @@
   // ---------------- เริ่มต้น ----------------
   UI.init = function () {
     R.iconIds().forEach((id) => {
+      const im = FC.ASSETS && FC.ASSETS.icon ? FC.ASSETS.icon(id) : null;
+      if (im) { ICON[id] = im.src; return; } // (0.17.5) ไฟล์ไอคอนจาก Canva ใช้ตรง ๆ คมกว่าวาดลงแคนวาส
       const c = document.createElement('canvas');
       c.width = c.height = 128;
       R.drawIcon(c.getContext('2d'), id, 128);

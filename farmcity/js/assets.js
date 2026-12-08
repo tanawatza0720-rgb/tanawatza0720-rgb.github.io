@@ -9,6 +9,15 @@
 
   A.get = (key) => A.map.get(key) || null;
 
+  // (0.17.5) ไอคอนวาดใหม่ด้วย Canva AI (assets/icons/ui/<id>.webp) ใช้แทนไอคอนที่วาดด้วยโค้ด
+  // เพิ่มไอคอนใหม่: วางไฟล์ชื่อเดียวกับ id ไอคอน แล้วเติมชื่อในรายการนี้ · เปลี่ยนภาพแล้วเพิ่มเลข ICON_V
+  const ICON_V = '1';
+  const ICON_IDS = ('bench clinic college coop field firestation flowers football gasplant hedge hospital hydro lock park ' +
+    'playground police policebox priceboard recycle road school solar temple trashbank tree turbine unroad waterplant ' +
+    'watertower well zone_com zone_erase zone_farm zone_ind zone_live zone_res').split(' ');
+  A.icons = new Map();
+  A.icon = (id) => A.icons.get(id) || null;
+
   // หน้ากากความทึบ (1 บิตต่อช่อง) → ตาราง 0/1 ใช้ตอนแตะ: แตะที่โปร่งใสจะทะลุไปของข้างหลัง
   function unpackMask(b64, mg, cell) {
     try {
@@ -23,7 +32,7 @@
     const man = window.FC_SPRITES;
     if (!man || !man.items) { done(); return; }
     const keys = Object.keys(man.items);
-    A.total = keys.length;
+    A.total = keys.length + ICON_IDS.length;
     const scr = document.getElementById('loading');
     const bar = document.getElementById('loadFill');
     let finished = false;
@@ -55,6 +64,13 @@
       img.onerror = step;
       img.src = base + it.f + '?v=' + man.v;
     });
-    if (!keys.length) finish();
+    ICON_IDS.forEach((id) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => { A.icons.set(id, img); step(); };
+      img.onerror = step; // โหลดไม่ได้ก็ใช้ไอคอนที่วาดด้วยโค้ดแทน
+      img.src = 'assets/icons/ui/' + id + '.webp?v=' + ICON_V;
+    });
+    if (!keys.length && !ICON_IDS.length) finish();
   };
 })();
