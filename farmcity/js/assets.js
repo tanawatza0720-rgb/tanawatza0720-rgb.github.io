@@ -9,7 +9,7 @@
 
   A.get = (key) => A.map.get(key) || null;
 
-  // (0.17.5) ไอคอนวาดใหม่ด้วย Canva AI (assets/icons/ui/<id>.webp) ใช้แทนไอคอนที่วาดด้วยโค้ด
+  // (0.17.5–0.18.5) ไอคอนวาดใหม่ด้วย Canva AI / Gemini (assets/icons/ui/<id>.webp) ใช้แทนไอคอนที่วาดด้วยโค้ด · ครบ 104 รูปตั้งแต่ 0.18.5 (รูปวาดด้วยโค้ดยังอยู่ ใช้ตอนโหลดรูปไม่ได้)
   // เพิ่มไอคอนใหม่: วางไฟล์ชื่อเดียวกับ id ไอคอน แล้วเติมชื่อในรายการนี้ · เปลี่ยนภาพแล้วเพิ่มเลข ICON_V
   const ICON_V = '1';
   const ICON_IDS = ('bench clinic college coop field firestation flowers football gasplant hedge hospital hydro lock park ' +
@@ -22,7 +22,9 @@
     // (0.18.2–0.18.3) กลุ่ม D หน้าชาวเมือง: face0 จาก Canva · face1–7 จาก Gemini (เจ้าของเกมสั่งเอง)
     'face0 face1 face2 face3 face4 face5 face6 face7 ' +
     // (0.18.4) กลุ่ม E อารมณ์ + F บริการ/เหตุการณ์ (Gemini)
-    'happy okay sad angry health sick safety clean theft fire water power baby osm apor people trash sun').split(' ');
+    'happy okay sad angry health sick safety clean theft fire water power baby osm apor people trash sun ' +
+    // (0.18.5) กลุ่ม G ปุ่ม + H อาคาร (Gemini) → ครบทุกไอคอนในเกมแล้ว
+    'barn board shop market gear sound mute cloud device hall house lot plot mill textile shophouse condo rock').split(' ');
   A.iconIds = ICON_IDS;
   A.icons = new Map();
   A.icon = (id) => A.icons.get(id) || null;
