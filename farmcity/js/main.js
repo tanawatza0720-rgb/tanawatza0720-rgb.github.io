@@ -14,6 +14,10 @@
   const cam = (M.cam = { x: 0, y: 0, z: 1 });
   let hover = null;
   const pops = new Map();
+  // 0.17 จอหมุน (มือถือจับแนวตั้ง): แปลงจุดที่แตะบนจอจริงเป็นจุดบนจอเกม (js/app.js)
+  const APP = FC.APP || null;
+  const px = (e) => (APP ? APP.px(e) : px(e));
+  const py = (e) => (APP ? APP.py(e) : py(e));
 
   // ---------------- เสียง (สร้างจากโค้ด ไม่ต้องใช้ไฟล์) ----------------
   const A = (FC.A = {
@@ -78,7 +82,7 @@
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth; H = window.innerHeight;
+    W = APP ? APP.w : window.innerWidth; H = APP ? APP.h : window.innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
     fxc.width = cv.width; fxc.height = cv.height;
@@ -603,7 +607,7 @@
 
   cv.addEventListener('pointerdown', (e) => {
     A.unlock();
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    ptrs.set(e.pointerId, { x: px(e), y: py(e) });
     try { cv.setPointerCapture(e.pointerId); } catch (_) { /* */ }
     if (ptrs.size === 2) {
       // สองนิ้ว: ซูม + เลื่อนจอพร้อมกัน (จุดโลกใต้กึ่งกลางนิ้วตามนิ้วไป)
@@ -614,33 +618,33 @@
       return;
     }
     if (ptrs.size > 2) return;
-    hover = tileAt(e.clientX, e.clientY);
+    hover = tileAt(px(e), py(e));
     if (FC.UI.zoning && !FC.UI.zonePan) {
-      const tt = tileAt(e.clientX, e.clientY);
+      const tt = tileAt(px(e), py(e));
       drag = { mode: 'zone', a: tt, b: tt };
       return;
     }
     if (FC.UI.zoning) {
-      drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false, zonePan: true };
+      drag = { mode: 'pan', sx: px(e), sy: py(e), cx: cam.x, cy: cam.y, moved: false, zonePan: true };
       return;
     }
     if (FC.UI.placing || FC.UI.moving) {
-      drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false, place: true };
+      drag = { mode: 'pan', sx: px(e), sy: py(e), cx: cam.x, cy: cam.y, moved: false, place: true };
       return;
     }
-    const cb = bubbleAt(e.clientX, e.clientY);
+    const cb = bubbleAt(px(e), py(e));
     if (cb) {
-      drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false, bubble: cb };
+      drag = { mode: 'pan', sx: px(e), sy: py(e), cx: cam.x, cy: cam.y, moved: false, bubble: cb };
       return;
     }
-    const o = pick(e.clientX, e.clientY);
+    const o = pick(px(e), py(e));
     if (o && !o.villager && o.type === 'field' && G.fieldInfo(o).state === 'ready') {
       FC.UI.closeBubble();
       drag = { mode: 'harvest', warned: false };
       doHarvest(o, drag);
       return;
     }
-    drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false, target: o, tile: tileAt(e.clientX, e.clientY) };
+    drag = { mode: 'pan', sx: px(e), sy: py(e), cx: cam.x, cy: cam.y, moved: false, target: o, tile: tileAt(px(e), py(e)) };
     // กดค้าง (0.14): ของรัฐ = เริ่มย้าย · ของประชาชน = เปิดหน้าเวนคืน
     if (o && !o.villager && (G.movable(o) || G.privateOwned(o))) {
       const d = drag;
@@ -656,8 +660,8 @@
   });
 
   window.addEventListener('pointermove', (e) => {
-    if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (e.pointerType === 'mouse' || FC.UI.placing || FC.UI.moving) hover = tileAt(e.clientX, e.clientY);
+    if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: px(e), y: py(e) });
+    if (e.pointerType === 'mouse' || FC.UI.placing || FC.UI.moving) hover = tileAt(px(e), py(e));
     if (!drag) return;
     if (drag.mode === 'pinch') {
       if (ptrs.size >= 2) {
@@ -672,12 +676,12 @@
       return;
     }
     if (drag.mode === 'zone') {
-      const tt = tileAt(e.clientX, e.clientY);
+      const tt = tileAt(px(e), py(e));
       if (tt[0] !== drag.b[0] || tt[1] !== drag.b[1]) drag.b = tt;
       return;
     }
     if (drag.mode === 'pan') {
-      const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      const dx = px(e) - drag.sx, dy = py(e) - drag.sy;
       if (!drag.moved && Math.hypot(dx, dy) > 7) { drag.moved = true; clearTimeout(drag.lp); FC.UI.closeBubble(); }
       if (drag.moved) {
         cam.x = drag.cx - dx / cam.z;
@@ -686,7 +690,7 @@
       }
       return;
     }
-    const [tx, ty] = tileAt(e.clientX, e.clientY);
+    const [tx, ty] = tileAt(px(e), py(e));
     const o = G.objAt(tx, ty);
     if (!o || o.type !== 'field') return;
     if (drag.mode === 'harvest' && G.fieldInfo(o).state === 'ready') doHarvest(o, drag);
@@ -706,7 +710,7 @@
     }
     if (drag.mode === 'pan' && !drag.moved && had && e.type === 'pointerup') {
       if (drag.zonePan) { /* โหมดเลื่อนจอระหว่างวาดโซน */ }
-      else if (drag.place) { if (FC.UI.moving) FC.UI.tryMoveTo(tileAt(e.clientX, e.clientY)); else FC.UI.tryPlaceAt(tileAt(e.clientX, e.clientY)); }
+      else if (drag.place) { if (FC.UI.moving) FC.UI.tryMoveTo(tileAt(px(e), py(e))); else FC.UI.tryPlaceAt(tileAt(px(e), py(e))); }
       else if (drag.bubble) { FC.UI.closeBubble(); collect(drag.bubble); }
       else if (!drag.target && drag.tile && G.zoneAt(drag.tile[0], drag.tile[1])) { A.click(); FC.UI.openZoneTip(drag.tile[0], drag.tile[1], G.zoneAt(drag.tile[0], drag.tile[1])); }
       else handleTap(drag.target);
@@ -720,7 +724,7 @@
   cv.addEventListener('wheel', (e) => {
     e.preventDefault();
     FC.UI.closeBubble();
-    zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
+    zoomAt(px(e), py(e), Math.exp(-e.deltaY * 0.0015));
   }, { passive: false });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
 

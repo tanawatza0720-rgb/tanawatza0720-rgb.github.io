@@ -7,6 +7,8 @@
   const $ = (id) => document.getElementById(id);
   const ICON = {};
   const icon = (id) => ICON[id] || '';
+  // 0.17 กรอบปุ่มบนจอเกม (ตอนหมุนจอ getBoundingClientRect ให้พิกัดจอจริง ต้องแปลง)
+  const rectOf = (el) => (FC.APP ? FC.APP.rect(el) : el.getBoundingClientRect());
   const fmt = (n) => Math.floor(n).toLocaleString('en-US');
   const fmtTime = (s) => {
     s = Math.max(0, Math.ceil(s));
@@ -638,7 +640,7 @@
 
   UI.targetPos = function (name) {
     const el = name === 'barn' ? $('btnBarn') : name === 'xp' ? $('lvlStar') : name === 'market' ? $('btnMarket') : $('coinImg');
-    const r = el.getBoundingClientRect();
+    const r = rectOf(el);
     return [r.left + r.width / 2, r.top + r.height / 2];
   };
   UI.bump = function (name) {
@@ -690,7 +692,7 @@
     const [sx, sy] = FC.M.worldToScreen(bubble.ax, bubble.ay);
     const el = $('bubble');
     const w = el.offsetWidth, h = el.offsetHeight;
-    const x = Math.max(8 + w / 2, Math.min(window.innerWidth - 8 - w / 2, sx));
+    const x = Math.max(8 + w / 2, Math.min((FC.APP ? FC.APP.w : window.innerWidth) - 8 - w / 2, sx));
     const y = Math.max(h + 70, sy);
     el.style.left = x + 'px';
     el.style.top = y + 'px';
@@ -1119,7 +1121,7 @@
     body.innerHTML = h;
     body.querySelectorAll('[data-sell]').forEach((b) => {
       b.onclick = () => {
-        const r = b.getBoundingClientRect();
+        const r = rectOf(b);
         const gain = G.sell(b.dataset.sell, +b.dataset.q);
         if (gain) {
           FC.A.coin();
@@ -1157,7 +1159,7 @@
     updateCountdowns();
     body.querySelectorAll('[data-fill]').forEach((b) => {
       b.onclick = () => {
-        const r = b.getBoundingClientRect();
+        const r = rectOf(b);
         const bx = r.left + r.width / 2, by = r.top + r.height / 2;
         const o = G.fulfill(+b.dataset.fill);
         if (!o) return;

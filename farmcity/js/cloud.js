@@ -171,6 +171,9 @@
   }
   C.backupLocal = (why) => backup('local-' + (why || 'manual'), ls.get(SAVE()));
   C.signedIn = () => !!(sess && sess.uid);
+  C.account = () => (sess && sess.uid ? { name: sess.name || '', email: sess.email || '' } : null); // (0.17) ใช้ที่หน้าแรก
+  C.hasSession = () => !!sess; // (0.17) เพิ่งกลับจากหน้า Google: มี token แล้วแต่ยังไม่รู้ชื่อ
+  C.ready = () => bootP || Promise.resolve(); // (0.17) หน้าแรกรอผลนี้แล้ววาดใหม่ (ชื่อบัญชี)
   C.state = () => state;
 
   // ---------------- คุยกับ Supabase ----------------
@@ -509,6 +512,7 @@
     }
     return ICONS[id] || '';
   }
+  C.iconURL = (id) => iconURL(id);
   function ago(ms) {
     if (!ms) return '-';
     const s = Math.max(0, (Date.now() - ms) / 1000);

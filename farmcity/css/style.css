@@ -15,6 +15,14 @@
   --yellow-d: #d59a17;
   --red: #ef5b4c;
   --red-d: #b8392c;
+  /* 0.17 ขอบจอปลอดภัย + ขนาดจอเกม (ตอนหมุนจอ ด้านต่าง ๆ สลับกัน · js/app.js ตั้ง --appW --appH --vpW เป็น px) */
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --appW: 100vw;
+  --appH: 100vh;
+  --vpW: 100vw;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -35,8 +43,8 @@ canvas#fx { position: fixed; inset: 0; pointer-events: none; z-index: 70; }
 /* ---------- HUD ---------- */
 #hud {
   position: fixed; z-index: 47;
-  top: calc(12px + env(safe-area-inset-top, 0px));
-  left: calc(14px + env(safe-area-inset-left, 0px)); right: calc(14px + env(safe-area-inset-right, 0px));
+  top: calc(12px + var(--sat));
+  left: calc(14px + var(--sal)); right: calc(14px + var(--sar));
   display: flex; justify-content: space-between; align-items: flex-start;
   pointer-events: none;
 }
@@ -70,7 +78,7 @@ canvas#fx { position: fixed; inset: 0; pointer-events: none; z-index: 70; }
 /* แถบเมือง: ความสุข / ประชากร / วัน */
 #town {
   position: fixed; z-index: 47; cursor: pointer; font-family: inherit; color: var(--ink);
-  top: calc(66px + env(safe-area-inset-top, 0px)); left: calc(14px + env(safe-area-inset-left, 0px));
+  top: calc(66px + var(--sat)); left: calc(14px + var(--sal));
   height: 40px; padding: 0 12px 0 4px; gap: 4px; font-size: 16px; font-weight: 600;
 }
 #town img { width: 30px; height: 30px; }
@@ -83,7 +91,7 @@ canvas#fx { position: fixed; inset: 0; pointer-events: none; z-index: 70; }
 #dayFill { display: block; height: 100%; width: 0; background: #f2b33d; }
 
 /* ---------- ปุ่มล่าง ---------- */
-#dock { position: fixed; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 10px; z-index: 30; }
+#dock { position: fixed; right: calc(14px + var(--sar)); bottom: calc(16px + var(--sab)); display: flex; gap: 10px; z-index: 30; }
 .dockbtn {
   position: relative; width: 78px; height: 82px; padding: 4px; cursor: pointer;
   background: var(--cream); border: 3px solid var(--wood-d); border-radius: 20px;
@@ -102,7 +110,7 @@ canvas#fx { position: fixed; inset: 0; pointer-events: none; z-index: 70; }
 }
 @keyframes wiggle { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-12deg); } 92% { transform: rotate(12deg); } }
 #btnSettings {
-  position: fixed; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 52px; height: 52px; padding: 7px; z-index: 30;
+  position: fixed; left: calc(14px + var(--sal)); bottom: calc(16px + var(--sab)); width: 52px; height: 52px; padding: 7px; z-index: 30;
   border-radius: 50%; border: 3px solid var(--wood-d); background: var(--cream);
   box-shadow: 0 4px 0 var(--wood-d); cursor: pointer;
 }
@@ -170,12 +178,12 @@ img.face.md { width: 44px; height: 44px; }
 #toast {
   position: fixed; bottom: 118px; left: 50%; z-index: 80; transform: translate(-50%, 16px);
   background: #fff; border: 3px solid var(--wood); border-radius: 16px; box-shadow: 0 4px 0 var(--wood-d);
-  padding: 8px 18px; font-size: 15px; max-width: 90vw; text-align: center;
+  padding: 8px 18px; font-size: 15px; max-width: calc(var(--appW) * .9); text-align: center;
   opacity: 0; pointer-events: none; transition: opacity .22s, transform .22s;
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast.warn { background: #fff0ec; border-color: var(--red); box-shadow: 0 4px 0 var(--red-d); }
-#toast.top { bottom: auto; top: calc(10px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -16px); z-index: 120; }
+#toast.top { bottom: auto; top: calc(10px + var(--sat)); transform: translate(-50%, -16px); z-index: 120; }
 #toast.top.show { transform: translate(-50%, 0); }
 
 #placeBar {
@@ -189,12 +197,11 @@ img.face.md { width: 44px; height: 44px; }
 #overlay {
   position: fixed; inset: 0; z-index: 45; background: rgba(45, 30, 12, .45);
   display: flex; align-items: center; justify-content: center;
-  padding: calc(126px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: calc(126px + var(--sat)) 16px calc(16px + var(--sab));
   animation: fade .2s;
 }
 #panel {
-  position: relative; width: min(580px, 100%); max-height: calc(100vh - 150px);
-  max-height: calc(100dvh - 150px);
+  position: relative; width: min(580px, 100%); max-height: calc(var(--appH) - 150px);
   background: var(--cream); border: 6px solid var(--wood); border-radius: 26px;
   box-shadow: 0 8px 0 var(--wood-d), 0 24px 50px rgba(0, 0, 0, .25);
   padding: 40px 16px 16px; display: flex; flex-direction: column;
@@ -342,33 +349,33 @@ img.face.big { width: 66px; height: 66px; }
 .unl small { color: var(--green-d); }
 
 @media (max-width: 520px) {
-  #town { top: calc(62px + env(safe-area-inset-top, 0px)); height: 36px; font-size: 14px; }
-  #town img { width: 26px; height: 26px; }
-  .daybar { width: 44px; }
-  .stats b, .mkhead b { font-size: 16px; }
-  .mood img { width: 48px; height: 48px; }
-  .moodnum { font-size: 26px; }
-  .orders { grid-template-columns: 1fr; gap: 8px; }
-  .order {
+  :where(html:not(.rot)) #town { top: calc(62px + var(--sat)); height: 36px; font-size: 14px; }
+  :where(html:not(.rot)) #town img { width: 26px; height: 26px; }
+  :where(html:not(.rot)) .daybar { width: 44px; }
+  :where(html:not(.rot)) .stats b, :where(html:not(.rot)) .mkhead b { font-size: 16px; }
+  :where(html:not(.rot)) .mood img { width: 48px; height: 48px; }
+  :where(html:not(.rot)) .moodnum { font-size: 26px; }
+  :where(html:not(.rot)) .orders { grid-template-columns: 1fr; gap: 8px; }
+  :where(html:not(.rot)) .order {
     display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 10px;
     grid-template-areas: "who reward" "needs act";
   }
-  .order .who { grid-area: who; }
-  .order .needs { grid-area: needs; justify-content: flex-start; }
-  .order .reward { grid-area: reward; gap: 10px; }
-  .order .oact { grid-area: act; flex-direction: column; align-items: stretch; }
-  .order.wait { display: flex; min-height: 96px; flex-direction: row; }
-  #toast { bottom: 104px; }
-  .dockbtn { width: 62px; height: 66px; font-size: 11px; border-radius: 16px; }
-  .dockbtn img { width: 36px; height: 36px; }
-  #dock { gap: 8px; right: 10px; }
-  .xpbar { width: 86px; }
-  #coinText { font-size: 18px; }
-  #panel { padding: 36px 12px 12px; }
-  .ribbon { font-size: 17px; padding: 6px 20px; }
-  .seed { width: 54px; height: 54px; }
-  .seed img { width: 38px; height: 38px; }
-  .seeds { gap: 8px; }
+  :where(html:not(.rot)) .order .who { grid-area: who; }
+  :where(html:not(.rot)) .order .needs { grid-area: needs; justify-content: flex-start; }
+  :where(html:not(.rot)) .order .reward { grid-area: reward; gap: 10px; }
+  :where(html:not(.rot)) .order .oact { grid-area: act; flex-direction: column; align-items: stretch; }
+  :where(html:not(.rot)) .order.wait { display: flex; min-height: 96px; flex-direction: row; }
+  :where(html:not(.rot)) #toast { bottom: 104px; }
+  :where(html:not(.rot)) .dockbtn { width: 62px; height: 66px; font-size: 11px; border-radius: 16px; }
+  :where(html:not(.rot)) .dockbtn img { width: 36px; height: 36px; }
+  :where(html:not(.rot)) #dock { gap: 8px; right: 10px; }
+  :where(html:not(.rot)) .xpbar { width: 86px; }
+  :where(html:not(.rot)) #coinText { font-size: 18px; }
+  :where(html:not(.rot)) #panel { padding: 36px 12px 12px; }
+  :where(html:not(.rot)) .ribbon { font-size: 17px; padding: 6px 20px; }
+  :where(html:not(.rot)) .seed { width: 54px; height: 54px; }
+  :where(html:not(.rot)) .seed img { width: 38px; height: 38px; }
+  :where(html:not(.rot)) .seeds { gap: 8px; }
 }
 
 /* ---------- หน้าโหลดภาพ ---------- */
@@ -380,18 +387,25 @@ img.face.big { width: 66px; height: 66px; }
 #loading.hide { opacity: 0; pointer-events: none; }
 .load-box { text-align: center; color: #fff; font-family: Mitr, sans-serif; }
 .load-title { font-size: 42px; font-weight: 600; letter-spacing: 1px; text-shadow: 0 4px 0 #1d6aa8, 0 6px 14px rgba(0,0,0,.25); margin-bottom: 18px; }
-.load-bar { width: min(260px, 70vw); height: 18px; margin: 0 auto; border-radius: 999px; background: rgba(255,255,255,.3); border: 3px solid #fff; overflow: hidden; }
+.load-bar { width: min(260px, calc(var(--appW) * .7)); height: 18px; margin: 0 auto; border-radius: 999px; background: rgba(255,255,255,.3); border: 3px solid #fff; overflow: hidden; }
 #loadFill { width: 0; height: 100%; background: linear-gradient(#9be05a, #5cb82e); border-radius: 999px; transition: width .2s; }
 .load-text { margin-top: 12px; font-size: 15px; opacity: .9; }
 
 /* ---------- มือถือแนวนอน (จอเตี้ย): หน้าต่างอยู่ช่องกลาง ไม่ทับแถบด้านบน และสูงขึ้น ---------- */
 @media (max-height: 500px) and (orientation: landscape) {
   #overlay {
-    padding: calc(22px + env(safe-area-inset-top, 0px)) calc(150px + env(safe-area-inset-right, 0px))
-      calc(10px + env(safe-area-inset-bottom, 0px)) calc(240px + env(safe-area-inset-left, 0px));
+    padding: calc(22px + var(--sat)) calc(150px + var(--sar))
+      calc(10px + var(--sab)) calc(240px + var(--sal));
   }
-  #panel { max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); padding-top: 34px; }
+  #panel { max-height: calc(var(--appH) - 40px); padding-top: 34px; }
 }
+/* 0.17 หมุนจอ (มือถือจับแนวตั้ง) = มือถือแนวนอน */
+  :where(html.rot) #overlay {
+    padding: calc(22px + var(--sat)) calc(150px + var(--sar))
+      calc(10px + var(--sab)) calc(240px + var(--sal));
+  }
+  :where(html.rot) #panel { max-height: calc(var(--appH) - 40px); padding-top: 34px; }
+
 
 /* ---------- ตลาดลอยตัว ชาวนา นโยบายรัฐ (0.6) ---------- */
 .mkhead div.hot { border-color: #f0a090; background: #fff3ef; }
@@ -436,11 +450,11 @@ img.mini2 { width: 28px; height: 28px; }
 .lvtag.ok { background: var(--green); }
 .center { text-align: center; }
 @media (max-width: 420px) {
-  .prow { grid-template-columns: 36px minmax(54px, 1fr) 56px 56px; padding: 6px 8px; gap: 2px 6px; }
-  .prow > img { width: 34px; height: 34px; }
-  .pnow b { font-size: 19px; }
-  .spark { width: 56px; }
-  .tab { font-size: 13px; }
+  :where(html:not(.rot)) .prow { grid-template-columns: 36px minmax(54px, 1fr) 56px 56px; padding: 6px 8px; gap: 2px 6px; }
+  :where(html:not(.rot)) .prow > img { width: 34px; height: 34px; }
+  :where(html:not(.rot)) .pnow b { font-size: 19px; }
+  :where(html:not(.rot)) .spark { width: 56px; }
+  :where(html:not(.rot)) .tab { font-size: 13px; }
 }
 .hint.warnline { color: #b8642c; background: #fff4e4; border-radius: 10px; padding: 6px 10px; margin: 0 0 10px; }
 .mkhead b small { font-size: 12px; color: var(--soft); font-weight: 400; }
@@ -464,7 +478,7 @@ img.mini2 { width: 28px; height: 28px; }
 /* ผังเมือง */
 #placeBar.zone { gap: 8px; }
 .sub small.soft { font-weight: 400; font-size: 12px; color: var(--soft); margin-left: 6px; }
-#placeBar.zone { white-space: normal; width: calc(100vw - 24px); max-width: 560px; font-size: 13px; line-height: 1.35; padding: 8px 8px 8px 14px; }
+#placeBar.zone { white-space: normal; width: calc(var(--appW) - 24px); max-width: 560px; font-size: 13px; line-height: 1.35; padding: 8px 8px 8px 14px; }
 #placeBar.zone #placeText { flex: 1; min-width: 0; }
 #placeBar.zone .btn { white-space: nowrap; flex: none; }
 .trait { white-space: nowrap; display: inline-block; }
@@ -483,9 +497,9 @@ img.mini2 { width: 28px; height: 28px; }
 .acct small.cst.bad { color: #c0602a; }
 .acct-btns { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 @media (max-width: 520px) {
-  .acct > .btn, .acct > .acct-btns { flex: 1 1 100%; }
-  .acct-btns { flex-direction: row; }
-  .acct-btns .btn { flex: 1; }
+  :where(html:not(.rot)) .acct > .btn, :where(html:not(.rot)) .acct > .acct-btns { flex: 1 1 100%; }
+  :where(html:not(.rot)) .acct-btns { flex-direction: row; }
+  :where(html:not(.rot)) .acct-btns .btn { flex: 1; }
 }
 .hint.acct-hint { margin: -4px 0 10px; }
 .cchoice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -498,11 +512,11 @@ img.mini2 { width: 28px; height: 28px; }
 .copt .cstats { font-size: 14px; line-height: 1.6; }
 .copt small { color: var(--soft); font-size: 12px; }
 .copt .btn { margin-top: 6px; width: 100%; }
-@media (max-width: 420px) { .cchoice { gap: 8px; } .copt { padding: 8px 6px; } .copt .cstats { font-size: 13px; } }
+@media (max-width: 420px) { :where(html:not(.rot)) .cchoice { gap: 8px; } :where(html:not(.rot)) .copt { padding: 8px 6px; } :where(html:not(.rot)) .copt .cstats { font-size: 13px; } }
 /* หน้าคั่นก่อนเริ่มเกม: รอเซฟจากคลาวด์ / เลือกเมือง (สีเดียวกับหน้าโหลด) */
 #gate {
   position: fixed; inset: 0; z-index: 101; display: flex; align-items: center; justify-content: center;
-  padding: calc(40px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: calc(40px + var(--sat)) 14px calc(14px + var(--sab));
   background: radial-gradient(circle at 50% 40%, #6cc4f2, #2b88cf 70%); overflow-y: auto;
   transition: opacity .4s; color: var(--ink);
 }
@@ -559,3 +573,88 @@ small.quote { font-style: italic; color: var(--ink, #4a3a2a); }
 #dayIcon.moon { background: transparent; box-shadow: inset -3.5px -1px 0 0 #f3e7a2; transform: rotate(-20deg); }
 .daybox.night #dayFill { background: #6f86c9; }
 .daybox.night .daybar { background: #c9d2ea; }
+
+/* ---------- 0.17 บังคับแนวนอนบนมือถือ: จับแนวตั้ง → หมุนทั้งเกมตามเข็มนาฬิกา (js/app.js) ---------- */
+html.rot, html.rot body { overflow: hidden; }
+html.rot body {
+  position: fixed; top: 0; left: 0; margin: 0;
+  width: var(--appW); height: var(--appH);
+  transform-origin: 0 0; transform: translateX(var(--vpW)) rotate(90deg);
+}
+
+/* ---------- 0.17 หน้าแรก: เข้าสู่ระบบ / เล่นเลย / ติดตั้งแอป (js/title.js) ---------- */
+#title {
+  position: fixed; inset: 0; z-index: 102; overflow: hidden; color: #fff;
+  background: radial-gradient(circle at 50% 35%, #7fd0f7, #2b88cf 72%);
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal));
+  transition: opacity .4s;
+}
+#title.hide { opacity: 0; pointer-events: none; }
+#title .t-cloud { position: absolute; background: rgba(255,255,255,.55); border-radius: 999px; filter: blur(1px); }
+#title .t-cloud::before, #title .t-cloud::after { content: ''; position: absolute; background: inherit; border-radius: 50%; }
+#title .t-cloud::before { width: 55%; height: 160%; left: 14%; top: -80%; }
+#title .t-cloud::after { width: 40%; height: 130%; left: 48%; top: -55%; }
+#title .t-hill {
+  position: absolute; left: -20%; right: -20%; bottom: -55%; height: 80%; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 20%, #8fd94f, #5cb82e 60%, #4c9a1c);
+}
+.t-wrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(940px, 100%); }
+.t-brand { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.t-logo { font-size: clamp(40px, 9vmin, 64px); font-weight: 600; line-height: 1; letter-spacing: 1px; text-shadow: 0 4px 0 #1d6aa8, 0 8px 18px rgba(0,0,0,.25); }
+.t-sub { font-size: 18px; margin-top: 6px; text-shadow: 0 2px 0 #1d6aa8; }
+.t-scene { display: flex; align-items: flex-end; justify-content: center; margin-top: 8px; height: 118px; }
+.t-scene img { height: 100%; width: auto; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(0,0,0,.18)); }
+.t-scene img.s { height: 66%; margin: 0 -6px; }
+.t-card {
+  position: relative; width: min(380px, 100%); color: var(--ink); text-align: center;
+  background: var(--cream); border: 6px solid var(--wood); border-radius: 26px;
+  box-shadow: 0 8px 0 var(--wood-d), 0 24px 50px rgba(0,0,0,.25);
+  padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 10px;
+  animation: popin .3s cubic-bezier(.3, 1.5, .6, 1);
+}
+.t-card .btn { width: 100%; }
+.t-card .btn.big { font-size: 20px; padding: 12px 16px; }
+.t-hello { display: flex; align-items: center; gap: 10px; text-align: left; background: #fff; border: 3px solid var(--line); border-radius: 16px; padding: 8px 10px; }
+.t-hello img { width: 40px; height: 40px; flex: none; }
+.t-hello b { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.t-hello small { display: block; font-size: 12px; color: var(--green-d); }
+.t-note { margin: 0; font-size: 12.5px; color: var(--soft); line-height: 1.45; }
+.t-link { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: #2b78b8; text-decoration: underline; cursor: pointer; }
+.btn.gbtn { background: #fff; color: #2f3a45; border: 2px solid #d6dbe1; box-shadow: 0 4px 0 #b9bcc1; gap: 10px; }
+.btn.gbtn img { width: 28px; height: 28px; }
+.t-card .btn.big { margin-top: 0; }
+.t-or { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--soft); }
+.t-or::before, .t-or::after { content: ''; flex: 1; height: 2px; background: var(--line); border-radius: 2px; }
+.t-install {
+  position: absolute; left: calc(14px + var(--sal)); bottom: calc(14px + var(--sab)); z-index: 2;
+  display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer;
+  color: #fff; background: rgba(20, 70, 120, .55); border: 2px solid rgba(255,255,255,.85); border-radius: 999px; padding: 7px 16px 7px 10px;
+  box-shadow: 0 3px 0 rgba(0,0,0,.18);
+}
+.t-install svg { width: 22px; height: 22px; }
+.t-install:active { transform: translateY(2px); box-shadow: none; }
+.t-ver { position: absolute; right: calc(14px + var(--sar)); bottom: calc(12px + var(--sab)); font-size: 12px; opacity: .85; z-index: 2; }
+/* วิธีติดตั้ง (ไอโฟน / เบราว์เซอร์ที่ไม่มีปุ่มติดตั้งให้กด) */
+.t-howto { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(20, 40, 70, .55); padding: 14px; animation: fade .2s; }
+.t-howto .t-card { width: min(440px, 100%); text-align: left; max-height: 100%; overflow-y: auto; }
+.t-howto h3 { margin: 0; font-size: 19px; text-align: center; }
+.t-howto ol { margin: 0; padding-left: 22px; line-height: 1.55; font-size: 15px; }
+.t-howto li { margin-bottom: 4px; }
+.t-howto .ico { display: inline-flex; vertical-align: -5px; width: 22px; height: 22px; background: #fff; border: 2px solid var(--line); border-radius: 6px; align-items: center; justify-content: center; }
+.t-howto .ico svg { width: 15px; height: 15px; }
+/* จอแนวนอน (รวมตอนหมุนจอ): โลโก้ซ้าย กล่องเข้าเกมขวา */
+@media (orientation: landscape) {
+  .t-wrap { flex-direction: row; justify-content: center; gap: clamp(18px, 5vw, 60px); }
+}
+:where(html.rot) .t-wrap { flex-direction: row; justify-content: center; gap: 36px; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .t-scene { height: 96px; }
+  .t-card { padding: 12px 14px 10px; gap: 8px; }
+  .t-card .btn.big { font-size: 18px; padding: 10px 14px; }
+}
+:where(html.rot) .t-scene { height: 96px; }
+:where(html.rot) .t-card { padding: 12px 14px 10px; gap: 8px; }
+:where(html.rot) .t-card .btn.big { font-size: 18px; padding: 10px 14px; }
+:where(html.rot) .t-logo { font-size: 48px; }
+@media (max-height: 380px) { .t-scene { display: none; } }
