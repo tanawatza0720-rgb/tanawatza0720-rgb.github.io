@@ -1289,7 +1289,7 @@
         `<div class="oact"><button class="btn green" data-fill="${i}" ${can ? '' : 'disabled'}>ส่งของ</button><button class="btn ghost sm" data-trash="${i}">ทิ้ง</button></div>` +
         '</div>';
     });
-    h += `</div><p class="hint">ส่งแล้วหรือทิ้งไป จะมีคนมาสั่งใหม่ใน ${D.orders.refillSec} วินาที</p>`;
+    h += `</div><p class="hint">ส่งแล้วหรือทิ้งไป จะมีคนมาสั่งใหม่ในราว ${Math.round(D.orders.refillMin / 60)}–${Math.round(D.orders.refillMax / 60)} นาที</p>`;
     body.innerHTML = h;
     updateCountdowns();
     body.querySelectorAll('[data-fill]').forEach((b) => {

@@ -7,7 +7,7 @@ window.FC = window.FC || {};
 (function () {
   const D = {};
 
-  D.VERSION = '0.23.0';
+  D.VERSION = '0.23.1';
   D.SAVE_KEY = 'farmcity_save_v4';
   D.OLD_SAVE_KEY = 'farmcity_save_v3'; // เซฟจากเวอร์ชัน 0.4 (เกาะเล็ก) จะถูกย้ายมาเกาะใหม่ให้อัตโนมัติ
 
@@ -118,7 +118,7 @@ window.FC = window.FC || {};
   // ---------- ร้านค้า ----------
   // ราคาชิ้นถัดไป = basePrice × growth^(จำนวนที่ซื้อไปแล้ว)
   D.shop = [
-    { id: 'field',   cat: 'ฟาร์ม',  name: 'แปลงปลูก',       desc: 'ที่ดินสำหรับปลูกพืช · ฟาร์มของรัฐมีได้สูงสุด 12 แปลง', basePrice: 40, growth: 1.35, level: 1, max: 12, unit: 'แปลง' }, // (0.23) จำกัด 12 แปลง กันปั๊มเงิน (เซฟเก่าที่มีเกินไม่ลบ แต่ซื้อเพิ่มไม่ได้)
+    { id: 'field',   cat: 'ฟาร์ม',  name: 'แปลงปลูก',       desc: 'ที่ดินสำหรับปลูกพืช · ฟาร์มของรัฐมีได้สูงสุด 16 แปลง', basePrice: 40, growth: 1.35, level: 1, max: 16, unit: 'แปลง' }, // (0.23) จำกัดแปลง กันปั๊มเงิน · 0.23.1 เพิ่มเป็น 16 (คู่กับคำสั่งซื้อมาช้าลง) · เซฟเก่าที่มีเกินไม่ลบ แต่ซื้อเพิ่มไม่ได้
     { id: 'coop',    cat: 'ฟาร์ม',  name: 'สหกรณ์การเกษตร',  desc: 'ชาวนาได้ผลผลิต +25% ค่าเมล็ดถูกลงครึ่งหนึ่ง · ค่าดูแล 4/วัน', basePrice: 220, growth: 2, level: 4, max: 1 },
     { id: 'road',    cat: 'เมือง',  name: 'ถนน',            desc: 'วางต่อกันได้หลายช่อง',               basePrice: 5,  growth: 1.0,  level: 1 },
     { id: 'well',    cat: 'เมือง',  name: 'บ่อน้ำ',          desc: 'น้ำสะอาดพอใช้สำหรับ 8 คน',            basePrice: 80, growth: 1.3,  level: 2 },
@@ -154,7 +154,9 @@ window.FC = window.FC || {};
   ];
 
   D.barn = { startCap: 50, step: 25, basePrice: 100, growth: 1.6 };
-  D.orders = { slots: 3, refillSec: 20, coinBonus: 1.5, xpBonus: 0.5 }; // (0.19) xpBonus เดิม 1.5 · เงินคิดจากราคาตลาดตอนสั่ง (G.wholesale)
+  // (0.19) xpBonus เดิม 1.5 · เงินคิดจากราคาตลาดตอนสั่ง (G.wholesale)
+  // (0.23.1) ส่งแล้ว/ทิ้งแล้ว คนใหม่มาสั่งหลังสุ่ม 60–180 วินาที (เดิม 20 วินาทีตายตัว) กันปั๊มเงินจากคำสั่งซื้อ
+  D.orders = { slots: 3, refillMin: 60, refillMax: 180, coinBonus: 1.5, xpBonus: 0.5 };
   D.treeRemoveCost = 10;
   D.removeCost = { tree: 10, bush: 5, rock: 15, flowers: 0, bench: 0, hedge: 0, plot: 0, priceboard: 0, coop: 0, mill: 0, clinic: 0, hospital: 0, watertower: 0, waterplant: 0, policebox: 0, police: 0, firestation: 0, trashbank: 0, recycle: 0, trash: 3, school: 0, college: 0, playground: 0, park: 0, temple: 0, football: 0, textile: 0, field: 0, house: 0, well: 0, pen: 0, turbine: 0, solar: 0, gasplant: 0, hydro: 0 };
   // (0.14) house: 0 = รื้อได้ฟรีเฉพาะบ้านร้าง · บ้านที่มีคนอยู่ ที่นาที่มีเจ้าของ โรงสี โรงทอผ้า ต้องเวนคืน (D.expro)

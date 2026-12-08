@@ -1062,6 +1062,8 @@
       xp: Math.max(1, Math.round(xpv * D.orders.xpBonus)), // (0.19) XP ส่วนใหญ่มาจาก GDP แล้ว คำสั่งซื้อให้นิดหน่อย
     };
   }
+  // (0.23.1) เวลาที่คนใหม่จะมาสั่ง: สุ่มระหว่าง refillMin–refillMax วินาที
+  G.orderCooldown = () => { const O = D.orders; return now() + Math.round((O.refillMin + Math.random() * (O.refillMax - O.refillMin)) * 1000); };
   G.canFulfill = (o) => !!o && !o.cd && o.items.every((it) => G.count(it.id) >= it.qty);
   G.readyOrders = () => S.orders.filter(G.canFulfill).length;
 
@@ -1074,14 +1076,14 @@
     });
     S.coins += o.coins;
     S.stats.ordersDone++;
-    S.orders[i] = { cd: now() + D.orders.refillSec * 1000 };
+    S.orders[i] = { cd: G.orderCooldown() };
     emit('order', { o });
     G.addXp(o.xp);
     return o;
   };
   G.discard = function (i) {
     if (!S.orders[i] || S.orders[i].cd) return;
-    S.orders[i] = { cd: now() + D.orders.refillSec * 1000 };
+    S.orders[i] = { cd: G.orderCooldown() };
     emit('discard', { i });
   };
 
