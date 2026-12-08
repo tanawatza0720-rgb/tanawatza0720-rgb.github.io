@@ -548,7 +548,7 @@
       M.floatText(sx, sy - 10, '+' + r.qty, '#ffffff');
       M.fly(r.crop, sx - 8, sy, 'barn', 0);
       M.fly(r.crop, sx + 8, sy, 'barn', 0.08);
-      M.fly('xp', sx, sy, 'xp', 0.16);
+      if (r.xp) M.fly('xp', sx, sy, 'xp', 0.16); // (0.19) เก็บเกี่ยวไม่ได้ XP แล้ว
     } else if (r.msg && dragState && !dragState.warned) {
       dragState.warned = true;
       A.err();

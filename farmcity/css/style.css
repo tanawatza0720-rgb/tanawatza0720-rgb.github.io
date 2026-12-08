@@ -306,6 +306,22 @@ img.face { width: 46px; height: 46px; flex: none; }
 .stats img { width: 30px; height: 30px; }
 .stats b { font-size: 18px; }
 .stats small { font-size: 11px; color: var(--soft); }
+/* (0.19) การ์ด GDP ในศาลาว่าการ */
+.card.gdp { margin-top: 10px; padding: 10px 12px; display: block; }
+.gdp .ghead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.gdp .ghead b { font-size: 15px; }
+.gdp .gval { font-size: 24px; font-weight: 700; color: var(--ink); line-height: 1.1; }
+.gdp .gg { font-weight: 600; font-size: 15px; }
+.gdp .gg.up { color: var(--green-d); }
+.gdp .gg.down { color: var(--red-d); }
+.gdp .ghead small { color: var(--soft); font-size: 12px; }
+.gbars { display: flex; align-items: flex-end; gap: 6px; height: 56px; margin: 8px 2px 18px; }
+.gbars > div { flex: 1; position: relative; min-height: 6px; border-radius: 6px 6px 2px 2px; background: linear-gradient(#9be05a, #68bf2e); }
+.gbars > div.down { background: linear-gradient(#f6a194, #e0705f); }
+.gbars small { position: absolute; left: 0; right: 0; bottom: -16px; text-align: center; font-size: 10px; color: var(--soft); }
+.gparts { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; }
+.gparts span { background: #f6e7c9; color: var(--ink); border-radius: 999px; padding: 2px 9px; font-size: 12px; }
+.gdp .flive { display: block; }
 .factors { display: flex; flex-direction: column; gap: 8px; }
 .fac { background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 8px 10px; }
 .fhead { display: flex; align-items: baseline; gap: 8px; }
@@ -705,6 +721,7 @@ html.rot body {
   .btn.sm { font-size: 12px; padding: 4px 8px; border-radius: 10px; }
   .btn.big { font-size: 17px; padding: 8px 28px; border-radius: 14px; }
   .lvtag { font-size: 11px; padding: 3px 7px; }
+  .gdp .gval { font-size: 20px; } .gbars { height: 40px; margin-bottom: 16px; } .card.gdp { padding: 6px 10px; }
   .sub { margin: 8px 0 5px; font-size: 14px; scroll-margin-top: 40px; }
   .hint { font-size: 12px; margin-top: 6px; line-height: 1.45; }
   .hint.boxed, .hint.warnline { padding: 5px 8px; margin-bottom: 6px; }
@@ -790,6 +807,7 @@ html.rot body {
 :where(html.rot) .card.row { gap: 8px; margin-bottom: 6px; }
 :where(html.rot) img.big { width: 46px; height: 46px; }
 :where(html.rot) .grow1 b { font-size: 14px; line-height: 1.3; }
+:where(html.rot) .gdp .gval { font-size: 20px; } :where(html.rot) .gbars { height: 40px; margin-bottom: 16px; } :where(html.rot) .card.gdp { padding: 6px 10px; }
 :where(html.rot) .grow1 small { font-size: 11.5px; line-height: 1.35; }
 :where(html.rot) .btn { font-size: 14px; padding: 6px 12px; border-radius: 12px; }
 :where(html.rot) .btn.sm { font-size: 12px; padding: 4px 8px; border-radius: 10px; }

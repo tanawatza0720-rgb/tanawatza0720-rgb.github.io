@@ -610,10 +610,9 @@
     f.crop = null;
     f.at = 0;
     S.stats.harvested++;
-    const xp = D.crops[crop].xp;
-    emit('harvest', { f, crop, qty: D.YIELD, xp });
-    G.addXp(xp);
-    return { ok: true, crop, qty: D.YIELD, xp };
+    gdpAdd('farm', D.YIELD * E.P0(D, crop), true); // (0.19) นับเข้า GDP · เก็บเกี่ยวไม่ได้ XP แล้ว (XP มาจาก GDP ทุกเช้า)
+    emit('harvest', { f, crop, qty: D.YIELD, xp: 0 });
+    return { ok: true, crop, qty: D.YIELD, xp: 0 };
   };
 
   // ---------------- ของที่เก็บได้ (ป๊อบอัพให้แตะเก็บ) ----------------
@@ -652,12 +651,26 @@
   G.collectTax = () => takeCoins('taxDue');
 
   // ---------------- โกดัง / ร้านค้า ----------------
+  // (0.19) ราคาขายเข้าโกดัง = ราคาตลาดวันนี้ ÷ marketMult (ราคาขายส่ง) × q/(q + จำนวนที่ขายชนิดนี้ไปแล้ววันนี้)
+  //   ของล้นตลาดราคาตก · ขายทีละมาก ๆ ราคาก็ลดลงเรื่อย ๆ (พ่อค้าคนกลางรับซื้อได้จำกัด) · พรุ่งนี้เริ่มใหม่
+  const BS = D.barnSell;
+  G.wholesale = (id) => (S.econ && S.econ.price[id] !== undefined ? S.econ.price[id] : E.P0(D, id)) / D.town.marketMult;
+  G.soldToday = (id) => { const t = T(); return t.barnSold && t.barnSold.d === t.day ? t.barnSold[id] || 0 : 0; };
+  G.sellQuote = function (id, qty) {
+    const w = G.wholesale(id), n0 = G.soldToday(id);
+    let sum = 0;
+    for (let k = 0; k < qty; k++) sum += Math.max(BS.min, Math.round(w * BS.q / (BS.q + n0 + k)));
+    return sum;
+  };
   G.sell = function (id, qty) {
     qty = Math.min(qty, G.count(id));
     if (qty <= 0) return 0;
+    const gain = G.sellQuote(id, qty);
     S.items[id] -= qty;
     if (!S.items[id]) delete S.items[id];
-    const gain = D.crops[id].price * qty;
+    const t = T();
+    if (!t.barnSold || t.barnSold.d !== t.day) t.barnSold = { d: t.day };
+    t.barnSold[id] = (t.barnSold[id] || 0) + qty;
     S.coins += gain;
     emit('coins', { gain });
     return gain;
@@ -726,7 +739,7 @@
     if (S.coins < cost) return { ok: false, msg: 'เหรียญไม่พอ' };
     S.coins -= cost;
     removeInternal(o);
-    if ((o.type === 'tree' && o.wild) || o.type === 'rock') G.addXp(D.treeRemoveXp); // ถางป่าได้ XP (ต้นไม้ที่ปลูกเองไม่ได้)
+    if (D.treeRemoveXp && ((o.type === 'tree' && o.wild) || o.type === 'rock')) G.addXp(D.treeRemoveXp); // ถางป่าได้ XP (0.19 ปิดแล้ว)
     return { ok: true };
   };
   function removeInternal(o) {
@@ -1038,7 +1051,7 @@
       const maxQ = Math.max(2, Math.round((3 + L * 0.7) * (8 / (c.price + 5))));
       return { id, qty: rnd(Math.min(2, maxQ), maxQ) };
     });
-    const value = items.reduce((a, it) => a + D.crops[it.id].price * it.qty, 0);
+    const value = items.reduce((a, it) => a + G.wholesale(it.id) * it.qty, 0); // (0.19) ราคาตลาดตอนที่สั่ง (เดิมราคาคงที่)
     const xpv = items.reduce((a, it) => a + D.crops[it.id].xp * it.qty, 0);
     const who = S.citizens.length ? pick(S.citizens) : D.people[0];
     return {
@@ -1046,7 +1059,7 @@
       face: who.face,
       items,
       coins: Math.round(value * D.orders.coinBonus),
-      xp: Math.max(2, Math.round(xpv * D.orders.xpBonus)),
+      xp: Math.max(1, Math.round(xpv * D.orders.xpBonus)), // (0.19) XP ส่วนใหญ่มาจาก GDP แล้ว คำสั่งซื้อให้นิดหน่อย
     };
   }
   G.canFulfill = (o) => !!o && !o.cd && o.items.every((it) => G.count(it.id) >= it.qty);
@@ -2258,11 +2271,82 @@
 
   function freeName() { return D.people.find((q) => !S.usedNames.includes(q.name)) || newPerson(S, false); }
 
+  // =============================================================
+  //  GDP (0.19): มูลค่าของและบริการที่เมืองผลิตได้ต่อวัน คิดที่ราคาฐาน (GDP ที่แท้จริง ราคาตลาดขึ้นลงไม่ทำให้ GDP เหวี่ยง)
+  //  S.gdp = { cur: {farm, live, ind, svc} ของวันนี้, mine: ส่วนที่มาจากฟาร์มของรัฐ (ไม่เก็บภาษีตัวเอง), hist: [{d, v, farm, live, ind, svc, g, xp}] }
+  // =============================================================
+  const GD = D.gdp;
+  const GKEYS = ['farm', 'live', 'ind', 'svc'];
+  function gdpS() {
+    if (!S.gdp) S.gdp = { cur: { farm: 0, live: 0, ind: 0, svc: 0 }, mine: 0, hist: [] };
+    return S.gdp;
+  }
+  function gdpAdd(k, v, mine) {
+    if (!(v > 0)) return;
+    const g = gdpS();
+    g.cur[k] = (g.cur[k] || 0) + v;
+    if (mine) g.mine += v;
+  }
+  // คนทำงาน (ไม่ป่วย) วันนี้: บริการ / โรงไฟฟ้า (โรงสี โรงทอผ้า คิดจากมูลค่าเพิ่มแทน · ชาวนา คนเลี้ยงสัตว์ คิดจากผลผลิต)
+  function gdpWorkers() {
+    let svc = 0, power = 0;
+    const byId = new Map(S.objects.map((o) => [o.id, o]));
+    G.residents().forEach((c) => {
+      if (!c.work || c.kid || G.isSick(c)) return;
+      const o = byId.get(c.work);
+      const k = o && G.jobKey(o);
+      if (!k || k === 'mill' || k === 'textile') return;
+      if (k === 'gasplant' || k === 'hydro') power++; else svc++;
+    });
+    return { svc: svc * GD.svc, power: power * GD.power };
+  }
+  // ผลผลิตตอนจบวัน: ชาวนา คอกสัตว์ โรงสี โรงทอผ้า คนทำงาน
+  function gdpEndDay(er) {
+    (er.harvest || []).forEach((h) => { if (h.n > 0) gdpAdd(E.isGood(D, h.crop) ? 'live' : 'farm', h.n * E.P0(D, h.crop)); });
+    const e = S.econ || {};
+    Object.keys(e.milled || {}).forEach((c) => gdpAdd('ind', e.milled[c] * E.P0(D, c) * GD.millVA));
+    if (e.wove) gdpAdd('ind', e.wove * CL.price - (e.cottonIn || 0) * E.P0(D, 'cotton'));
+    const w = gdpWorkers();
+    gdpAdd('svc', w.svc);
+    gdpAdd('ind', w.power);
+  }
+  function gdpXp(v, g) {
+    if (!(v > 0)) return 0;
+    const mult = Math.max(GD.minMult, Math.min(GD.maxMult, 1 + GD.growthK * g));
+    return Math.max(1, Math.round(GD.xpK * Math.pow(v, GD.xpPow) * mult));
+  }
+  function gdpClose() {
+    const g = gdpS(), c = g.cur;
+    const v = Math.round(GKEYS.reduce((a, k) => a + (c[k] || 0), 0));
+    const prev = g.hist.slice(-3);
+    const base = prev.length ? prev.reduce((a, h) => a + h.v, 0) / prev.length : 0;
+    const gr = base > 0 ? (v - base) / base : 0;
+    const rec = { d: T().day, v, g: Math.round(gr * 1000) / 1000, xp: gdpXp(v, gr), mine: Math.round(g.mine) };
+    GKEYS.forEach((k) => { rec[k] = Math.round(c[k] || 0); });
+    g.hist.push(rec);
+    if (g.hist.length > GD.keep) g.hist.splice(0, g.hist.length - GD.keep);
+    g.cur = { farm: 0, live: 0, ind: 0, svc: 0 };
+    g.mine = 0;
+    return rec;
+  }
+  // สำหรับหน้าจอ: GDP วันนี้จนถึงตอนนี้ (รวมบริการของคนที่ทำงานอยู่ตอนนี้ · ชาวนาเก็บเกี่ยวตอนจบวัน) + ประวัติ
+  G.gdpInfo = function () {
+    const g = gdpS(), w = gdpWorkers();
+    const now = { farm: g.cur.farm || 0, live: g.cur.live || 0, ind: (g.cur.ind || 0) + w.power, svc: (g.cur.svc || 0) + w.svc };
+    const last = g.hist[g.hist.length - 1] || null;
+    return { now, nowV: Math.round(GKEYS.reduce((a, k) => a + now[k], 0)), last, hist: g.hist.slice() };
+  };
+  G.gdpXp = gdpXp;
+  // ภาษีที่จะได้จาก GDP (ไม่นับฟาร์มของรัฐ)
+  G.taxFrom = (v, mine) => Math.round(Math.max(0, v - (mine || 0)) * (TC.taxLevels[T().tax].rate || 0));
+
   function endDay() {
     const t = T();
     const count = (type) => S.objects.filter((o) => o.type === type).length;
     const er = E.endDay(S, D, { coop: G.has('coop'), upkeep: { priceboard: count('priceboard'), coop: count('coop') } });
     if (er.harvest.length) emit('farmharvest', er.harvest);
+    gdpEndDay(er);
+    const gdp = gdpClose();
     const f = G.factors();
     const pop = G.pop();
     t.H = Math.max(0, Math.min(100, Math.round(t.H + (f.target - t.H) * 0.5)));
@@ -2270,7 +2354,7 @@
     const protest = t.H < TC.protestAt;
     const js = G.jobStats();
     const workers = js.working; // คนมีงานที่ไม่ได้ป่วยจ่ายภาษี (ป่วยแล้วทำงานไม่ได้)
-    const tax = protest ? 0 : Math.round(G.taxUnits() * TC.taxLevels[t.tax].coins); // คนมีความรู้จ่ายมากกว่า
+    const tax = protest ? 0 : G.taxFrom(gdp.v, gdp.mine); // (0.19) ภาษี = สัดส่วนของ GDP (เดิมต่อหัวคนทำงาน)
     const svc = G.serviceUpkeep();
     if (svc) S.coins = Math.max(0, S.coins - svc); // ค่าดูแลอาคารบริการของรัฐ + อสม.
     t.taxDue = (t.taxDue || 0) + tax; // ภาษีรออยู่ที่ศาลาว่าการ ให้ผู้เล่นแตะเก็บ
@@ -2367,13 +2451,14 @@
     const cd = G.buildCondo(G.waitingHome().length + (nospace ? 2 : 0));
     if (cd) events.push({ k: 'condo', text: `นักลงทุนเห็นว่าที่อยู่ไม่พอ เลยมาสร้างคอนโดในโซนที่อยู่อาศัย อยู่ได้ ${CD.cap} คน`, o: cd.id });
 
-    t.report = { day: t.day, sold: t.sold, demand: t.buys.length, tax, workers, sick: js.sick, svc, H: t.H, protest, events, f, econ: er };
+    t.report = { day: t.day, sold: t.sold, demand: t.buys.length, tax, workers, sick: js.sick, svc, H: t.H, protest, events, f, econ: er, gdp };
     if (G.clothOn()) t.report.cloth = { sold: t.clothSold || 0, want: (t.cbuys || []).length, stock: G.clothStock() };
     t.day++;
     t.time = 0;
     scheduleBuys();
     emit('day', t.report);
     econStart();
+    if (gdp.xp) G.addXp(gdp.xp); // (0.19) เลเวลขึ้นตาม GDP: XP ทุกเช้าจาก GDP เมื่อวาน (หลังเริ่มวันใหม่ หน้าเลเวลอัปจะได้ขึ้นหลังสรุปวัน)
   }
   G.endDayNow = endDay; // ใช้ทดสอบ
 

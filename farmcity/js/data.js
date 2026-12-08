@@ -7,7 +7,7 @@ window.FC = window.FC || {};
 (function () {
   const D = {};
 
-  D.VERSION = '0.18.6';
+  D.VERSION = '0.19.0';
   D.SAVE_KEY = 'farmcity_save_v4';
   D.OLD_SAVE_KEY = 'farmcity_save_v3'; // เซฟจากเวอร์ชัน 0.4 (เกาะเล็ก) จะถูกย้ายมาเกาะใหม่ให้อัตโนมัติ
 
@@ -86,12 +86,12 @@ window.FC = window.FC || {};
     startHappiness: 65,
     marketMult: 1.2,        // ชาวเมืองซื้อที่ตลาดแพงกว่าขายในโกดัง 20%
     marketCap: 60,          // ตลาดวางของได้สูงสุดกี่ชิ้น
-    // ภาษีเก็บจากคนที่มีงาน (คนว่างงานกับเด็กไม่ต้องจ่าย) ต่อคนต่อวัน
+    // (0.19) ภาษีเป็นสัดส่วนของ GDP (ไม่นับผลผลิตจากฟาร์มของรัฐเอง) · เดิมเก็บต่อหัวคนทำงาน (coins ไม่ใช้แล้ว เก็บไว้ให้เซฟ/ทดสอบเก่า)
     taxLevels: [
-      { name: 'ไม่เก็บ', coins: 0, score: 100 },
-      { name: 'ต่ำ',     coins: 3, score: 80 },
-      { name: 'ปกติ',    coins: 6, score: 60 },
-      { name: 'สูง',     coins: 10, score: 20 },
+      { name: 'ไม่เก็บ', rate: 0,    coins: 0, score: 100 },
+      { name: 'ต่ำ',     rate: 0.1,  coins: 3, score: 80 },
+      { name: 'ปกติ',    rate: 0.2,  coins: 6, score: 60 },
+      { name: 'สูง',     rate: 0.32, coins: 10, score: 20 },
     ],
     startTax: 2,
     // น้ำหนักของแต่ละเรื่องในค่าความสุข แบ่งเป็น 4 หมวด (คิดตามสัดส่วน ไม่ต้องรวมกันได้ 1)
@@ -154,7 +154,7 @@ window.FC = window.FC || {};
   ];
 
   D.barn = { startCap: 50, step: 25, basePrice: 100, growth: 1.6 };
-  D.orders = { slots: 3, refillSec: 20, coinBonus: 1.5, xpBonus: 1.5 };
+  D.orders = { slots: 3, refillSec: 20, coinBonus: 1.5, xpBonus: 0.5 }; // (0.19) xpBonus เดิม 1.5 · เงินคิดจากราคาตลาดตอนสั่ง (G.wholesale)
   D.treeRemoveCost = 10;
   D.removeCost = { tree: 10, bush: 5, rock: 15, flowers: 0, bench: 0, hedge: 0, plot: 0, priceboard: 0, coop: 0, mill: 0, clinic: 0, hospital: 0, watertower: 0, waterplant: 0, policebox: 0, police: 0, firestation: 0, trashbank: 0, recycle: 0, trash: 3, school: 0, college: 0, playground: 0, park: 0, temple: 0, football: 0, textile: 0, field: 0, house: 0, well: 0, pen: 0, turbine: 0, solar: 0, gasplant: 0, hydro: 0 };
   // (0.14) house: 0 = รื้อได้ฟรีเฉพาะบ้านร้าง · บ้านที่มีคนอยู่ ที่นาที่มีเจ้าของ โรงสี โรงทอผ้า ต้องเวนคืน (D.expro)
@@ -373,7 +373,21 @@ window.FC = window.FC || {};
     price: 1500,     // ค่าเวนคืนพื้นฐาน + perPerson × คนที่อยู่
     perPerson: 40,
   };
-  D.treeRemoveXp = 2;
+  D.treeRemoveXp = 0; // (0.19) เดิม 2 · เลเวลมาจาก GDP แล้ว ถางป่าไม่ได้ XP
+
+  // ---------- GDP (0.19): มูลค่าของและบริการที่เมืองผลิตได้ต่อวัน คิดที่ราคาฐาน (GDP ที่แท้จริง) ----------
+  //  เกษตร = ผลผลิตของชาวนา + ฟาร์มของรัฐ (ผู้เล่น) · ปศุสัตว์ = ของจากคอก · อุตสาหกรรม = มูลค่าเพิ่มของโรงสี/โรงทอผ้า + คนงานโรงไฟฟ้า
+  //  บริการ = คนทำงานในร้านและบริการของรัฐ · เลเวลขึ้นจาก GDP ทุกเช้า (XP) · ภาษี = สัดส่วนของ GDP
+  D.gdp = {
+    keep: 14,           // เก็บประวัติกี่วัน
+    millVA: 1.0,        // โรงสีแปรรูปผลผลิตที่รับซื้อ เพิ่มมูลค่าเท่ากับราคาฐานของผลผลิตนั้น
+    svc: 8,             // มูลค่าบริการต่อคนทำงาน (ไม่ป่วย) ต่อวัน
+    power: 8,           // คนงานโรงไฟฟ้า ต่อคนต่อวัน (นับเป็นอุตสาหกรรม)
+    xpK: 0.26, xpPow: 0.5, // XP ทุกเช้า = xpK × GDP^xpPow × ตัวคูณการเติบโต (อย่างน้อย 1 ถ้ามี GDP)
+    growthK: 1.5, minMult: 0.5, maxMult: 1.5, // เทียบกับค่าเฉลี่ย 3 วันก่อน: โต 10% → ×1.15 · ติดลบ → ช้าลงแต่ไม่หยุด (ต่ำสุดครึ่งหนึ่ง)
+  };
+  // (0.19) ขายของเข้าโกดัง (พ่อค้าคนกลางรับซื้อ): ราคาตามตลาด ÷ D.town.marketMult แล้วลดลงตามจำนวนที่ขายชนิดนั้นไปแล้ววันนี้ × q/(q + n)
+  D.barnSell = { q: 30, min: 1 };
   D.levelGiftSeeds = 2;
 
   // ---------- ชาวเมือง ----------

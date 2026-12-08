@@ -66,8 +66,9 @@
       if (!panel || panel.kind !== 'levelup') showNextLevel();
     });
     G.on('day', (r) => {
-      const tax = r.protest ? 'ไม่ได้ภาษี (ประท้วงอยู่)' : r.tax > 0 ? 'ภาษี ' + r.tax + ' เหรียญ จากคนทำงาน ' + r.workers + ' คน' + (r.sick ? ' (ป่วยหยุดงาน ' + r.sick + ' คน)' : '') + ' แตะเก็บที่ศาลาว่าการ' : 'ไม่มีภาษี';
-      UI.toastQ(`เริ่มวันที่ ${r.day + 1} · เมื่อวานขายได้ ${r.sold}/${r.demand} · ${tax}`);
+      const tax = r.protest ? 'ไม่ได้ภาษี (ประท้วงอยู่)' : r.tax > 0 ? 'ภาษี ' + r.tax + ' เหรียญ แตะเก็บที่ศาลาว่าการ' : 'ไม่มีภาษี';
+      const g = r.gdp; // (0.19) GDP เมื่อวาน + XP ที่ได้เช้านี้
+      UI.toastQ(g ? `เริ่มวันที่ ${r.day + 1} · GDP เมื่อวาน ${fmt(g.v)} (${gdpPct(g.g)}) ได้ +${g.xp} XP · ${tax}` : `เริ่มวันที่ ${r.day + 1} · ${tax}`);
       if (r.econ && r.econ.upkeep) UI.toastQ(`ค่าดูแลกระดานราคากลาง/สหกรณ์ -${r.econ.upkeep} เหรียญ`);
       if (r.svc) UI.toastQ(`ค่าดูแลอาคารบริการของรัฐ -${r.svc} เหรียญ`);
       r.events.forEach((ev) => UI.toastQ(ev.text, ev.k === 'leave' ? 'warn' : ''));
@@ -314,6 +315,23 @@
     go: ['เข้าใจแล้ว', () => {}],
   };
   // ---------- 0.16 ไฟฟ้า ----------
+  // (0.19) เลเวลขึ้นตาม GDP
+  const gdpPct = (g) => (g >= 0 ? '+' : '−') + Math.abs(Math.round(g * 100)) + '%';
+  UI.gdpPct = gdpPct;
+  INTRO.gdp = {
+    title: 'GDP ของเมือง',
+    body: () => {
+      const gi = G.gdpInfo(), L = gi.last, rate = D.town.taxLevels[G.S.town.tax].rate;
+      return `<p class="hint boxed">GDP คือมูลค่าของและบริการทั้งหมดที่เมืองผลิตได้ในวันหนึ่ง${L ? ` · เมื่อวาน ${fmt(L.v)} เหรียญ ได้ +${L.xp} XP` : ''}</p>` +
+        irow('xp', 'เลเวลขึ้นตาม GDP', 'ทุกเช้าได้ XP จาก GDP เมื่อวาน ยิ่งเมืองผลิตได้มาก ยิ่งได้ XP มาก') +
+        irow('sun', 'เศรษฐกิจโต ได้ XP เพิ่ม', `เทียบกับค่าเฉลี่ย 3 วันก่อน · โตมากได้สูงสุด ×${D.gdp.maxMult} · หดตัวได้น้อยลง (ต่ำสุดครึ่งเดียว) แต่ไม่หยุด`) +
+        irow('wheat', 'ผลผลิตของท่านนับเป็น GDP เกษตร', 'เก็บเกี่ยวไม่ได้ XP โดยตรงแล้ว · ส่งคำสั่งซื้อยังได้ XP นิดหน่อย') +
+        irow('people', 'ชาวนา คนเลี้ยงสัตว์ โรงงาน คนทำงาน', 'ผลผลิตของชาวเมือง มูลค่าที่โรงสี/โรงทอผ้าแปรรูปเพิ่ม และงานบริการ นับรวมทั้งหมด') +
+        irow('coin', `ภาษี = ${Math.round(rate * 100)}% ของ GDP`, 'เศรษฐกิจดี รัฐได้ภาษีมาก (ไม่นับผลผลิตจากฟาร์มของท่านเอง) · ปรับอัตราได้ที่ศาลาว่าการ') +
+        irow('barn', 'ขายเข้าโกดังได้ราคาตามตลาด', 'ของล้นตลาดราคาตก · ขายชนิดเดียวกันมาก ๆ ในวันเดียว ราคาจะลดลงเรื่อย ๆ (วันใหม่กลับมาเต็ม)');
+    },
+    go: ['ดู GDP ที่ศาลาว่าการ', () => UI.openHall()],
+  };
   INTRO.power = {
     title: 'ไฟฟ้าเข้าเมือง',
     body: () => {
@@ -341,7 +359,7 @@
   // ทยอยแนะนำระบบที่ปลดล็อกแล้ว (เซฟเก่าที่เลเวลถึงแล้ว) วันละเรื่อง
   function nextLevelIntro() {
     const S = G.S, seen = S.seenNeeds || {};
-    const list = [['build', S.level >= 3 && S.objects.some((o) => o.type === 'house')], ['family', G.familyOn()], ['leisure', G.factorOn('leisure')], ['edu', G.factorOn('edu')], ['cloth', G.clothOn()],
+    const list = [['gdp', !!(S.gdp && S.gdp.hist.length)], ['build', S.level >= 3 && S.objects.some((o) => o.type === 'house')], ['family', G.familyOn()], ['leisure', G.factorOn('leisure')], ['edu', G.factorOn('edu')], ['cloth', G.clothOn()],
       ['live', S.level >= D.zones.live.level], ['com', S.level >= D.zones.com.level], ['condo', S.level >= D.condo.level], ['power', S.level >= D.power.level]];
     const k = list.find(([key, on]) => on && !seen[key]);
     if (k) queueIntro(k[0]);
@@ -783,7 +801,7 @@
     const info = {
       tree: [o.kind === 'pine' ? 'ต้นสน' : 'ต้นไม้', o.wild ? 'ต้นไม้ป่าบนเกาะ' : 'ช่วยให้เมืองสวยขึ้น', o.kind === 'pine' ? 76 : 66],
       bush: ['พุ่มไม้', 'พุ่มไม้ป่า', 30],
-      rock: ['ก้อนหิน', 'ใช้เหรียญเก็บออกได้ ได้ XP ด้วย', 26],
+      rock: ['ก้อนหิน', 'ใช้เหรียญเก็บออกได้', 26],
       flowers: ['แปลงดอกไม้', 'ช่วยให้เมืองสวยขึ้นมาก', 24],
       bench: ['ม้านั่ง', 'ชาวเมืองชอบมานั่งพัก', 30],
       hedge: ['พุ่มไม้ตัดแต่ง', 'ช่วยให้เมืองสวยขึ้น', 24],
@@ -1125,7 +1143,7 @@
       ids.forEach((id) => {
         const c = D.crops[id], n = G.count(id);
         h += `<div class="card item"><img class="big" src="${icon(id)}" alt=""><div class="iname">${c.name}</div><div class="icount">×${n}</div>` +
-          `<div class="sellrow"><button class="btn yellow sm" data-sell="${id}" data-q="1">ขาย <img class="mini" src="${icon('coin')}" alt="">${c.price}</button>` +
+          `<div class="sellrow"><button class="btn yellow sm" data-sell="${id}" data-q="1">ขาย <img class="mini" src="${icon('coin')}" alt="">${G.sellQuote(id, 1)}</button>` +
           (n >= 5 ? `<button class="btn yellow sm" data-sell="${id}" data-q="5">×5</button>` : '') + '</div></div>';
       });
       h += '</div>';
@@ -1133,7 +1151,7 @@
     const up = G.barnUpgradePrice();
     h += `<div class="card row"><img class="big" src="${icon('barn')}" alt=""><div class="grow1"><b>ขยายโกดัง</b><small>เพิ่มที่เก็บอีก ${D.barn.step} ช่อง</small></div>` +
       `<button class="btn green" id="upBarn" ${S.coins < up ? 'disabled' : ''}><img class="mini" src="${icon('coin')}" alt="">${fmt(up)}</button></div>`;
-    h += '<p class="hint">ส่งของตามคำสั่งซื้อที่กระดาน ได้เงินมากกว่าขายตรงนี้ 50%</p>';
+    h += '<p class="hint">พ่อค้ารับซื้อตามราคาตลาดวันนี้ ของล้นตลาดราคาตก · ขายชนิดเดียวกันมาก ๆ ราคาจะลดลงเรื่อย ๆ (วันใหม่กลับมาเต็ม) · ส่งของตามคำสั่งซื้อที่กระดานได้เงินมากกว่า</p>';
     body.innerHTML = h;
     body.querySelectorAll('[data-sell]').forEach((b) => {
       b.onclick = () => {
@@ -1143,6 +1161,7 @@
           FC.A.coin();
           FC.M.fly('coin', r.left + r.width / 2, r.top, 'coins', 0);
           FC.M.floatText(r.left + r.width / 2, r.top - 6, '+' + gain, '#ffd84a');
+          renderBarn(body); // ราคาชิ้นต่อไปลดลง
         }
       };
     });
@@ -1358,6 +1377,22 @@
     if (js.ranchers) chips.push(`คนเลี้ยงสัตว์ ${js.ranchers}`);
     return `<small class="flive">มีงานทำ ${js.workers} คน · ว่างงาน ${js.jobless} คน<br>${chips.join(' · ')}</small>`;
   }
+  // (0.19) การ์ด GDP: เมื่อวาน + โตกี่ % + XP เช้านี้ · กราฟ 7 วัน · แยกภาค · วันนี้ถึงตอนนี้
+  function gdpCard() {
+    const gi = G.gdpInfo(), L = gi.last, H = gi.hist.slice(-7);
+    const parts = (o) => [['เกษตร', o.farm], ['ปศุสัตว์', o.live], ['อุตสาหกรรม', o.ind], ['บริการ', o.svc]].filter(([, v]) => v > 0).map(([n, v]) => `<span>${n} ${fmt(Math.round(v))}</span>`).join('');
+    let h = '<div class="card gdp">';
+    if (!L) {
+      h += `<div class="ghead"><b>GDP ของเมือง</b><span class="gval">${fmt(gi.nowV)}</span><small>วันนี้ถึงตอนนี้ · สรุปตอนจบวัน แล้วพรุ่งนี้เช้าได้ XP ตาม GDP</small></div>`;
+    } else {
+      const max = Math.max(1, ...H.map((r) => r.v));
+      h += `<div class="ghead"><b>GDP เมื่อวาน</b><span class="gval">${fmt(L.v)}</span><span class="gg ${L.g >= 0 ? 'up' : 'down'}">${L.g >= 0 ? '▲' : '▼'} ${gdpPct(L.g)}</span><small>เช้านี้ได้ +${L.xp} XP</small></div>` +
+        '<div class="gbars">' + H.map((r) => `<div class="${r.g >= 0 ? 'up' : 'down'}" style="height:${Math.max(6, Math.round((r.v / max) * 100))}%" title="วันที่ ${r.d}: ${fmt(r.v)}"><small>${r.d}</small></div>`).join('') + '</div>' +
+        `<div class="gparts">${parts(L)}</div>`;
+    }
+    h += `<small class="flive">วันนี้ถึงตอนนี้ ${fmt(gi.nowV)} · ชาวนาและคอกสัตว์ส่งผลผลิตตอนจบวัน · เทียบค่าเฉลี่ย 3 วันก่อน โตได้ XP มาก หดตัวได้น้อยลง</small></div>`;
+    return h;
+  }
   function renderHall(body) {
     const S = G.S, t = S.town, f = G.factors(), mood = G.mood(), TCc = D.town;
     const moodIcon = mood === 'happy' ? 'happy' : mood === 'ok' ? 'okay' : mood === 'complain' ? 'sad' : 'angry';
@@ -1376,6 +1411,7 @@
       `<div><img src="${icon('house')}" alt=""><b>${houses.filter((o) => !o.abandoned).length}</b><small>บ้าน</small></div>` +
       `<div><img src="${icon('zone_res')}" alt=""><b>${zst.resFree}</b><small>ที่ว่างโซนบ้าน</small></div>` +
       `<div><img src="${icon('sun')}" alt=""><b>${t.day}</b><small>วันที่</small></div></div>`;
+    h += gdpCard();
     const condos = G.condos(true);
     h += `<p class="flowline">โซนบ้าน ${zst.res} ช่อง (ว่างพร้อมสร้าง ${zst.resFree}${zst.resNoRoad ? ' · ถนนยังไม่ถึง ' + zst.resNoRoad : ''}) · โซนเกษตร ${zst.farm} ช่อง` +
       `${zst.live ? ' · โซนปศุสัตว์ ' + zst.live + ' ช่อง (' + zst.pens + ' คอก)' : ''}${zst.com ? ' · โซนพาณิชย์ ' + zst.com + ' ช่อง (ตึกแถว ' + zst.shops + ' หลัง' + (zst.comFree ? ' · ว่าง ' + zst.comFree : '') + ')' : ''}` +
@@ -1440,16 +1476,16 @@
     }
     h += '<div class="sub">อัตราภาษี (เก็บตอนจบวัน)</div><div class="taxrow">';
     TCc.taxLevels.forEach((lv, i) => {
-      h += `<button class="tax ${t.tax === i ? 'on' : ''}" data-tax="${i}"><b>${lv.name}</b><small>${lv.coins}/คนทำงาน/วัน</small></button>`;
+      h += `<button class="tax ${t.tax === i ? 'on' : ''}" data-tax="${i}"><b>${lv.name}</b><small>${Math.round(lv.rate * 100)}% ของ GDP</small></button>`;
     });
-    const jst = G.jobStats(), wk = G.taxUnits();
-    const svc = G.serviceUpkeep();
-    h += `</div><p class="hint">เก็บจากคนที่ทำงานอยู่ ${jst.working} คน${jst.sick ? ' (ป่วยหยุดงาน ' + jst.sick + ' คน)' : ''} · รายได้ภาษีต่อวันตอนนี้ ≈ ${G.protesting() ? 0 : Math.round(wk * TCc.taxLevels[t.tax].coins)} เหรียญ${svc ? ' · ค่าดูแลบริการรัฐ ' + svc + '/วัน' : ''}</p>`;
+    const svc = G.serviceUpkeep(), gl = G.gdpInfo().last;
+    const est = G.protesting() ? 0 : gl ? G.taxFrom(gl.v, gl.mine) : 0;
+    h += `</div><p class="hint">เก็บจาก GDP ของเมือง ไม่นับผลผลิตจากฟาร์มของท่านเอง${gl ? ` · ถ้า GDP เท่าเมื่อวาน ได้ภาษีวันละ ≈ ${est} เหรียญ` : ''}${G.protesting() ? ' · ตอนนี้ประท้วงอยู่ ไม่ได้ภาษี' : ''}${svc ? ' · ค่าดูแลบริการรัฐ ' + svc + '/วัน' : ''}</p>`;
     if (t.report) {
       const r = t.report;
       const ec = r.econ;
       const econLine = ec ? ` · ค่าครองชีพ ${Math.round(ec.cpi * 100)}% ของปกติ` + (ec.farmers ? ` · ชาวนากำไรเฉลี่ย ${ec.avgProfit >= 0 ? '+' : ''}${Math.round(ec.avgProfit)}` : '') + (ec.upkeep ? ` · ค่าดูแล -${ec.upkeep}` : '') : '';
-      h += `<div class="sub">สรุปเมื่อวาน (วันที่ ${r.day})</div><div class="card report">ขายอาหารได้ ${r.sold}/${r.demand} ชิ้น${r.cloth ? ` · เสื้อผ้า ${r.cloth.sold}/${r.cloth.want} ชุด` : ''} · ภาษี ${r.protest ? 'ไม่ได้ (ประท้วง)' : '+' + r.tax}${econLine}${r.sick ? ' · ป่วยหยุดงาน ' + r.sick + ' คน' : ''}${r.svc ? ' · ค่าดูแลบริการรัฐ -' + r.svc : ''}` +
+      h += `<div class="sub">สรุปเมื่อวาน (วันที่ ${r.day})</div><div class="card report">${r.gdp ? `GDP ${fmt(r.gdp.v)} (${gdpPct(r.gdp.g)}) +${r.gdp.xp} XP · ` : ''}ขายอาหารได้ ${r.sold}/${r.demand} ชิ้น${r.cloth ? ` · เสื้อผ้า ${r.cloth.sold}/${r.cloth.want} ชุด` : ''} · ภาษี ${r.protest ? 'ไม่ได้ (ประท้วง)' : '+' + r.tax}${econLine}${r.sick ? ' · ป่วยหยุดงาน ' + r.sick + ' คน' : ''}${r.svc ? ' · ค่าดูแลบริการรัฐ -' + r.svc : ''}` +
         (r.events.length ? '<ul>' + r.events.map((e) => `<li>${e.text}</li>`).join('') + '</ul>' : '') + '</div>';
     }
     body.innerHTML = h;
@@ -1819,7 +1855,7 @@
     const d = levelQueue.shift();
     if (!d) return;
     openPanel('levelup', 'เลเวลอัป!', (body) => {
-      let h = `<div class="lvup"><div class="bigstar" style="background-image:url(${icon('xp')})"><span>${d.level}</span></div><p>เก่งมาก! ฟาร์มของคุณเติบโตขึ้นแล้ว</p>`;
+      let h = `<div class="lvup"><div class="bigstar" style="background-image:url(${icon('xp')})"><span>${d.level}</span></div><p>เก่งมาก! เศรษฐกิจของเมืองเติบโตขึ้นแล้ว</p>`;
       if (d.crops.length) {
         h += '<div class="sub">ปลดล็อกพืชใหม่</div><div class="unlocks">' + d.crops.map((id) =>
           `<div class="unl"><img src="${icon(id)}" alt=""><b>${D.crops[id].name}</b><small>แถมเมล็ด ×${D.levelGiftSeeds}</small></div>`).join('') + '</div>';

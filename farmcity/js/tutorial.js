@@ -146,7 +146,7 @@
       const s = S(), t = s.tut, k = FC.UI.panelKind();
       if (t.o0 == null) { t.o0 = s.stats.ordersDone; FC.UI.closeBubble(); }
       if (s.stats.ordersDone > t.o0) {
-        if (k === 'orders') return { say: 'เยี่ยมมาก! ได้ทั้งเงินและดาว XP', sub: 'ดาว XP สะสมครบแล้วจะเลเวลอัป ได้ของใหม่ ๆ · แตะ × เพื่อปิด', target: elRect($('panelClose'), 4) };
+        if (k === 'orders') return { say: 'เยี่ยมมาก! ได้ทั้งเงินและดาว XP', sub: 'ดาว XP ครบแล้วเลเวลอัป · ทุกเช้าได้ XP จาก GDP ของเมืองด้วย · แตะ × เพื่อปิด', target: elRect($('panelClose'), 4) };
         return { next: true };
       }
       ensureOrder();
