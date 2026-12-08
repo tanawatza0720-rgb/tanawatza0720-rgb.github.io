@@ -672,3 +672,187 @@ html.rot body {
 .t-ver { cursor: pointer; padding: 6px 0 6px 12px; }
 .t-diag { position: absolute; left: calc(14px + var(--sal)); right: calc(14px + var(--sar)); top: calc(10px + var(--sat)); z-index: 6; margin: 0;
   background: rgba(0, 0, 0, .78); color: #fff; font: 12px/1.45 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 10px; white-space: pre-wrap; word-break: break-all; }
+
+/* ---------- 0.17.4 ร้านค้า: แถบหมวด (แตะแล้วเลื่อนไปหมวดนั้น) ---------- */
+.jump { position: sticky; top: -4px; z-index: 3; display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none;
+  margin: -4px -2px 6px; padding: 6px 2px 6px; background: var(--cream); box-shadow: 0 6px 6px -6px rgba(120, 80, 30, .25); }
+.jump::-webkit-scrollbar { display: none; }
+.jump button { flex: none; font-family: inherit; font-size: 13.5px; font-weight: 500; color: var(--soft); background: #f6e7c9;
+  border: 0; border-radius: 999px; padding: 5px 12px; cursor: pointer; white-space: nowrap; }
+.jump button.on { background: var(--wood); color: #fff; box-shadow: 0 2px 0 var(--wood-d); }
+
+/* ---------- 0.17.4 หน้าต่างแบบกะทัดรัด สำหรับมือถือแนวนอน (จอเตี้ย) และตอนหมุนจอ ----------
+   หน้าต่างกว้างขึ้น (ซ่อนแถบเลเวล/ความสุขด้านซ้ายระหว่างเปิดหน้าต่าง) การ์ดเล็กลง ร้านค้า 2 คอลัมน์
+   คำอธิบายย่อ 2 บรรทัด (แตะการ์ดอ่านเต็ม) คำสั่งซื้อ 3 ช่อง โกดังช่องเล็ก ศาลาว่าการ/ราคาตลาด 2 คอลัมน์ */
+@media (max-height: 500px) and (orientation: landscape) {  #overlay { padding: calc(20px + var(--sat)) calc(150px + var(--sar)) calc(8px + var(--sab)) calc(16px + var(--sal)); }
+  #panel { width: min(720px, 100%); max-height: calc(var(--appH) - 28px - var(--sat) - var(--sab)); padding: 24px 10px 8px; border-width: 5px; border-radius: 20px; }
+  body:has(#overlay:not(.hidden)) #lvl, body:has(#overlay:not(.hidden)) #town, body:has(#overlay:not(.hidden)) #btnSettings { visibility: hidden; }
+  .ribbon { top: -18px; font-size: 16px; padding: 3px 18px; border-width: 2px; border-radius: 11px; box-shadow: 0 3px 0 var(--red-d); }
+  #panelClose { top: -14px; right: -14px; width: 38px; height: 38px; font-size: 24px; }
+  #panelBody { font-size: 14px; padding: 2px 2px 4px; }
+  .card { padding: 6px 8px; border-width: 2px; border-radius: 12px; }
+  .card.row { gap: 8px; margin-bottom: 6px; }
+  img.big { width: 38px; height: 38px; }
+  .grow1 b { font-size: 14px; line-height: 1.3; }
+  .grow1 small { font-size: 11.5px; line-height: 1.35; }
+  .btn { font-size: 14px; padding: 6px 12px; border-radius: 12px; }
+  .btn.sm { font-size: 12px; padding: 4px 8px; border-radius: 10px; }
+  .btn.big { font-size: 17px; padding: 8px 28px; border-radius: 14px; }
+  .lvtag { font-size: 11px; padding: 3px 7px; }
+  .sub { margin: 8px 0 5px; font-size: 14px; scroll-margin-top: 40px; }
+  .hint { font-size: 12px; margin-top: 6px; line-height: 1.45; }
+  .hint.boxed, .hint.warnline { padding: 5px 8px; margin-bottom: 6px; }
+  .jump { padding: 4px 2px; margin-bottom: 4px; }
+  .jump button { font-size: 12.5px; padding: 4px 10px; }
+  .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .list > .card.row { margin: 0; cursor: pointer; }
+  .list .grow1 small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .list .card.open .grow1 small { display: block; -webkit-line-clamp: unset; }
+  .cap { margin-bottom: 6px; font-size: 13px; }
+  .capbar { height: 14px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-bottom: 6px; }
+  .item img.big { width: 34px; height: 34px; }
+  .iname { font-size: 13px; }
+  .icount { font-size: 16px; }
+  .sellrow { margin-top: 3px; gap: 4px; }
+  .empty { padding: 10px 0; }
+  .orders { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .order { gap: 5px; }
+  img.face { width: 34px; height: 34px; }
+  img.face.md { width: 34px; height: 34px; }
+  img.face.big { width: 46px; height: 46px; }
+  .who { gap: 6px; }
+  .need { min-width: 46px; padding: 2px 4px; font-size: 12px; }
+  .need img { width: 28px; height: 28px; }
+  .reward { gap: 10px; font-size: 14px; }
+  .order.wait { min-height: 110px; font-size: 13px; gap: 8px; }
+  .mood { padding: 6px 10px; gap: 10px; font-size: 13px; line-height: 1.4; border-width: 2px; border-radius: 12px; }
+  .mood img { width: 44px; height: 44px; }
+  .moodnum { font-size: 24px; }
+  .stats { gap: 6px; margin-top: 6px; }
+  .stats div { padding: 4px; border-radius: 10px; }
+  .stats img { width: 22px; height: 22px; }
+  .stats b { font-size: 15px; }
+  .factors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .fac { padding: 5px 8px; border-radius: 10px; }
+  .fhead small { font-size: 11px; }
+  .fval { font-size: 14px; }
+  .fbar { height: 8px; margin-top: 3px; }
+  .ftip { font-size: 11px; margin-top: 3px; }
+  .fgroup { margin: 8px 2px 4px; }
+  .tax { padding: 4px; border-width: 2px; border-radius: 10px; }
+  .report { font-size: 13px; line-height: 1.5; }
+  .mkhead { gap: 6px; margin-bottom: 6px; }
+  .mkhead div { padding: 4px; border-radius: 10px; }
+  .mkhead b { font-size: 16px; }
+  .flow { margin-bottom: 4px; }
+  .flow > div { padding: 4px; border-radius: 10px; }
+  .flow img { width: 26px; height: 26px; }
+  .flow b { font-size: 16px; }
+  .flowline { margin-bottom: 6px; }
+  .tabs { margin-bottom: 6px; padding: 3px; border-radius: 12px; }
+  .tab { font-size: 13px; padding: 5px 4px; }
+  .ptable { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .prow { grid-template-columns: 32px minmax(50px, 1fr) 50px 52px; padding: 4px 8px; gap: 1px 6px; border-radius: 10px; }
+  .prow > img { width: 30px; height: 30px; }
+  .pnow b { font-size: 18px; }
+  .spark { width: 52px; height: 22px; }
+  .pinfo { font-size: 10.5px; }
+  .card.frow { padding: 5px 8px; gap: 8px; margin-bottom: 6px; }
+  .frow .grow1 b { font-size: 14px; }
+  .speech { padding: 6px 10px; gap: 10px; border-width: 2px; }
+  .speech p { font-size: 13.5px; line-height: 1.5; }
+  .intro ol { font-size: 13.5px; line-height: 1.55; }
+  .bigstar { width: 84px; height: 84px; font-size: 30px; }
+  .lvup p { font-size: 14px; }
+  .unl { padding: 6px 10px; border-width: 2px; }
+  .unl img { width: 40px; height: 40px; }
+  .copt { padding: 6px; }
+  .copt img { width: 40px; height: 40px; }
+}
+
+:where(html.rot) #overlay { padding: calc(20px + var(--sat)) calc(150px + var(--sar)) calc(8px + var(--sab)) calc(16px + var(--sal)); }
+:where(html.rot) #panel { width: min(720px, 100%); max-height: calc(var(--appH) - 28px - var(--sat) - var(--sab)); padding: 24px 10px 8px; border-width: 5px; border-radius: 20px; }
+:where(html.rot) body:has(#overlay:not(.hidden)) #lvl, :where(html.rot) body:has(#overlay:not(.hidden)) #town, :where(html.rot) body:has(#overlay:not(.hidden)) #btnSettings { visibility: hidden; }
+:where(html.rot) .ribbon { top: -18px; font-size: 16px; padding: 3px 18px; border-width: 2px; border-radius: 11px; box-shadow: 0 3px 0 var(--red-d); }
+:where(html.rot) #panelClose { top: -14px; right: -14px; width: 38px; height: 38px; font-size: 24px; }
+:where(html.rot) #panelBody { font-size: 14px; padding: 2px 2px 4px; }
+:where(html.rot) .card { padding: 6px 8px; border-width: 2px; border-radius: 12px; }
+:where(html.rot) .card.row { gap: 8px; margin-bottom: 6px; }
+:where(html.rot) img.big { width: 38px; height: 38px; }
+:where(html.rot) .grow1 b { font-size: 14px; line-height: 1.3; }
+:where(html.rot) .grow1 small { font-size: 11.5px; line-height: 1.35; }
+:where(html.rot) .btn { font-size: 14px; padding: 6px 12px; border-radius: 12px; }
+:where(html.rot) .btn.sm { font-size: 12px; padding: 4px 8px; border-radius: 10px; }
+:where(html.rot) .btn.big { font-size: 17px; padding: 8px 28px; border-radius: 14px; }
+:where(html.rot) .lvtag { font-size: 11px; padding: 3px 7px; }
+:where(html.rot) .sub { margin: 8px 0 5px; font-size: 14px; scroll-margin-top: 40px; }
+:where(html.rot) .hint { font-size: 12px; margin-top: 6px; line-height: 1.45; }
+:where(html.rot) .hint.boxed, :where(html.rot) .hint.warnline { padding: 5px 8px; margin-bottom: 6px; }
+:where(html.rot) .jump { padding: 4px 2px; margin-bottom: 4px; }
+:where(html.rot) .jump button { font-size: 12.5px; padding: 4px 10px; }
+:where(html.rot) .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+:where(html.rot) .list > .card.row { margin: 0; cursor: pointer; }
+:where(html.rot) .list .grow1 small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+:where(html.rot) .list .card.open .grow1 small { display: block; -webkit-line-clamp: unset; }
+:where(html.rot) .cap { margin-bottom: 6px; font-size: 13px; }
+:where(html.rot) .capbar { height: 14px; }
+:where(html.rot) .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-bottom: 6px; }
+:where(html.rot) .item img.big { width: 34px; height: 34px; }
+:where(html.rot) .iname { font-size: 13px; }
+:where(html.rot) .icount { font-size: 16px; }
+:where(html.rot) .sellrow { margin-top: 3px; gap: 4px; }
+:where(html.rot) .empty { padding: 10px 0; }
+:where(html.rot) .orders { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+:where(html.rot) .order { gap: 5px; }
+:where(html.rot) img.face { width: 34px; height: 34px; }
+:where(html.rot) img.face.md { width: 34px; height: 34px; }
+:where(html.rot) img.face.big { width: 46px; height: 46px; }
+:where(html.rot) .who { gap: 6px; }
+:where(html.rot) .need { min-width: 46px; padding: 2px 4px; font-size: 12px; }
+:where(html.rot) .need img { width: 28px; height: 28px; }
+:where(html.rot) .reward { gap: 10px; font-size: 14px; }
+:where(html.rot) .order.wait { min-height: 110px; font-size: 13px; gap: 8px; }
+:where(html.rot) .mood { padding: 6px 10px; gap: 10px; font-size: 13px; line-height: 1.4; border-width: 2px; border-radius: 12px; }
+:where(html.rot) .mood img { width: 44px; height: 44px; }
+:where(html.rot) .moodnum { font-size: 24px; }
+:where(html.rot) .stats { gap: 6px; margin-top: 6px; }
+:where(html.rot) .stats div { padding: 4px; border-radius: 10px; }
+:where(html.rot) .stats img { width: 22px; height: 22px; }
+:where(html.rot) .stats b { font-size: 15px; }
+:where(html.rot) .factors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+:where(html.rot) .fac { padding: 5px 8px; border-radius: 10px; }
+:where(html.rot) .fhead small { font-size: 11px; }
+:where(html.rot) .fval { font-size: 14px; }
+:where(html.rot) .fbar { height: 8px; margin-top: 3px; }
+:where(html.rot) .ftip { font-size: 11px; margin-top: 3px; }
+:where(html.rot) .fgroup { margin: 8px 2px 4px; }
+:where(html.rot) .tax { padding: 4px; border-width: 2px; border-radius: 10px; }
+:where(html.rot) .report { font-size: 13px; line-height: 1.5; }
+:where(html.rot) .mkhead { gap: 6px; margin-bottom: 6px; }
+:where(html.rot) .mkhead div { padding: 4px; border-radius: 10px; }
+:where(html.rot) .mkhead b { font-size: 16px; }
+:where(html.rot) .flow { margin-bottom: 4px; }
+:where(html.rot) .flow > div { padding: 4px; border-radius: 10px; }
+:where(html.rot) .flow img { width: 26px; height: 26px; }
+:where(html.rot) .flow b { font-size: 16px; }
+:where(html.rot) .flowline { margin-bottom: 6px; }
+:where(html.rot) .tabs { margin-bottom: 6px; padding: 3px; border-radius: 12px; }
+:where(html.rot) .tab { font-size: 13px; padding: 5px 4px; }
+:where(html.rot) .ptable { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+:where(html.rot) .prow { grid-template-columns: 32px minmax(50px, 1fr) 50px 52px; padding: 4px 8px; gap: 1px 6px; border-radius: 10px; }
+:where(html.rot) .prow > img { width: 30px; height: 30px; }
+:where(html.rot) .pnow b { font-size: 18px; }
+:where(html.rot) .spark { width: 52px; height: 22px; }
+:where(html.rot) .pinfo { font-size: 10.5px; }
+:where(html.rot) .card.frow { padding: 5px 8px; gap: 8px; margin-bottom: 6px; }
+:where(html.rot) .frow .grow1 b { font-size: 14px; }
+:where(html.rot) .speech { padding: 6px 10px; gap: 10px; border-width: 2px; }
+:where(html.rot) .speech p { font-size: 13.5px; line-height: 1.5; }
+:where(html.rot) .intro ol { font-size: 13.5px; line-height: 1.55; }
+:where(html.rot) .bigstar { width: 84px; height: 84px; font-size: 30px; }
+:where(html.rot) .lvup p { font-size: 14px; }
+:where(html.rot) .unl { padding: 6px 10px; border-width: 2px; }
+:where(html.rot) .unl img { width: 40px; height: 40px; }
+:where(html.rot) .copt { padding: 6px; }
+:where(html.rot) .copt img { width: 40px; height: 40px; }

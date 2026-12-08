@@ -1081,6 +1081,7 @@
     if (tst.classList.contains('show')) tst.classList.add('top'); // ข้อความที่ค้างอยู่ ย้ายขึ้นบน จะได้ไม่บังปุ่มในหน้าต่าง
     $('panelTitle').textContent = title;
     $('overlay').className = 'k-' + kind;
+    $('panelBody').onscroll = null; // (0.17.4) แถบหมวดของร้านค้าตั้งไว้ ห้ามติดไปหน้าต่างอื่น
     render($('panelBody'));
     $('panelBody').scrollTop = 0;
   }
@@ -1185,7 +1186,10 @@
   function renderShop(body) {
     const S = G.S;
     // ผังเมือง: วาดโซนแล้วชาวเมืองสร้างเอง (ไม่เสียเงิน)
-    let h = '<div class="sub">ผังเมือง <small class="soft">วาดโซน แล้วชาวเมืองมาสร้างเอง (ไม่เสียเงิน)</small></div><div class="list">';
+    // (0.17.4) แถบหมวดด้านบน แตะแล้วเลื่อนไปหมวดนั้นทันที ไม่ต้องเลื่อนหาไกล
+    const cats = ['ฟาร์ม', 'เมือง', 'บริการรัฐ', 'ชุมชน', 'ตกแต่ง'].filter((c) => D.shop.some((it) => it.cat === c));
+    let h = '<div class="jump">' + ['ผังเมือง'].concat(cats, ['เร็ว ๆ นี้']).map((c, i) => `<button class="${i ? '' : 'on'}" data-jump="${i}">${c}</button>`).join('') + '</div>';
+    h += '<div class="sub" data-sec="0">ผังเมือง <small class="soft">วาดโซน แล้วชาวเมืองมาสร้างเอง (ไม่เสียเงิน)</small></div><div class="list">';
     ['res', 'farm', 'live', 'com', 'ind'].map((k) => [k, D.zones[k].name, D.zones[k].desc + (k === 'res' && S.level >= D.condo.level ? ' · มีที่ว่าง 2×2 ติดถนน นักลงทุนจะมาสร้างคอนโดเมื่อที่อยู่ไม่พอ' : '')])
       .concat([['erase', 'ลบโซน', 'ยกเลิกโซนในช่องที่ยังไม่มีใครสร้าง']]).forEach(([k, name, desc]) => {
       const locked = !G.zoneUnlocked(k);
@@ -1193,8 +1197,8 @@
         (locked ? `<span class="lvtag">Lv.${D.zones[k].level}</span>` : `<button class="btn ${k === 'erase' ? 'ghost' : 'green'}" data-zone="${k}">${k === 'erase' ? 'ลบ' : 'วาด'}</button>`) + '</div>';
     });
     h += '</div>';
-    ['ฟาร์ม', 'เมือง', 'บริการรัฐ', 'ชุมชน', 'ตกแต่ง'].forEach((cat) => {
-      h += `<div class="sub">${cat}</div><div class="list">`;
+    cats.forEach((cat, ci) => {
+      h += `<div class="sub" data-sec="${ci + 1}">${cat}</div><div class="list">`;
       D.shop.filter((it) => it.cat === cat).forEach((it) => {
         const locked = S.level < it.level;
         const price = G.shopPrice(it.id);
@@ -1210,7 +1214,7 @@
       h += '</div>';
     });
     h += '<p class="hint">ย้ายหรือรื้อของรัฐ: กดค้างที่ของชิ้นนั้น หรือแตะแล้วกด "ย้าย" · บ้าน ที่นา โรงงานของประชาชน ต้องเวนคืน</p>';
-    h += '<div class="sub">เร็ว ๆ นี้</div><div class="list">';
+    h += `<div class="sub" data-sec="${cats.length + 1}">เร็ว ๆ นี้</div><div class="list">`;
     D.comingSoon.forEach((c) => {
       h += `<div class="card row locked"><img class="big" src="${icon('lock')}" alt=""><div class="grow1"><b>${c.name}</b><small>มาในอัปเดตถัดไป</small></div><span class="lvtag">Lv.${c.level}</span></div>`;
     });
@@ -1221,6 +1225,31 @@
     });
     body.querySelectorAll('[data-zone]').forEach((b) => {
       b.onclick = () => { FC.A.click(); UI.closePanel(); UI.startZoning(b.dataset.zone); };
+    });
+    // แถบหมวด: แตะแล้วเลื่อนไปหัวข้อนั้น · เลื่อนเองแล้วแถบบอกว่าอยู่หมวดไหน
+    const secs = [...body.querySelectorAll('.sub[data-sec]')];
+    const tabs = [...body.querySelectorAll('[data-jump]')];
+    const bar = body.querySelector('.jump');
+    const mark = (i) => tabs.forEach((t, k) => t.classList.toggle('on', k === i));
+    tabs.forEach((t) => {
+      t.onclick = () => {
+        FC.A.click();
+        const sec = secs[+t.dataset.jump];
+        if (sec) body.scrollTop = Math.max(0, sec.offsetTop - bar.offsetHeight - 4);
+        mark(+t.dataset.jump);
+      };
+    });
+    body.onscroll = () => {
+      const y = body.scrollTop + bar.offsetHeight + 12;
+      let cur = 0;
+      secs.forEach((sec, i) => { if (sec.offsetTop <= y) cur = i; });
+      if (body.scrollTop > 0 && body.scrollTop + body.clientHeight >= body.scrollHeight - 4) cur = secs.length - 1;
+      mark(cur);
+    };
+    body.onscroll(); // วาดใหม่ระหว่างเปิดอยู่ (หน้าต่างสด) ให้แถบบอกหมวดเดิม
+    // จอเตี้ย (มือถือแนวนอน) คำอธิบายย่อเหลือ 2 บรรทัด แตะการ์ดเพื่ออ่านเต็ม
+    body.querySelectorAll('.list > .card').forEach((c) => {
+      c.addEventListener('click', (e) => { if (!e.target.closest('button')) c.classList.toggle('open'); });
     });
   }
 
