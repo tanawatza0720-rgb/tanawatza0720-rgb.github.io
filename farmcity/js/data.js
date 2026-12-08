@@ -7,7 +7,7 @@ window.FC = window.FC || {};
 (function () {
   const D = {};
 
-  D.VERSION = '0.22.3';
+  D.VERSION = '0.23.0';
   D.SAVE_KEY = 'farmcity_save_v4';
   D.OLD_SAVE_KEY = 'farmcity_save_v3'; // เซฟจากเวอร์ชัน 0.4 (เกาะเล็ก) จะถูกย้ายมาเกาะใหม่ให้อัตโนมัติ
 
@@ -118,7 +118,7 @@ window.FC = window.FC || {};
   // ---------- ร้านค้า ----------
   // ราคาชิ้นถัดไป = basePrice × growth^(จำนวนที่ซื้อไปแล้ว)
   D.shop = [
-    { id: 'field',   cat: 'ฟาร์ม',  name: 'แปลงปลูก',       desc: 'ที่ดินสำหรับปลูกพืช',                basePrice: 40, growth: 1.35, level: 1 },
+    { id: 'field',   cat: 'ฟาร์ม',  name: 'แปลงปลูก',       desc: 'ที่ดินสำหรับปลูกพืช · ฟาร์มของรัฐมีได้สูงสุด 12 แปลง', basePrice: 40, growth: 1.35, level: 1, max: 12, unit: 'แปลง' }, // (0.23) จำกัด 12 แปลง กันปั๊มเงิน (เซฟเก่าที่มีเกินไม่ลบ แต่ซื้อเพิ่มไม่ได้)
     { id: 'coop',    cat: 'ฟาร์ม',  name: 'สหกรณ์การเกษตร',  desc: 'ชาวนาได้ผลผลิต +25% ค่าเมล็ดถูกลงครึ่งหนึ่ง · ค่าดูแล 4/วัน', basePrice: 220, growth: 2, level: 4, max: 1 },
     { id: 'road',    cat: 'เมือง',  name: 'ถนน',            desc: 'วางต่อกันได้หลายช่อง',               basePrice: 5,  growth: 1.0,  level: 1 },
     { id: 'well',    cat: 'เมือง',  name: 'บ่อน้ำ',          desc: 'น้ำสะอาดพอใช้สำหรับ 8 คน',            basePrice: 80, growth: 1.3,  level: 2 },

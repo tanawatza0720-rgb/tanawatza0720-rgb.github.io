@@ -696,7 +696,7 @@
     if (!G.shopItem(id)) return { ok: false, msg: 'ร้านค้าไม่มีของชิ้นนี้แล้ว' };
     const price = G.shopPrice(id);
     if (S.coins < price) return { ok: false, msg: 'เหรียญไม่พอ' };
-    if (G.soldOut(id)) return { ok: false, msg: 'มีได้แห่งเดียวในเมือง' };
+    if (G.soldOut(id)) { const it = G.shopItem(id); return { ok: false, msg: it.max > 1 ? `${it.name}มีได้สูงสุด ${it.max} ${it.unit || 'แห่ง'}แล้ว` : 'มีได้แห่งเดียวในเมือง' }; }
     if (!G.canPlace(id, x, y)) {
       const free = G.isLand(x, y) && !G.objAt(x, y) && !G.isPath(x, y);
       const n = G.size(id);

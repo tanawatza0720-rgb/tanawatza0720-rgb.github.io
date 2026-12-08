@@ -1337,10 +1337,11 @@
         const locked = S.level < it.level;
         const price = G.shopPrice(it.id);
         const done = G.soldOut(it.id);
-        h += `<div class="card row ${locked ? 'locked' : ''}"><img class="big" src="${icon(it.id)}" alt=""><div class="grow1"><b>${it.name}</b><small>${it.desc}</small></div>` +
+        const have = it.max > 1 ? S.objects.filter((o) => o.type === it.id).length : 0; // (0.23) ของที่มีได้หลายชิ้นแต่มีเพดาน เช่น แปลงปลูก 12
+        h += `<div class="card row ${locked ? 'locked' : ''}"><img class="big" src="${icon(it.id)}" alt=""><div class="grow1"><b>${it.name}</b><small>${it.desc}${it.max > 1 ? ` · มีแล้ว ${Math.min(have, 999)}/${it.max} ${it.unit || 'แห่ง'}` : ''}</small></div>` +
           (locked
             ? `<span class="lvtag">Lv.${it.level}</span>`
-            : done ? '<span class="lvtag ok">มีแล้ว</span>'
+            : done ? `<span class="lvtag ok">${it.max > 1 ? 'ครบ ' + it.max + ' ' + (it.unit || 'แห่ง') : 'มีแล้ว'}</span>`
             : `<button class="btn green" data-buy="${it.id}" ${S.coins < price ? 'disabled' : ''}><img class="mini" src="${icon('coin')}" alt="">${fmt(price)}</button>`) +
           '</div>';
         if (it.id === 'road') h += `<div class="card row"><img class="big" src="${icon('unroad')}" alt=""><div class="grow1"><b>รื้อถนน</b><small>ลากบนถนนที่ไม่ใช้แล้ว รื้อได้ทันที (ไม่ได้เงินคืน)</small></div><button class="btn ghost" data-zone="unroad">รื้อ</button></div>`;
