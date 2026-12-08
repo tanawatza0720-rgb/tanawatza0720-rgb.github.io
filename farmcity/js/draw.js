@@ -746,6 +746,27 @@
       star(c, 32, 24, 9, 4, 5); c.fillStyle = '#fff3b0'; c.fill();
       ell(c, 21, 16, 3, 6, -0.3, 'rgba(255,255,255,.6)');
     },
+    // (0.22) หนังสือพิมพ์ (ปุ่มข่าว) และกล่องคำพูด (คุยกับชาวเมือง)
+    news(c) {
+      c.fillStyle = '#c9b98f'; rrect(c, 9, 13, 48, 42, 5); c.fill();
+      c.fillStyle = '#fffaf0'; rrect(c, 7, 9, 48, 42, 5); c.fill();
+      c.strokeStyle = '#b9a77a'; c.lineWidth = 2; rrect(c, 7, 9, 48, 42, 5); c.stroke();
+      c.fillStyle = '#3d4a5c'; c.fillRect(13, 15, 36, 6);
+      c.fillStyle = '#e8453c'; c.fillRect(13, 25, 15, 14);
+      c.fillStyle = '#9aa7b4';
+      [26, 31, 36].forEach((y) => c.fillRect(31, y, 18, 2.6));
+      [43, 47].forEach((y) => c.fillRect(13, y, 36, 2.6));
+    },
+    chat(c) {
+      c.fillStyle = '#5fa83a'; rrect(c, 6, 10, 46, 32, 12); c.fill();
+      c.beginPath(); c.moveTo(16, 38); c.lineTo(12, 52); c.lineTo(28, 40); c.closePath(); c.fill();
+      c.fillStyle = '#7dcf4f'; rrect(c, 6, 7, 46, 32, 12); c.fill();
+      c.beginPath(); c.moveTo(16, 35); c.lineTo(12, 49); c.lineTo(28, 37); c.closePath(); c.fill();
+      c.fillStyle = '#fff'; [18, 29, 40].forEach((x) => circle(c, x, 23, 3.6, '#fff'));
+      c.fillStyle = '#ffcf3a'; rrect(c, 34, 30, 24, 20, 8); c.fill();
+      c.beginPath(); c.moveTo(50, 46); c.lineTo(56, 56); c.lineTo(44, 48); c.closePath(); c.fill();
+      circle(c, 46, 40, 2.4, '#a0612a');
+    },
     coin(c) {
       circle(c, 32, 35, 25, '#d4900c');
       circle(c, 32, 32, 25, '#ffcf3a');

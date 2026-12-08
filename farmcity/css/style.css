@@ -88,6 +88,29 @@ canvas#fx { position: fixed; inset: 0; pointer-events: none; z-index: 70; }
   height: 40px; padding: 0 12px 0 4px; gap: 4px; font-size: 15px; font-weight: 600; }
 #btnRank img { width: 30px; height: 30px; }
 #btnRank:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wood-d); }
+/* (0.22) ปุ่มหนังสือพิมพ์ AI ใต้ปุ่มอันดับ · จุดแดง = มีฉบับใหม่ยังไม่อ่าน */
+#btnNews { position: fixed; z-index: 47; cursor: pointer; font-family: inherit; color: var(--ink);
+  top: calc(114px + var(--sat)); right: calc(14px + var(--sar));
+  height: 40px; padding: 0 12px 0 4px; gap: 4px; font-size: 15px; font-weight: 600; }
+#btnNews img { width: 30px; height: 30px; }
+#btnNews:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wood-d); }
+#btnNews.dot::after { content: ''; position: absolute; top: -3px; right: -3px; width: 13px; height: 13px; border-radius: 50%; background: #e8453c; border: 2px solid #fff; }
+/* หนังสือพิมพ์ */
+.paper { background: #fffdf5; border: 2px solid #e3d6b4; border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; box-shadow: 0 3px 0 #e3d6b4; }
+.paper .pmast { font-size: 24px; font-weight: 800; text-align: center; letter-spacing: 1px; border-bottom: 3px double #b9a77a; padding-bottom: 4px; }
+.paper .pdate { font-size: 12px; text-align: center; color: #8a7a55; margin: 4px 0 8px; }
+.paper h3 { margin: 4px 0 6px; font-size: 19px; line-height: 1.35; }
+.paper p { margin: 0 0 6px; line-height: 1.55; }
+/* แชทกับชาวเมือง */
+.chathead { margin-bottom: 6px; }
+.chatlog { display: flex; flex-direction: column; gap: 6px; max-height: 42vh; overflow-y: auto; padding: 4px 2px 8px; }
+.chatlog .msg { max-width: 82%; padding: 7px 11px; border-radius: 14px; line-height: 1.45; font-size: 15px; }
+.chatlog .msg.them { align-self: flex-start; background: #fff; border: 2px solid #e4d9bd; border-bottom-left-radius: 4px; }
+.chatlog .msg.me { align-self: flex-end; background: #d9f2c8; border: 2px solid #a9d68c; border-bottom-right-radius: 4px; }
+.chatlog .msg.typing { color: #8a7a55; font-style: italic; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.chips .btn[disabled] { opacity: .5; }
+.tipchat { margin-top: 6px; align-self: flex-start; }
 #town #popImg { margin-left: 8px; }
 #town.m-complain { border-color: #e3936a; box-shadow: 0 4px 0 #b86a45; }
 #town.m-protest { border-color: var(--red); box-shadow: 0 4px 0 var(--red-d); background: #fff0ec; animation: wiggle 1.6s infinite; }
@@ -207,7 +230,7 @@ img.face.md { width: 44px; height: 44px; }
   padding: calc(38px + var(--sat)) calc(16px + max(var(--sal), var(--sar))) calc(38px + var(--sab));
   animation: fade .2s;
 }
-body:has(#overlay:not(.hidden)) :is(#lvl, #town, #btnSettings, #coins, #btnRank) { visibility: hidden; }
+body:has(#overlay:not(.hidden)) :is(#lvl, #town, #btnSettings, #coins, #btnRank, #btnNews) { visibility: hidden; }
 #panel {
   position: relative; width: min(580px, 100%); max-height: calc(var(--appH) - 76px - var(--sat) - var(--sab));
   background: var(--cream); border: 6px solid var(--wood); border-radius: 26px;
@@ -395,6 +418,8 @@ img.face.big { width: 66px; height: 66px; }
   :where(html:not(.rot)) #town img { width: 26px; height: 26px; }
   :where(html:not(.rot)) #btnRank { top: calc(62px + var(--sat)); height: 36px; font-size: 14px; }
   :where(html:not(.rot)) #btnRank img { width: 26px; height: 26px; }
+  :where(html:not(.rot)) #btnNews { top: calc(104px + var(--sat)); height: 36px; font-size: 14px; }
+  :where(html:not(.rot)) #btnNews img { width: 26px; height: 26px; }
   :where(html:not(.rot)) .daybar { width: 44px; }
   :where(html:not(.rot)) .stats b, :where(html:not(.rot)) .mkhead b { font-size: 16px; }
   :where(html:not(.rot)) .mood img { width: 48px; height: 48px; }
@@ -727,7 +752,7 @@ html.rot body {
    คำอธิบายย่อ 2 บรรทัด (แตะการ์ดอ่านเต็ม) คำสั่งซื้อ 3 ช่อง โกดังช่องเล็ก ศาลาว่าการ/ราคาตลาด 2 คอลัมน์ */
 @media (max-height: 500px) and (orientation: landscape) {  #overlay { padding: calc(20px + var(--sat)) calc(16px + max(var(--sal), var(--sar))) calc(8px + var(--sab)); }
   #panel { width: min(720px, 100%); max-height: calc(var(--appH) - 28px - var(--sat) - var(--sab)); padding: 24px 10px 8px; border-width: 5px; border-radius: 20px; }
-  body:has(#overlay:not(.hidden)) #lvl, body:has(#overlay:not(.hidden)) #town, body:has(#overlay:not(.hidden)) #btnSettings, body:has(#overlay:not(.hidden)) #coins, body:has(#overlay:not(.hidden)) #btnRank { visibility: hidden; }
+  body:has(#overlay:not(.hidden)) #lvl, body:has(#overlay:not(.hidden)) #town, body:has(#overlay:not(.hidden)) #btnSettings, body:has(#overlay:not(.hidden)) #coins, body:has(#overlay:not(.hidden)) #btnRank, body:has(#overlay:not(.hidden)) #btnNews { visibility: hidden; }
   #panelCoins { top: -14px; left: -14px; height: 34px; border-width: 2px; padding: 0 10px 0 3px; box-shadow: 0 3px 0 rgba(120, 80, 30, .35); }
   #panelCoins img { width: 26px; height: 26px; }
   #panelCoins span { font-size: 15px; font-weight: 600; margin-left: 3px; }
@@ -818,7 +843,7 @@ html.rot body {
 
 :where(html.rot) #overlay { padding: calc(20px + var(--sat)) calc(16px + max(var(--sal), var(--sar))) calc(8px + var(--sab)); }
 :where(html.rot) #panel { width: min(720px, 100%); max-height: calc(var(--appH) - 28px - var(--sat) - var(--sab)); padding: 24px 10px 8px; border-width: 5px; border-radius: 20px; }
-:where(html.rot) body:has(#overlay:not(.hidden)) #lvl, :where(html.rot) body:has(#overlay:not(.hidden)) #town, :where(html.rot) body:has(#overlay:not(.hidden)) #btnSettings, :where(html.rot) body:has(#overlay:not(.hidden)) #coins, :where(html.rot) body:has(#overlay:not(.hidden)) #btnRank { visibility: hidden; }
+:where(html.rot) body:has(#overlay:not(.hidden)) #lvl, :where(html.rot) body:has(#overlay:not(.hidden)) #town, :where(html.rot) body:has(#overlay:not(.hidden)) #btnSettings, :where(html.rot) body:has(#overlay:not(.hidden)) #coins, :where(html.rot) body:has(#overlay:not(.hidden)) #btnRank, body:has(#overlay:not(.hidden)) #btnNews { visibility: hidden; }
 :where(html.rot) #panelCoins { top: -14px; left: -14px; height: 34px; border-width: 2px; padding: 0 10px 0 3px; box-shadow: 0 3px 0 rgba(120, 80, 30, .35); }
 :where(html.rot) #panelCoins img { width: 26px; height: 26px; }
 :where(html.rot) #panelCoins span { font-size: 15px; font-weight: 600; margin-left: 3px; }

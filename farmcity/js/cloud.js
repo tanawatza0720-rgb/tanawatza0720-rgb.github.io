@@ -487,6 +487,19 @@
     if (r.status === 0) return { ok: false, offline: true };
     return fail(r);
   }; // เซฟขึ้นคลาวด์ทันที (ใช้ทดสอบ / ปุ่มลองอีกครั้ง)
+  // (0.22) ชาวเมือง AI: เรียก Edge Function farmcity-ai (คีย์ Gemini อยู่บนเซิร์ฟเวอร์) · ต้องล็อกอิน
+  //   คืนผลจากเซิร์ฟเวอร์ { ok, json, usage, left } หรือ { ok: false, offline | auth | setup | why }
+  C.ai = async function (body, timeout) {
+    let at = null;
+    try { at = sess ? await token() : null; } catch (e) { return { ok: false, offline: true }; }
+    if (!at) return { ok: false, auth: true };
+    const r = await call('POST', '/functions/v1/farmcity-ai', { at, body: JSON.stringify(body), timeout: timeout || 60000 });
+    if (r.status === 0) return { ok: false, offline: true };
+    if (r.status === 404) return { ok: false, setup: true }; // ยังไม่ได้ติดตั้ง Edge Function
+    if (r.status === 401) return { ok: false, auth: true };
+    if (r.data && typeof r.data === 'object') return r.data;
+    return { ok: false, status: r.status };
+  };
 
   // ---------------- ล็อกอิน / ออกจากระบบ ----------------
   C.signIn = function () {

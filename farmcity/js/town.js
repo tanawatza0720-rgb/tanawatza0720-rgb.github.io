@@ -1,6 +1,6 @@
 // =============================================================
 //  Farm City - ชาวเมืองที่เดินไปมา (พฤติกรรมและคำพูด)
-//  ขั้นที่ 3 จะให้ AI เขียนคำพูดแทนรายการประโยคด้านล่าง
+//  (0.22) ล็อกอินอยู่: AI เขียนคำพูดของแต่ละคน + บทสนทนาระหว่างชาวเมือง (js/ai.js) · ไม่มีบทจาก AI = ใช้ประโยคด้านล่าง
 // =============================================================
 (function () {
   const D = FC.D, G = FC.G, TC = D.town;
@@ -189,8 +189,68 @@
   T.thought = function (cid) {
     const mood = G.mood(), worst = G.worstFactor();
     if (mood === 'protest') return worst === 'housing' && G.exproRecent && G.exproRecent().length ? 'หยุดเวนคืน!' : PROTEST[worst || 'none'];
-    return lineFor(mood, worst);
+    const v = vs.get(cid), ai = FC.AI && v && Math.random() < 0.6 ? FC.AI.lineFor(v.c) : null; // (0.22)
+    return ai || lineFor(mood, worst);
   };
+
+  // ---------------- (0.22) บทสนทนาจาก AI: คนหนึ่งยืนรอ อีกคนเดินมาหา แล้วคุยสลับกัน ----------------
+  let talk = null, talkWait = 10;
+  const free = (v) => v && v.c && !v.talk && v.state !== 'home' && v.state !== 'atwork' && v.state !== 'hospital' && v.state !== 'protest' && !v.working && !G.isSick(v.c);
+  const near = (a, b) => Math.hypot(a.gx - b.gx, a.gy - b.gy);
+  function endTalk() {
+    if (!talk) return;
+    [talk.va, talk.vb].forEach((v) => { if (v) { v.talk = null; v.wait = 1 + Math.random() * 2; v.nextTalk = Math.max(v.nextTalk, 8); } });
+    talk = null;
+  }
+  T.talking = () => talk;
+  T.talkSoon = () => { talkWait = 0; }; // ใช้ในชุดทดสอบ
+  T.endTalk = endTalk;
+  function updateTalk(dt, t, mood, bedNow) {
+    if (talk) {
+      const { va, vb } = talk;
+      const gone = !vs.has(va.id) || !vs.has(vb.id) || mood === 'protest' || bedNow || G.isSick(va.c) || G.isSick(vb.c)
+        || ['home', 'atwork', 'hospital'].includes(va.state) || ['home', 'atwork', 'hospital'].includes(vb.state);
+      if (gone) { endTalk(); return; }
+      talk.t += dt;
+      if (talk.phase === 'meet') {
+        // คนแรกเดินช่องที่ค้างอยู่ให้จบแล้วหยุดรอ → อีกคนเดินมาที่ช่องข้าง ๆ
+        if (!va.path && !talk.spot) talk.spot = roadNbrs(va.tile[0], va.tile[1]).find((p) => !eq(p, va.tile)) || va.tile.slice();
+        if (talk.spot && !va.path && !vb.path && near(va, vb) <= 1.6) { talk.phase = 'chat'; talk.t = 0; talk.i = -1; talk.next = 0; }
+        else if (talk.spot && !vb.path && !goTo(vb, talk.spot)) { endTalk(); return; }
+        else if (talk.t > 30) { endTalk(); return; }
+      }
+      if (talk.phase === 'chat') {
+        // หันหน้าเข้าหากัน
+        va.dir = Math.sign((vb.gx - va.gx) - (vb.gy - va.gy)) || 1; vb.dir = -va.dir;
+        talk.next -= dt;
+        if (talk.next <= 0) {
+          talk.i++;
+          const L = talk.tk.lines[talk.i];
+          if (!L) { endTalk(); return; }
+          const who = L.who === 'a' ? va : vb;
+          const dur = Math.min(4.6, 2.2 + L.text.length * 0.05);
+          T.say(who.id, L.text, dur);
+          talk.next = dur + 0.25;
+        }
+      }
+      return;
+    }
+    talkWait -= dt;
+    if (talkWait > 0 || !FC.AI || mood === 'protest' || bedNow) return;
+    talkWait = 14 + Math.random() * 12;
+    const tk = FC.AI.nextTalk((q) => {
+      const a = vs.get(q.a), b = vs.get(q.b);
+      return free(a) && free(b) && near(a, b) < 9; // สองคนอยู่นอกบ้าน ไม่ได้ทำงาน และอยู่ใกล้กัน (เดินมาหาไม่เกินราว 10 วินาที)
+    });
+    if (!tk) return;
+    const va = vs.get(tk.a), vb = vs.get(tk.b);
+    talk = { tk, va, vb, spot: null, phase: 'meet', t: 0 };
+    va.talk = vb.talk = talk;
+    va.wait = 99;
+    // กำลังเดินอยู่: เดินช่องที่ค้างให้จบแล้วหยุด (ไม่วาร์ป) · ยกเลิกการกลับบ้าน (คุยเสร็จค่อยไปต่อ)
+    [va, vb].forEach((v) => { if (v.path) v.path = v.path.slice(0, Math.min(v.path.length, v.seg + 2)); v.goingHome = false; });
+    FC.AI.talkDone(tk);
+  }
 
   // ชาวนาไปทำงานที่แปลงช่วงเช้าถึงบ่าย (สลับไปดูอีกแปลงตอนสาย)
   let plotsBy = new Map(), pensBy = new Map();
@@ -247,6 +307,7 @@
     const festDoor = G.festivalToday && G.festivalToday() ? doorTile(find('temple')) : null;
     const plaza = mood === 'protest' ? spots() : null;
     const bedNow = G.bedtime ? G.bedtime() : false;
+    updateTalk(dt, t, mood, bedNow); // (0.22)
     let idx = 0;
     vs.forEach((v) => {
       const myIdx = idx++;
@@ -327,7 +388,9 @@
           v.sign = null;
           if (v.state === 'protest') { v.state = 'idle'; v.wait = Math.random() * 2; }
           v.wait -= dt;
-          if (wantMarket && marketDoor && !eq(v.tile, marketDoor)) {
+          if (v.talk) {
+            // (0.22) กำลังคุยกับเพื่อนบ้าน ยืนรอ/ยืนคุย (คนที่เดินมาหา ตัวจัดการบทสนทนาสั่งเดินเอง)
+          } else if (wantMarket && marketDoor && !eq(v.tile, marketDoor)) {
             goTo(v, marketDoor);
           } else if (shift) {
             const d = doorTile(shift);
@@ -365,9 +428,11 @@
 
       // พูดเป็นระยะ
       v.nextTalk -= dt;
-      if (v.nextTalk <= 0 && v.state !== 'home' && v.state !== 'atwork' && v.state !== 'hospital') {
+      if (v.nextTalk <= 0 && v.state !== 'home' && v.state !== 'atwork' && v.state !== 'hospital' && !v.talk) {
         v.nextTalk = (mood === 'protest' ? 6 : 14) + Math.random() * 18;
+        const ai = mood !== 'protest' && FC.AI && Math.random() < 0.55 ? FC.AI.lineFor(v.c) : null; // (0.22) คำพูดจาก AI
         if (mood === 'protest') T.say(v.id, PROTEST[worst || 'none'], 3, true);
+        else if (ai) T.say(v.id, ai, Math.min(4.6, 2.4 + ai.length * 0.05));
         else if (v.working && job && Math.random() < 0.6) T.say(v.id, farmLine(job), 3);
         else if (!v.kid && v.c && !G.hasJob(v.c) && mood !== 'happy' && Math.random() < 0.45) T.say(v.id, pick(JOBLESS), 3);
         else if (mood !== 'complain' && Math.random() < 0.45 && T.workLine(v.c)) T.say(v.id, T.workLine(v.c), 3); // (0.21) คุยเรื่องงานของตัวเอง
@@ -440,5 +505,5 @@
     }
   };
   T.get = (id) => vs.get(id);
-  T.clear = () => vs.clear();
+  T.clear = () => { vs.clear(); talk = null; };
 })();
