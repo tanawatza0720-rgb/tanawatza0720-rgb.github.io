@@ -31,9 +31,16 @@
   APP.standalone = () => mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)') || navigator.standalone === true;
 
   APP.update = function () {
-    const vw = window.innerWidth, vh = window.innerHeight;
+    const vw = window.innerWidth;
+    let vh = window.innerHeight, sbar = 0;
     const rot = !off && (force || ((!APP.test || auto) && APP.phone())) && vh > vw;
-    APP.rot = rot; APP.vw = vw; APP.vh = vh;
+    // (0.17.1) แอปบนไอโฟน (เปิดจากหน้าจอโฮม): หน้าเกมเริ่มใต้แถบสถานะ แต่ innerHeight ไม่นับแถบสถานะ
+    // → เกมสั้นกว่าจอ เหลือแถบว่างด้านล่าง · ใช้ความสูงจอเต็ม และเว้นที่ให้แถบสถานะ (ด้านซ้ายของจอเกม)
+    if (rot && APP.ios && APP.standalone()) {
+      const full = Math.max(screen.width || 0, screen.height || 0);
+      if (full > vh && full - vh <= 80) { sbar = full - vh; vh = full; }
+    }
+    APP.rot = rot; APP.vw = vw; APP.vh = vh; APP.sbar = sbar;
     APP.w = rot ? vh : vw;
     APP.h = rot ? vw : vh;
     html.classList.toggle('rot', rot);
@@ -41,6 +48,7 @@
     st.setProperty('--appW', APP.w + 'px');
     st.setProperty('--appH', APP.h + 'px');
     st.setProperty('--vpW', vw + 'px');
+    st.setProperty('--sbar', sbar + 'px');
   };
   // จุดบนจอจริง (clientX/Y) → จุดบนจอเกม (หมุนแล้ว: ซ้ายบนของเกมอยู่มุมขวาบนของจอจริง)
   APP.px = (e) => (APP.rot ? e.clientY : e.clientX);

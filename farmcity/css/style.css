@@ -576,6 +576,14 @@ small.quote { font-style: italic; color: var(--ink, #4a3a2a); }
 
 /* ---------- 0.17 บังคับแนวนอนบนมือถือ: จับแนวตั้ง → หมุนทั้งเกมตามเข็มนาฬิกา (js/app.js) ---------- */
 html.rot, html.rot body { overflow: hidden; }
+/* ขอบจอปลอดภัยตอนหมุน (0.17.1): ซ้ายจอเกม = บนจอจริง (แถบสถานะ/รอยบาก) · ขวา = ล่าง (แถบโฮม) · บน = ขวา · ล่าง = ซ้าย
+   --sbar = ความสูงแถบสถานะที่ js/app.js วัดเอง (แอปบนไอโฟนบางรุ่นไม่บอก env ให้) */
+html.rot {
+  --sat: env(safe-area-inset-right, 0px);
+  --sar: env(safe-area-inset-bottom, 0px);
+  --sab: env(safe-area-inset-left, 0px);
+  --sal: max(env(safe-area-inset-top, 0px), var(--sbar, 0px));
+}
 html.rot body {
   position: fixed; top: 0; left: 0; margin: 0;
   width: var(--appW); height: var(--appH);
