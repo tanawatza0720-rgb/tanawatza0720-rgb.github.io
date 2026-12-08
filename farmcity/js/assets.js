@@ -18,7 +18,9 @@
     // (0.17.6) ไอคอนนอกร้านค้า วาดเพิ่มทีละกลุ่ม (รายการที่ยังเหลืออยู่ในคู่มือหัวข้อ 1)
     'coin xp wheat corn carrot soybean sugarcane cotton egg pork fish milk cloth clothing ' +
     // (0.18.1) กลุ่ม C สัตว์ คอก และคน
-    'chicken pig cow pen_chicken pen_pig pen_fish pen_cow pen rancher farmer').split(' ');
+    'chicken pig cow pen_chicken pen_pig pen_fish pen_cow pen rancher farmer ' +
+    // (0.18.2) กลุ่ม D เริ่มแล้ว: ป้ามาลี (face1–face7 ยังเป็นรูปเดิม)
+    'face0').split(' ');
   A.iconIds = ICON_IDS;
   A.icons = new Map();
   A.icon = (id) => A.icons.get(id) || null;
