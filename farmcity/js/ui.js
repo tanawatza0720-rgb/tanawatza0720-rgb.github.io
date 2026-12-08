@@ -32,7 +32,7 @@
       R.drawIcon(c.getContext('2d'), id, 128);
       ICON[id] = c.toDataURL();
     });
-    $('favicon').href = icon('barn');
+    // (0.17.7) ไอคอนแท็บเบราว์เซอร์ใช้ไอคอนแอป (index.html) ไม่เปลี่ยนเป็นโรงนาแล้ว
     $('coinImg').src = icon('coin');
     $('lvlStar').style.backgroundImage = 'url(' + icon('xp') + ')';
     $('btnOrders').querySelector('img').src = icon('board');
