@@ -20,7 +20,9 @@
     // (0.18.1) กลุ่ม C สัตว์ คอก และคน
     'chicken pig cow pen_chicken pen_pig pen_fish pen_cow pen rancher farmer ' +
     // (0.18.2–0.18.3) กลุ่ม D หน้าชาวเมือง: face0 จาก Canva · face1–7 จาก Gemini (เจ้าของเกมสั่งเอง)
-    'face0 face1 face2 face3 face4 face5 face6 face7').split(' ');
+    'face0 face1 face2 face3 face4 face5 face6 face7 ' +
+    // (0.18.4) กลุ่ม E อารมณ์ + F บริการ/เหตุการณ์ (Gemini)
+    'happy okay sad angry health sick safety clean theft fire water power baby osm apor people trash sun').split(' ');
   A.iconIds = ICON_IDS;
   A.icons = new Map();
   A.icon = (id) => A.icons.get(id) || null;
