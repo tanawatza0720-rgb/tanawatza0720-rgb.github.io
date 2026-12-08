@@ -593,30 +593,21 @@ html.rot body {
   transform-origin: 0 0; transform: translateX(var(--vpW)) rotate(90deg);
 }
 
-/* ---------- 0.17 หน้าแรก: เข้าสู่ระบบ / เล่นเลย / ติดตั้งแอป (js/title.js) ---------- */
+/* ---------- 0.17 หน้าแรก: เข้าสู่ระบบ / เล่นเลย / ติดตั้งแอป (js/title.js) ----------
+   0.17.8 หน้าตาใหม่ตามแบบของเจ้าของเกม: ภาพฉากฟาร์มเต็มจอ (มีโลโก้ในภาพ assets/title/bg.webp)
+   ตำแหน่งภาพ โลโก้ และกล่องเข้าเกม คิดใน title.js (layout) ให้กล่องทับที่เดิมในภาพพอดีทุกขนาดจอ */
 #title {
   position: fixed; inset: 0; z-index: 102; overflow: hidden; color: #fff;
-  background: radial-gradient(circle at 50% 35%, #7fd0f7, #2b88cf 72%);
-  display: flex; align-items: center; justify-content: center;
-  padding: calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal));
+  background: linear-gradient(#4aaee9, #8fd3f5 55%, #7cc456 56%, #5aa83a);
   transition: opacity .4s;
 }
 #title.hide { opacity: 0; pointer-events: none; }
-#title .t-cloud { position: absolute; background: rgba(255,255,255,.55); border-radius: 999px; filter: blur(1px); }
-#title .t-cloud::before, #title .t-cloud::after { content: ''; position: absolute; background: inherit; border-radius: 50%; }
-#title .t-cloud::before { width: 55%; height: 160%; left: 14%; top: -80%; }
-#title .t-cloud::after { width: 40%; height: 130%; left: 48%; top: -55%; }
-#title .t-hill {
-  position: absolute; left: -20%; right: -20%; bottom: -55%; height: 80%; border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 20%, #8fd94f, #5cb82e 60%, #4c9a1c);
-}
-.t-wrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(940px, 100%); }
-.t-brand { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.t-logo { font-size: clamp(40px, 9vmin, 64px); font-weight: 600; line-height: 1; letter-spacing: 1px; text-shadow: 0 4px 0 #1d6aa8, 0 8px 18px rgba(0,0,0,.25); }
-.t-sub { font-size: 18px; margin-top: 6px; text-shadow: 0 2px 0 #1d6aa8; }
-.t-scene { display: flex; align-items: flex-end; justify-content: center; margin-top: 8px; height: 118px; }
-.t-scene img { height: 100%; width: auto; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(0,0,0,.18)); }
-.t-scene img.s { height: 66%; margin: 0 -6px; }
+#title .t-bg { position: absolute; left: 0; top: 0; max-width: none; user-select: none; pointer-events: none; opacity: 0; transition: opacity .35s; }
+#title .t-bg.on { opacity: 1; }
+/* ชื่อเกมอยู่ในภาพแล้ว: ข้อความนี้ไว้ให้โปรแกรมอ่านหน้าจอ/ตัวทดสอบ (มองไม่เห็น) */
+.t-brand { position: absolute; color: transparent; pointer-events: none; overflow: hidden; }
+.t-brand .t-logo, .t-brand .t-sub { margin: 0; font-size: 12px; font-weight: 400; }
+/* กล่องเข้าเกม (ขวาล่าง) */
 .t-card {
   position: relative; width: min(380px, 100%); color: var(--ink); text-align: center;
   background: var(--cream); border: 6px solid var(--wood); border-radius: 26px;
@@ -624,52 +615,58 @@ html.rot body {
   padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 10px;
   animation: popin .3s cubic-bezier(.3, 1.5, .6, 1);
 }
-.t-card .btn { width: 100%; }
-.t-card .btn.big { font-size: 20px; padding: 12px 16px; }
-.t-hello { display: flex; align-items: center; gap: 10px; text-align: left; background: #fff; border: 3px solid var(--line); border-radius: 16px; padding: 8px 10px; }
-.t-hello img { width: 40px; height: 40px; flex: none; }
-.t-hello b { display: block; font-size: 15px; overflow-wrap: anywhere; }
-.t-hello small { display: block; font-size: 12px; color: var(--green-d); }
-.t-note { margin: 0; font-size: 12.5px; color: var(--soft); line-height: 1.45; }
-.t-link { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: #2b78b8; text-decoration: underline; cursor: pointer; }
-.btn.gbtn { background: #fff; color: #2f3a45; border: 2px solid #d6dbe1; box-shadow: 0 4px 0 #b9bcc1; gap: 10px; }
-.btn.gbtn img { width: 28px; height: 28px; }
-.t-card .btn.big { margin-top: 0; }
-.t-or { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--soft); }
-.t-or::before, .t-or::after { content: ''; flex: 1; height: 2px; background: var(--line); border-radius: 2px; }
-.t-install {
-  position: absolute; left: calc(14px + var(--sal)); bottom: calc(14px + var(--sab)); z-index: 2;
-  display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer;
-  color: #fff; background: rgba(20, 70, 120, .55); border: 2px solid rgba(255,255,255,.85); border-radius: 999px; padding: 7px 16px 7px 10px;
-  box-shadow: 0 3px 0 rgba(0,0,0,.18);
+#tCard {
+  position: absolute; right: auto; width: auto; font-size: 16px; box-sizing: border-box;
+  justify-content: center; gap: .62em; padding: 1.05em 1.25em .85em; overflow-y: auto;
+  background: linear-gradient(#fffaf0, #fff1d9); border: .42em solid #c98a4b; border-radius: 1.7em;
+  box-shadow: inset 0 0 0 .22em #fff4dc, 0 .45em 0 #8f5726, 0 1.2em 2.6em rgba(40, 25, 5, .35);
 }
-.t-install svg { width: 22px; height: 22px; }
-.t-install:active { transform: translateY(2px); box-shadow: none; }
-.t-ver { position: absolute; right: calc(14px + var(--sar)); bottom: calc(12px + var(--sab)); font-size: 12px; opacity: .85; z-index: 2; }
+.t-card .btn { width: 100%; }
+.t-card .btn.big { font-size: 20px; padding: 12px 16px; margin-top: 0; }
+#tCard .btn.big { font-size: 1.45em; padding: .5em .8em; border-radius: .7em; }
+#tCard .btn.green {
+  color: #fff; font-weight: 600; letter-spacing: .3px; text-shadow: 0 2px 0 #2f7d1d;
+  background: linear-gradient(#96e45a, #5cbf2f 55%, #4aa923); border: .12em solid #3f9421;
+  box-shadow: inset 0 .14em 0 rgba(255,255,255,.55), 0 .26em 0 #2e7a19, 0 .5em 1em rgba(0,0,0,.18);
+}
+#tCard .btn.green:active { transform: translateY(.18em); box-shadow: inset 0 .14em 0 rgba(255,255,255,.55), 0 .08em 0 #2e7a19; }
+.t-play::after { content: ''; display: inline-block; margin-left: .45em; border-left: .62em solid #fff; border-top: .4em solid transparent; border-bottom: .4em solid transparent; vertical-align: -.02em; filter: drop-shadow(0 2px 0 #2f7d1d); }
+.t-hello { display: flex; align-items: center; gap: .7em; text-align: left; background: #fff; border: .16em solid #f1dcbc; border-radius: 1em; padding: .6em .85em; }
+.t-hello img { width: 2.9em; height: 2.9em; flex: none; }
+.t-hello b { display: block; font-size: 1.28em; color: #4a2a12; overflow-wrap: anywhere; line-height: 1.25; }
+.t-hello small { display: block; font-size: .86em; color: #5d4630; margin-top: .1em; }
+.t-note { margin: 0; font-size: .8em; color: var(--soft); line-height: 1.45; }
+.t-link { background: none; border: 0; padding: 0; font: inherit; font-size: .95em; font-weight: 500; color: #2b6fb0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.btn.gbtn { background: #fff; color: #2f3a45; border: 2px solid #d6dbe1; box-shadow: 0 4px 0 #b9bcc1; gap: 10px; }
+.btn.gbtn img { width: 1.4em; height: 1.4em; }
+#tCard .btn.gbtn { font-size: 1.12em; padding: .55em .8em; border-radius: .7em; }
+.t-or { display: flex; align-items: center; gap: 8px; font-size: .78em; color: var(--soft); }
+.t-or::before, .t-or::after { content: ''; flex: 1; height: 2px; background: var(--line); border-radius: 2px; }
+/* ปุ่มติดตั้งแอป (ซ้ายบน) */
+.t-install {
+  position: absolute; left: calc(18px + var(--sal)); top: calc(16px + var(--sat)); z-index: 2;
+  display: inline-flex; align-items: center; gap: 10px; font: inherit; font-size: 18px; font-weight: 600; cursor: pointer;
+  color: #fff; text-shadow: 0 2px 0 #2f7d1d; letter-spacing: .3px;
+  background: linear-gradient(#8fe055, #52b62b 60%, #45a222); border: 3px solid #fff6dc; border-radius: 999px; padding: 10px 26px 10px 16px;
+  box-shadow: 0 0 0 2px #6aa34a, 0 4px 0 2px #2f7d1d, 0 8px 16px rgba(0,0,0,.22);
+}
+.t-install svg { width: 24px; height: 24px; filter: drop-shadow(0 1px 0 #2f7d1d); }
+.t-install:active { transform: translateY(2px); box-shadow: 0 0 0 2px #6aa34a, 0 2px 0 2px #2f7d1d; }
+/* เวอร์ชัน (ซ้ายล่าง · แตะ 3 ครั้ง = ค่าตรวจจอ) */
+.t-ver { position: absolute; left: calc(16px + var(--sal)); bottom: calc(8px + var(--sab)); z-index: 2; font-size: 13px; cursor: pointer; padding: 6px 12px 6px 0;
+  text-shadow: 0 1px 2px rgba(0,0,0,.55), 0 0 6px rgba(0,0,0,.25); }
 /* วิธีติดตั้ง (ไอโฟน / เบราว์เซอร์ที่ไม่มีปุ่มติดตั้งให้กด) */
 .t-howto { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(20, 40, 70, .55); padding: 14px; animation: fade .2s; }
 .t-howto .t-card { width: min(440px, 100%); text-align: left; max-height: 100%; overflow-y: auto; }
 .t-howto h3 { margin: 0; font-size: 19px; text-align: center; }
 .t-howto ol { margin: 0; padding-left: 22px; line-height: 1.55; font-size: 15px; }
 .t-howto li { margin-bottom: 4px; }
+.t-howto .t-note { font-size: 12.5px; }
 .t-howto .ico { display: inline-flex; vertical-align: -5px; width: 22px; height: 22px; background: #fff; border: 2px solid var(--line); border-radius: 6px; align-items: center; justify-content: center; }
 .t-howto .ico svg { width: 15px; height: 15px; }
-/* จอแนวนอน (รวมตอนหมุนจอ): โลโก้ซ้าย กล่องเข้าเกมขวา */
-@media (orientation: landscape) {
-  .t-wrap { flex-direction: row; justify-content: center; gap: clamp(18px, 5vw, 60px); }
-}
-:where(html.rot) .t-wrap { flex-direction: row; justify-content: center; gap: 36px; }
-@media (max-height: 500px) and (orientation: landscape) {
-  .t-scene { height: 96px; }
-  .t-card { padding: 12px 14px 10px; gap: 8px; }
-  .t-card .btn.big { font-size: 18px; padding: 10px 14px; }
-}
-:where(html.rot) .t-scene { height: 96px; }
-:where(html.rot) .t-card { padding: 12px 14px 10px; gap: 8px; }
-:where(html.rot) .t-card .btn.big { font-size: 18px; padding: 10px 14px; }
-:where(html.rot) .t-logo { font-size: 48px; }
-@media (max-height: 380px) { .t-scene { display: none; } }
-.t-ver { cursor: pointer; padding: 6px 0 6px 12px; }
+@media (max-height: 500px) and (orientation: landscape) { .t-install { font-size: 14px; padding: 6px 16px 6px 10px; } .t-install svg { width: 20px; height: 20px; } }
+:where(html.rot) .t-install { font-size: 14px; padding: 6px 16px 6px 10px; }
+:where(html.rot) .t-install svg { width: 20px; height: 20px; }
 .t-diag { position: absolute; left: calc(14px + var(--sal)); right: calc(14px + var(--sar)); top: calc(10px + var(--sat)); z-index: 6; margin: 0;
   background: rgba(0, 0, 0, .78); color: #fff; font: 12px/1.45 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 10px; white-space: pre-wrap; word-break: break-all; }
 
