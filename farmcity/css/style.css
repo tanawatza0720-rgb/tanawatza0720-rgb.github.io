@@ -584,8 +584,11 @@ html.rot {
   --sab: env(safe-area-inset-left, 0px);
   --sal: max(env(safe-area-inset-top, 0px), var(--sbar, 0px));
 }
+/* 0.17.3: body เป็น absolute (ไม่ใช่ fixed) และ html สูงเท่าจอเกม → ไอโฟนวาดเกมเต็มจอจริง
+   (แอปบนไอโฟนบอกความสูงขาดไปเท่าแถบสถานะ และไม่วาดของ fixed เกินความสูงนั้น เหลือแถบว่างสีพื้นหลัง) */
+html.rot { height: var(--appW); background: #1b2a18; }
 html.rot body {
-  position: fixed; top: 0; left: 0; margin: 0;
+  position: absolute; top: 0; left: 0; margin: 0;
   width: var(--appW); height: var(--appH);
   transform-origin: 0 0; transform: translateX(var(--vpW)) rotate(90deg);
 }

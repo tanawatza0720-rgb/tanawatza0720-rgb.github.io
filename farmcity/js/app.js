@@ -83,7 +83,7 @@
       'visual ' + (vv ? r(vv.width) + '×' + r(vv.height) + ' @' + r(vv.offsetTop) : '-') + ' · 100vh ' + probe('height:100vh').h + ' · lvh ' + probe('height:100lvh').h + ' · dvh ' + probe('height:100dvh').h + ' · svh ' + probe('height:100svh').h,
       'safe บน ' + e.t + ' ขวา ' + e.r + ' ล่าง ' + e.b + ' ซ้าย ' + e.l,
       'แอป ' + (navigator.standalone === true ? 'ใช่' : navigator.standalone === false ? 'ไม่' : '-') + ' · standalone ' + mm('(display-mode: standalone)') + ' · fullscreen ' + mm('(display-mode: fullscreen)') + ' · ios ' + APP.ios,
-      'หมุน ' + APP.rot + ' · เกม ' + APP.w + '×' + APP.h + ' · sbar ' + APP.sbar + ' · dpr ' + (window.devicePixelRatio || 1),
+      'หมุน ' + APP.rot + ' · เกม ' + APP.w + '×' + APP.h + ' · sbar ' + APP.sbar + ' · dpr ' + (window.devicePixelRatio || 1) + ' · doc ' + html.scrollHeight + ' · scroll ' + Math.round(window.scrollY),
       (navigator.userAgent || '').replace(/Mozilla\/5\.0 /, '').slice(0, 120),
     ].join('\n');
   };
@@ -99,6 +99,7 @@
   };
   APP.update();
   window.addEventListener('resize', APP.update); // ลงทะเบียนก่อน main.js จึงทำงานก่อนตัวปรับขนาดแคนวาส
+  window.addEventListener('scroll', () => { if (APP.rot && (window.scrollX || window.scrollY)) window.scrollTo(0, 0); }, { passive: true }); // (0.17.3) หน้าเกมยาวกว่าที่ไอโฟนบอก ห้ามเลื่อนหลุด
   window.addEventListener('orientationchange', () => {
     setTimeout(() => window.dispatchEvent(new Event('resize')), 150); // iOS บางรุ่นบอกขนาดใหม่ช้า
   });
