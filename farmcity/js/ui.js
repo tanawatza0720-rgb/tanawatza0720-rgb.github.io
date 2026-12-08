@@ -45,11 +45,13 @@
     $('btnMarket').onclick = () => { UI.closeBubble(); UI.openMarket(); };
     $('town').onclick = () => { UI.closeBubble(); UI.openHall(); };
     $('btnSettings').querySelector('img').src = icon('gear');
+    $('btnRank').querySelector('img').src = icon('trophy'); // (0.20) อันดับ GDP
 
     $('btnOrders').onclick = () => { UI.closeBubble(); UI.openOrders(); };
     $('btnBarn').onclick = () => { UI.closeBubble(); UI.openBarn(); };
     $('btnShop').onclick = () => { UI.closeBubble(); UI.openShop(); };
     $('btnSettings').onclick = () => { UI.closeBubble(); UI.openSettings(); };
+    $('btnRank').onclick = () => { UI.closeBubble(); UI.openRank(); };
     $('panelClose').onclick = () => UI.closePanel();
     $('overlay').addEventListener('pointerdown', (e) => { if (e.target.id === 'overlay') UI.closePanel(); });
     $('placeCancel').onclick = () => { if (UI.zoning) UI.stopZoning(); else if (UI.moving) UI.stopMoving(); else UI.stopPlacing(); };
@@ -1390,8 +1392,66 @@
         '<div class="gbars">' + H.map((r) => `<div class="${r.g >= 0 ? 'up' : 'down'}" style="height:${Math.max(6, Math.round((r.v / max) * 100))}%" title="วันที่ ${r.d}: ${fmt(r.v)}"><small>${r.d}</small></div>`).join('') + '</div>' +
         `<div class="gparts">${parts(L)}</div>`;
     }
-    h += `<small class="flive">วันนี้ถึงตอนนี้ ${fmt(gi.nowV)} · ชาวนาและคอกสัตว์ส่งผลผลิตตอนจบวัน · เทียบค่าเฉลี่ย 3 วันก่อน โตได้ XP มาก หดตัวได้น้อยลง</small></div>`;
+    h += `<small class="flive">วันนี้ถึงตอนนี้ ${fmt(gi.nowV)} · ชาวนาและคอกสัตว์ส่งผลผลิตตอนจบวัน · เทียบค่าเฉลี่ย 3 วันก่อน โตได้ XP มาก หดตัวได้น้อยลง</small>` +
+      `<div class="grank"><span>GDP เฉลี่ย 7 วัน ${fmt(G.gdp7())}</span><button class="btn yellow sm" data-rank="1"><img class="mini" src="${icon('trophy')}" alt="">ดูอันดับ GDP</button></div></div>`;
     return h;
+  }
+  // ---------------- (0.20) อันดับ GDP: แข่งกับผู้เล่นคนอื่นบนเซิร์ฟเวอร์ (GDP เฉลี่ย 7 วัน) ----------------
+  const escH = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let rankRes = null, rankLoading = false;
+  UI.openRank = function () {
+    FC.A.click();
+    rankRes = null;
+    openPanel('rank', 'อันดับ GDP', renderRank, false);
+    loadRank();
+  };
+  function loadRank() {
+    if (rankLoading || !FC.C || !FC.C.ranking) return;
+    rankLoading = true;
+    FC.C.ranking(20).then((r) => { rankRes = r; }).catch(() => { rankRes = { ok: false, offline: true }; }).finally(() => {
+      rankLoading = false;
+      if (panel && panel.kind === 'rank') renderRank($('panelBody'));
+    });
+  }
+  function renderRank(body) {
+    const S = G.S, C = FC.C, signed = !!(C && C.signedIn && C.signedIn()), my = G.gdp7();
+    const rows = rankRes && rankRes.ok ? rankRes.rows : null;
+    const me = rows ? rows.find((r) => r.me) : null;
+    const total = rows && rows.length ? Number(rows[0].total) : 0;
+    const where = !signed ? 'ยังไม่ได้ลงอันดับ ต้องเข้าสู่ระบบด้วย Google ก่อน'
+      : me ? `อันดับที่ ${me.rank} จาก ${fmt(total)} เมือง`
+      : !my ? 'จะขึ้นอันดับหลังจบวันแรก (มี GDP แล้ว) และเกมเซฟขึ้นคลาวด์'
+      : rows ? 'กำลังรอเกมเซฟขึ้นคลาวด์ (ทุก 1 นาทีที่เล่น)' : '';
+    let h = '<p class="hint boxed">แข่งกันว่าเมืองไหน <b>GDP เฉลี่ย 7 วัน</b> สูงสุด · นับเฉพาะเมืองที่เข้าสู่ระบบด้วย Google และเล่นภายใน 30 วัน</p>';
+    h += `<div class="card row rkmy"><img class="big" src="${icon('trophy')}" alt=""><div class="grow1"><b>${S.townName ? escH(S.townName) : 'เมืองของท่าน (ยังไม่ได้ตั้งชื่อ)'}</b>` +
+      `<small>GDP เฉลี่ย 7 วัน ${fmt(my)}${where ? ' · ' + where : ''}</small></div><button class="btn yellow sm" id="rkName">${S.townName ? 'เปลี่ยนชื่อ' : 'ตั้งชื่อเมือง'}</button></div>`;
+    if (!signed) h += `<div class="card row"><img class="big" src="${icon('cloud')}" alt=""><div class="grow1"><b>เข้าสู่ระบบเพื่อลงอันดับ</b><small>เมืองจะเซฟขึ้นคลาวด์ด้วย เล่นต่อได้ทุกเครื่อง</small></div><button class="btn green sm" id="rkLogin">เข้าสู่ระบบด้วย Google</button></div>`;
+    h += '<div class="sub">20 อันดับแรก</div>';
+    if (!rankRes) h += '<p class="empty">กำลังโหลดอันดับ...</p>';
+    else if (!rankRes.ok) {
+      h += `<p class="empty">${rankRes.setup ? 'ระบบอันดับยังไม่เปิดบนเซิร์ฟเวอร์ ลองใหม่ภายหลัง' : 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'}</p>` +
+        '<div class="center"><button class="btn ghost sm" id="rkRetry">ลองใหม่</button></div>';
+    } else if (!rows.length) h += '<p class="empty">ยังไม่มีเมืองในอันดับ เป็นเมืองแรกเลย!</p>';
+    else {
+      const row = (r) => `<div class="rkrow${r.me ? ' me' : ''}"><span class="rkn${Number(r.rank) <= 3 ? ' t' + r.rank : ''}">${r.rank}</span>` +
+        `<div class="grow1"><b>${escH(r.name)}${r.me ? ' <small class="soft">(ท่าน)</small>' : ''}</b><small>เลเวล ${r.level} · ชาวเมือง ${fmt(r.pop || 0)} คน</small></div><span class="rkg">${fmt(Number(r.gdp7))}</span></div>`;
+      const top = rows.filter((r) => Number(r.rank) <= 20), extra = rows.filter((r) => Number(r.rank) > 20);
+      h += '<div class="rklist">' + top.map(row).join('') + (extra.length ? '<div class="rkgap">⋯</div>' + extra.map(row).join('') : '') + '</div>';
+      h += '<p class="hint">ตัวเลขคือ GDP เฉลี่ย 7 วันล่าสุดตอนที่เกมเซฟขึ้นคลาวด์ครั้งล่าสุด · เพิ่ม GDP ได้ด้วยการปลูก ส่งของ ให้ชาวเมืองมีงานทำ และให้เมืองโต</p>';
+    }
+    body.innerHTML = h;
+    $('rkName').onclick = () => {
+      FC.A.click();
+      let v = null;
+      try { v = window.prompt('ตั้งชื่อเมืองของท่าน (ไม่เกิน 20 ตัวอักษร · ทุกคนในอันดับจะเห็นชื่อนี้)', S.townName || ''); } catch (e) { v = null; }
+      if (v === null) return;
+      const nm = G.setTownName(v);
+      UI.toast(nm ? `ตั้งชื่อเมืองเป็น "${nm}" แล้ว` + (signed ? ' · อันดับจะเปลี่ยนชื่อหลังเซฟขึ้นคลาวด์' : '') : 'ลบชื่อเมืองแล้ว');
+      renderRank(body);
+      if (signed && C.syncNow) C.syncNow().then(() => { rankRes = null; loadRank(); }).catch(() => {});
+    };
+    if ($('rkLogin')) $('rkLogin').onclick = () => { FC.A.click(); C.signIn(); };
+    if ($('rkRetry')) $('rkRetry').onclick = () => { FC.A.click(); rankRes = null; renderRank(body); loadRank(); };
   }
   function renderHall(body) {
     const S = G.S, t = S.town, f = G.factors(), mood = G.mood(), TCc = D.town;
@@ -1489,6 +1549,7 @@
         (r.events.length ? '<ul>' + r.events.map((e) => `<li>${e.text}</li>`).join('') + '</ul>' : '') + '</div>';
     }
     body.innerHTML = h;
+    body.querySelectorAll('[data-rank]').forEach((b) => { b.onclick = () => UI.openRank(); });
     body.querySelectorAll('[data-tax]').forEach((b) => {
       b.onclick = () => { FC.A.click(); G.setTax(+b.dataset.tax); };
     });

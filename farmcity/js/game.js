@@ -2337,6 +2337,18 @@
     return { now, nowV: Math.round(GKEYS.reduce((a, k) => a + now[k], 0)), last, hist: g.hist.slice() };
   };
   G.gdpXp = gdpXp;
+  // (0.20) GDP เฉลี่ย 7 วันล่าสุด ใช้จัดอันดับ (เซิร์ฟเวอร์คิดเองจากเซฟ farmcity_gdp7 + เพดานตามขนาดเมือง)
+  G.gdp7 = function () {
+    const h = gdpS().hist.slice(-7);
+    return h.length ? Math.round(h.reduce((a, r) => a + Math.max(0, r.v), 0) / h.length) : 0;
+  };
+  // (0.20) ชื่อเมืองในอันดับ: ตัดอักขระควบคุม < > ยาวไม่เกิน 20 ตัว (เซิร์ฟเวอร์ตัดซ้ำอีกรอบ) · ว่าง = ไม่ตั้ง
+  G.setTownName = function (name) {
+    const v = Array.from(String(name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 20).join('').trim();
+    if (v) S.townName = v; else delete S.townName;
+    G.markDirty();
+    return v;
+  };
   // ภาษีที่จะได้จาก GDP (ไม่นับฟาร์มของรัฐ)
   G.taxFrom = (v, mine) => Math.round(Math.max(0, v - (mine || 0)) * (TC.taxLevels[T().tax].rate || 0));
 

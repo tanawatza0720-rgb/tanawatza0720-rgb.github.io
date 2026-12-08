@@ -734,6 +734,18 @@
   ];
 
   const ICONS = {
+    // (0.20) ถ้วยรางวัล: ปุ่มอันดับ GDP
+    trophy(c) {
+      c.lineCap = 'round'; c.lineWidth = 5; c.strokeStyle = '#d98f10';
+      c.beginPath(); c.arc(17, 22, 8, Math.PI * 0.5, Math.PI * 1.5); c.stroke();
+      c.beginPath(); c.arc(47, 22, 8, -Math.PI * 0.5, Math.PI * 0.5); c.stroke();
+      c.beginPath(); c.moveTo(14, 10); c.lineTo(50, 10); c.quadraticCurveTo(50, 40, 32, 43); c.quadraticCurveTo(14, 40, 14, 10); c.closePath();
+      c.fillStyle = '#ffcf3a'; c.fill(); c.lineWidth = 2.5; c.stroke();
+      c.fillStyle = '#e6a91d'; c.fillRect(28, 42, 8, 7);
+      c.fillStyle = '#a0612a'; c.beginPath(); c.moveTo(19, 49); c.lineTo(45, 49); c.lineTo(48, 58); c.lineTo(16, 58); c.closePath(); c.fill();
+      star(c, 32, 24, 9, 4, 5); c.fillStyle = '#fff3b0'; c.fill();
+      ell(c, 21, 16, 3, 6, -0.3, 'rgba(255,255,255,.6)');
+    },
     coin(c) {
       circle(c, 32, 35, 25, '#d4900c');
       circle(c, 32, 32, 25, '#ffcf3a');

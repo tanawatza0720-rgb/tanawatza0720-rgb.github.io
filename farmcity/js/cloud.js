@@ -477,7 +477,16 @@
     return { ok: false, conflict: true };
   }
 
-  C.syncNow = (o) => sync(o || {}); // เซฟขึ้นคลาวด์ทันที (ใช้ทดสอบ / ปุ่มลองอีกครั้ง)
+  C.syncNow = (o) => sync(o || {});
+  // (0.20) อันดับ GDP: ทุกคนดูได้ · ล็อกอินอยู่ได้แถวของตัวเองด้วย · คืน { ok, rows } หรือ { ok: false, offline | setup | ... }
+  C.ranking = async function (n) {
+    let at = null;
+    try { at = sess ? await token() : null; } catch (e) { at = null; }
+    const r = await call('POST', '/rest/v1/rpc/farmcity_ranking', { at, body: JSON.stringify({ n: n || 20 }), timeout: 10000 });
+    if (r.ok && Array.isArray(r.data)) return { ok: true, rows: r.data };
+    if (r.status === 0) return { ok: false, offline: true };
+    return fail(r);
+  }; // เซฟขึ้นคลาวด์ทันที (ใช้ทดสอบ / ปุ่มลองอีกครั้ง)
 
   // ---------------- ล็อกอิน / ออกจากระบบ ----------------
   C.signIn = function () {
