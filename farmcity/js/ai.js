@@ -1,16 +1,17 @@
 // =============================================================
 //  Farm City - ชาวเมือง AI (0.22)
-//  · ทุก 2 วันในเกม ขอ "บทของทั้งเมือง" จาก Gemini ครั้งเดียว (ผ่าน Supabase Edge Function farmcity-ai ที่ถือคีย์ไว้)
-//    ได้: คำพูดของแต่ละคน · บทสนทนาระหว่างชาวเมือง (เดินมาเจอกันแล้วคุยสลับกัน) · หนังสือพิมพ์ · ความจำใหม่
+//  · ทุก 3 วันในเกม ขอ "บทของทั้งเมือง" จาก Gemini ครั้งเดียว (ผ่าน Supabase Edge Function farmcity-ai ที่ถือคีย์ไว้)
+//    ได้: คำพูดของแต่ละคน (เน้นว่าต้องการอะไร ขาดอะไร ตรงไหน จากข้อมูลจริงของบ้านแต่ละหลัง) · บทสนทนาระหว่างชาวเมือง · ความจำใหม่
+//    (0.22.2 เลิกทำหนังสือพิมพ์ ตามที่เจ้าของเกมขอ ปุ่มเดิมกลายเป็นกระดานประกาศ D.board)
 //  · ผู้เล่นแตะชาวเมือง → "คุยด้วย" → แชทได้ (นับโควตาต่อวัน)
 //  · ใช้ได้เฉพาะตอนล็อกอิน ออนไลน์ และเปิดหน้าเกมอยู่ · อย่างอื่นทั้งหมด (ไม่ล็อกอิน เน็ตหลุด โควตาหมด) = ประโยคที่เขียนไว้แบบเดิม
-//  · AI แค่ "พูด" ไม่เปลี่ยนตัวเลขในเกม · เก็บในเซฟ: S.ai = { on, mem, log, script, paper, chat, use }
+//  · AI แค่ "พูด" ไม่เปลี่ยนตัวเลขในเกม · เก็บในเซฟ: S.ai = { on, mem, log, script, chat, use }
 // =============================================================
 (function () {
   const D = FC.D, G = FC.G;
   const AI = (FC.AI = {});
   const CFG = (AI.CFG = {
-    days: 2,          // บทหนึ่งชุดใช้กี่วันในเกม (1 วัน = 4 นาที → ขอราว 7–8 ครั้งต่อชั่วโมงเล่น)
+    days: 3,          // บทหนึ่งชุดใช้กี่วันในเกม (1 วัน = 4 นาที → ขอราว 5 ครั้งต่อชั่วโมงเล่น)
     people: 30,       // ส่งชาวเมืองไปให้ AI เขียนบทไม่เกินเท่านี้คน
     gap: 40,          // วินาที: เว้นระหว่างการขอบทแต่ละครั้งอย่างน้อย
     failGap: 180,     // วินาที: ขอไม่สำเร็จ (เน็ต/เซิร์ฟเวอร์) รอเท่านี้ก่อนลองใหม่
@@ -91,9 +92,37 @@
       trait: c.job === 'farmer' && FC.E && FC.E.TRAIT_NAME ? FC.E.TRAIT_NAME[c.trait] || '' : '',
       home: h ? (h.type === 'condo' ? 'คอนโด' : h.shop ? 'ตึกแถว' : 'บ้านเลเวล ' + (h.lvl || 1)) : '',
       sick: !!(G.isSick && G.isSick(c)), edu: !!(G.educated && G.educated(c)), family: fam, mem: (a.mem[c.id] || []).slice(-CFG.memKeep),
+      near: AI.nearOf(c), need: AI.needs(c, person.waterLow),
     };
   }
   AI.person = person;
+  // (0.22.2) สิ่งที่คนนี้ขาดจริง ๆ ที่บ้านของตัวเอง (ให้ AI พูดว่าต้องการอะไร ตรงไหน) · เฉพาะเรื่องที่ปลดล็อกแล้ว
+  AI.needs = function (c, waterLow) {
+    const out = [], h = c && G.byId(c.home);
+    if (!h) return out;
+    const on = (k) => !G.factorOn || G.factorOn(k);
+    const cov = (...types) => types.some((t) => D.services[t] && G.coveredBy(t, h.x, h.y));
+    if (G.isSick && G.isSick(c)) out.push('กำลังป่วย');
+    if (c.kid) { if (on('edu') && !cov('school')) out.push('ไม่มีโรงเรียนใกล้บ้าน'); }
+    else if (G.hasJob && !G.hasJob(c)) out.push('ยังไม่มีงานทำ');
+    if (on('health') && !cov('clinic', 'hospital')) out.push('ไม่มีคลินิกหรือโรงพยาบาลใกล้บ้าน');
+    if (on('safety') && !cov('policebox', 'police')) out.push('ไม่มีตำรวจดูแลแถวบ้าน');
+    if (on('power') && G.hasPower && !G.hasPower(h)) out.push('บ้านยังไม่มีไฟฟ้าใช้');
+    if (on('leisure') && !(D.leisure || []).some((t) => cov(t))) out.push('ไม่มีสวนหรือที่เล่นใกล้บ้าน');
+    if (waterLow && !(G.tapWater && G.tapWater(h))) out.push('น้ำไม่พอใช้ ต้องรอคิวบ่อน้ำ');
+    if (G.clothOn && G.clothOn() && G.clothAge && D.cloth && G.clothAge(c) >= D.cloth.every) out.push('เสื้อผ้าเก่าแล้ว อยากได้ตัวใหม่');
+    if (c.wantHome) out.push('อยากมีบ้านของตัวเอง');
+    return out.slice(0, 4);
+  };
+  // สถานที่ใกล้บ้าน (ให้ AI พูดว่า "แถวไหน")
+  const LANDMARK = ['market', 'hall', 'well', 'school', 'clinic', 'hospital', 'temple', 'park', 'playground', 'football', 'policebox', 'police', 'firestation', 'mill', 'textile', 'coop', 'college', 'waterplant', 'watertower'];
+  AI.nearOf = function (c) {
+    const h = c && G.byId(c.home);
+    if (!h || !FC.UI || !FC.UI.nameOf) return '';
+    let best = null, bd = 1e9;
+    G.S.objects.forEach((o) => { if (!LANDMARK.includes(o.type)) return; const d = Math.abs(o.x - h.x) + Math.abs(o.y - h.y); if (d < bd) { bd = d; best = o; } });
+    return best ? (bd <= 6 ? 'แถว' : 'ไกลจาก') + FC.UI.nameOf(best) : '';
+  };
   AI.townCtx = function () {
     const S = G.S, t = S.town, a = st(), f = G.factors();
     const fname = (k) => (FC.UI && FC.UI.factName ? FC.UI.factName(k) : k);
@@ -111,6 +140,7 @@
     };
   };
   function pickPeople() {
+    person.waterLow = G.factors().water < 70; // คิดครั้งเดียวต่อรอบ
     const a = st(), res = G.residents();
     if (res.length <= CFG.people) return res;
     const withMem = res.filter((c) => (a.mem[c.id] || []).length), rest = res.filter((c) => !(a.mem[c.id] || []).length);
@@ -145,11 +175,7 @@
       lines: arr(tk && tk.lines).filter((l) => l && (l.who === 'a' || l.who === 'b')).map((l) => ({ who: l.who, text: clip(l.text, 80) })).filter((l) => l.text).slice(0, 6),
     })).filter((tk) => ids.has(tk.a) && ids.has(tk.b) && tk.a !== tk.b && tk.lines.length >= 2).slice(0, 8);
     a.script = { from: day, to: day + days, lines, talks, ti: 0, li: {} };
-    const p = j && j.paper;
-    if (p && clip(p.title, 80)) {
-      const body = String(p.body || '').split(/\n+/).map((x) => clip(x, 400)).filter(Boolean).slice(0, 6).join('\n').slice(0, 900);
-      a.paper = { d: day, title: clip(p.title, 80), body, read: false };
-    }
+    delete a.paper; // (0.22.2) เลิกทำหนังสือพิมพ์
     arr(j && j.mem).slice(0, 8).forEach((m) => { if (m && ids.has(m.id)) addMem(m.id, m.text); });
     G.markDirty();
     if (FC.UI && FC.UI.aiChanged) FC.UI.aiChanged();
@@ -223,9 +249,6 @@
     return null;
   };
   AI.talkDone = (tk) => { tk.done = true; };
-  AI.paper = () => st().paper || null;
-  AI.unread = () => { const p = st().paper; return !!(p && !p.read && AI.isOn()); };
-  AI.markRead = () => { const p = st().paper; if (p && !p.read) { p.read = true; G.markDirty(); } };
 
   // ---------------- แชทกับชาวเมือง ----------------
   AI.history = (cid) => st().chat[cid] || [];
@@ -241,6 +264,7 @@
     chatBusy = true;
     if (FC.UI && FC.UI.aiChanged) FC.UI.aiChanged();
     let r = null;
+    person.waterLow = G.factors().water < 70;
     try { r = await FC.C.ai({ kind: 'chat', town: AI.townCtx(), person: person(c), history, msg }, 40000); } catch (e) { r = { ok: false, offline: true }; }
     chatBusy = false;
     const why = handle(r, 'chat');

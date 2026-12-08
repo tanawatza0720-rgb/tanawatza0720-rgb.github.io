@@ -111,6 +111,10 @@ canvas#fx { position: fixed; inset: 0; pointer-events: none; z-index: 70; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .chips .btn[disabled] { opacity: .5; }
 .tipchat { margin-top: 6px; align-self: flex-start; }
+/* (0.22.2) กระดานประกาศว่าง */
+.board-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 12px; color: #8a7a55; text-align: center; }
+.board-empty img { width: 64px; height: 64px; opacity: .8; }
+.board-empty b { font-size: 18px; color: var(--ink); }
 #town #popImg { margin-left: 8px; }
 #town.m-complain { border-color: #e3936a; box-shadow: 0 4px 0 #b86a45; }
 #town.m-protest { border-color: var(--red); box-shadow: 0 4px 0 var(--red-d); background: #fff0ec; animation: wiggle 1.6s infinite; }

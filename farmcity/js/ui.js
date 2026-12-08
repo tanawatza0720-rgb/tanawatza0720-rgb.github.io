@@ -999,46 +999,32 @@
   };
   function aiCard() {
     if (!FC.AI) return '';
-    const on = FC.AI.isOn(), signed = FC.AI.signed(), u = FC.AI.state().use;
+    const AI = FC.AI, on = AI.isOn(), signed = AI.signed(), u = AI.state().use;
+    const bad = on && signed && AIWHY[AI.status] && !['busy', 'ok', 'idle'].includes(AI.status);
     return `<div class="card row"><img class="big" src="${icon('chat')}" alt=""><div class="grow1"><b>ชาวเมือง AI</b>` +
-      `<small>${on ? (signed ? 'เปิดอยู่ · ชาวเมืองคิดคำพูดเอง คุยกันเอง ออกหนังสือพิมพ์ และคุยกับท่านได้' : 'เปิดอยู่ แต่ต้องเข้าสู่ระบบด้วย Google ก่อนถึงจะใช้ได้') : 'ปิดอยู่ · ชาวเมืองพูดประโยคที่เขียนไว้แบบเดิม'}` +
-      `${u && u.calls ? ' · ใช้ไปแล้ว ' + u.calls + ' ครั้ง' : ''}<br><span class="soft">ใช้ Gemini ของ Google เขียนคำพูด · ข้อความที่ท่านพิมพ์คุยจะส่งไปให้ Google ด้วย อย่าพิมพ์ข้อมูลส่วนตัว</span></small></div>` +
+      `<small>${on ? (signed ? 'เปิดอยู่ · ชาวเมืองบอกเองว่าต้องการอะไร ขาดอะไร ตรงไหน คุยกันเอง และคุยกับท่านได้' : 'เปิดอยู่ แต่ต้องเข้าสู่ระบบด้วย Google ก่อนถึงจะใช้ได้') : 'ปิดอยู่ · ชาวเมืองพูดประโยคที่เขียนไว้แบบเดิม'}` +
+      `${u && u.calls ? ' · ใช้ไปแล้ว ' + u.calls + ' ครั้ง' : ''}` +
+      (bad ? `<br><span class="down">${AIWHY[AI.status]}</span>${AI.lastErr ? '<br><span class="soft">รายละเอียด: ' + escH(AI.lastErr) + '</span>' : ''}` : '') +
+      `<br><span class="soft">ใช้ Gemini ของ Google เขียนคำพูด · ข้อความที่ท่านพิมพ์คุยจะส่งไปให้ Google ด้วย อย่าพิมพ์ข้อมูลส่วนตัว</span></small></div>` +
       `<button class="btn ${on ? 'yellow' : 'green'}" id="aiBtn">${on ? 'ปิด' : 'เปิด'}</button></div>`;
   }
-  // จุดแดงบนปุ่มข่าว + แจ้งเมื่อมีฉบับใหม่ + วาดหน้าต่างที่เปิดอยู่ใหม่
-  let lastPaper = null;
+  // (0.22.2) กระดานประกาศ: อัปเดตเกม/กิจกรรมจาก D.board (ไม่ใช้ AI) · จุดแดง = มีประกาศใหม่ที่ยังไม่ได้เปิดดู
+  const boardNew = () => !!(D.board && D.board.length && G.S.boardSeen !== D.board[0].id);
   UI.aiChanged = function () {
-    if (!FC.AI || !$('btnNews')) return;
-    const p = FC.AI.paper();
-    $('btnNews').classList.toggle('dot', FC.AI.unread());
-    if (p && lastPaper !== null && lastPaper !== p.d + p.title && !p.read) UI.toastQ('หนังสือพิมพ์ฉบับใหม่มาแล้ว แตะปุ่ม "ข่าว" เพื่ออ่าน');
-    lastPaper = p ? p.d + p.title : '';
-    if (panel && (panel.kind === 'news' || panel.kind === 'chat')) panel.render($('panelBody'));
+    if ($('btnNews')) $('btnNews').classList.toggle('dot', boardNew());
+    if (panel && (panel.kind === 'chat' || panel.kind === 'settings')) panel.render($('panelBody'));
   };
   UI.openNews = function () {
     FC.A.click();
-    openPanel('news', 'หนังสือพิมพ์ประจำเมือง', renderNews, false);
-    if (FC.AI) { FC.AI.markRead(); UI.aiChanged(); }
+    openPanel('news', 'กระดานประกาศ', renderNews, false);
+    if (D.board && D.board.length && G.S.boardSeen !== D.board[0].id) { G.S.boardSeen = D.board[0].id; G.markDirty(); }
+    UI.aiChanged();
   };
   function renderNews(body) {
-    const AI = FC.AI, p = AI && AI.paper(), S = G.S;
-    let h = '';
-    if (!AI) h = '<p class="empty">ยังไม่มีหนังสือพิมพ์</p>';
-    else if (!AI.isOn()) h = `<div class="card row"><img class="big" src="${icon('news')}" alt=""><div class="grow1"><b>ปิดชาวเมือง AI อยู่</b><small>หนังสือพิมพ์เขียนโดย AI จากเหตุการณ์จริงในเมือง</small></div><button class="btn green sm" id="nwOn">เปิด</button></div>`;
-    else if (!AI.signed()) h = `<div class="card row"><img class="big" src="${icon('cloud')}" alt=""><div class="grow1"><b>เข้าสู่ระบบเพื่ออ่านข่าว</b><small>ชาวเมือง AI และหนังสือพิมพ์ใช้ได้เมื่อเข้าสู่ระบบด้วย Google</small></div><button class="btn green sm" id="nwLogin">เข้าสู่ระบบ</button></div>`;
-    if (AI && p && AI.isOn()) {
-      h += `<div class="paper"><div class="pmast">ข่าว${escH(S.townName || 'เมืองฟาร์ม')}</div><div class="pdate">ฉบับวันที่ ${p.d} · เลเวล ${S.level} · ชาวเมือง ${fmt(G.pop())} คน</div>` +
-        `<h3>${escH(p.title)}</h3>${p.body.split('\n').map((x) => `<p>${escH(x)}</p>`).join('')}</div>` +
-        '<p class="hint">เขียนโดย AI จากเหตุการณ์จริงในเมือง · ฉบับใหม่ทุก 2 วันในเกม</p>';
-    } else if (AI && AI.usable()) {
-      h += `<p class="empty">${AI.status === 'busy' ? 'โรงพิมพ์กำลังพิมพ์ฉบับแรก รอสักครู่...' : AIWHY[AI.status] || 'ฉบับแรกจะออกเร็ว ๆ นี้ เล่นต่อสักครู่นะ'}</p>`;
-      if (AI.lastErr && AI.status !== 'busy') h += `<p class="hint center soft">รายละเอียด: ${escH(AI.lastErr)}</p>`;
-      if (['fail', 'setup', 'nokey'].includes(AI.status)) h += '<div class="center"><button class="btn ghost sm" id="nwRetry">ลองใหม่</button></div>';
-    }
-    body.innerHTML = h;
-    if ($('nwOn')) $('nwOn').onclick = () => { FC.A.click(); AI.setOn(true); renderNews(body); UI.aiChanged(); };
-    if ($('nwLogin')) $('nwLogin').onclick = () => { FC.A.click(); FC.C.signIn(); };
-    if ($('nwRetry')) $('nwRetry').onclick = () => { FC.A.click(); AI.kick(); setTimeout(() => panel && panel.kind === 'news' && renderNews(body), 300); };
+    const list = D.board || [];
+    body.innerHTML = list.length
+      ? list.map((n) => `<div class="paper"><div class="pdate">${escH(n.date || '')}</div><h3>${escH(n.title)}</h3>${String(n.body || '').split('\n').map((x) => `<p>${escH(x)}</p>`).join('')}</div>`).join('')
+      : `<div class="board-empty"><img class="big" src="${icon('news')}" alt=""><b>ยังไม่มีประกาศ</b><small>อัปเดตเกมและกิจกรรมจะแปะไว้ที่นี่</small></div>`;
   }
   let chatWho = null, chatErr = '';
   const ASK = ['สบายดีไหม', 'งานเป็นยังไงบ้าง', 'อยากให้เมืองมีอะไรเพิ่ม', 'ช่วงนี้มีเรื่องอะไรบ้าง'];
