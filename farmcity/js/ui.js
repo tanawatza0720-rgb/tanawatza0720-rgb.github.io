@@ -1032,6 +1032,7 @@
         '<p class="hint">เขียนโดย AI จากเหตุการณ์จริงในเมือง · ฉบับใหม่ทุก 2 วันในเกม</p>';
     } else if (AI && AI.usable()) {
       h += `<p class="empty">${AI.status === 'busy' ? 'โรงพิมพ์กำลังพิมพ์ฉบับแรก รอสักครู่...' : AIWHY[AI.status] || 'ฉบับแรกจะออกเร็ว ๆ นี้ เล่นต่อสักครู่นะ'}</p>`;
+      if (AI.lastErr && AI.status !== 'busy') h += `<p class="hint center soft">รายละเอียด: ${escH(AI.lastErr)}</p>`;
       if (['fail', 'setup', 'nokey'].includes(AI.status)) h += '<div class="center"><button class="btn ghost sm" id="nwRetry">ลองใหม่</button></div>';
     }
     body.innerHTML = h;
@@ -1063,7 +1064,7 @@
     h += '<div class="chatlog" id="chatLog">' + (hist.length ? '' : `<div class="msg them">${escH(FC.T.thought(c.id))}</div>`) +
       hist.map((m) => `<div class="msg ${m.me ? 'me' : 'them'}">${escH(m.t)}</div>`).join('') +
       (busyNow ? '<div class="msg them typing">กำลังคิด...</div>' : '') + '</div>';
-    if (chatErr) h += `<p class="hint boxed">${escH(chatErr)}</p>`;
+    if (chatErr) h += `<p class="hint boxed">${escH(chatErr)}${AI.lastErr ? '<br><small class="soft">รายละเอียด: ' + escH(AI.lastErr) + '</small>' : ''}</p>`;
     h += '<div class="chips">' + ASK.map((q, i) => `<button class="btn ghost sm" data-ask="${i}"${busyNow ? ' disabled' : ''}>${q}</button>`).join('') +
       `<button class="btn green sm" id="chType"${busyNow ? ' disabled' : ''}>พิมพ์เอง...</button></div>`;
     h += `<p class="hint">${AI.left != null ? 'วันนี้คุยได้อีก ' + AI.left + ' ข้อความ · ' : ''}ชาวเมืองจำเรื่องที่ท่านคุยได้ · ข้อความส่งไปให้ AI ของ Google ช่วยตอบ อย่าพิมพ์ข้อมูลส่วนตัว</p>`;

@@ -162,6 +162,7 @@
   async function requestScript() {
     if (busy) return;
     busy = true; AI.status = 'busy';
+    if (FC.UI && FC.UI.aiChanged) FC.UI.aiChanged();
     const day = G.S.town.day, days = CFG.days;
     let r = null;
     try {
@@ -173,11 +174,14 @@
       useAdd(r.usage);
       AI.applyScript(r.json, G.S.town.day >= day ? G.S.town.day : day, days);
       AI.status = 'ok'; nextTry = Date.now() + CFG.gap * 1000;
-    }
+    } else if (r && r.ok) { AI.status = 'fail'; AI.lastErr = 'empty'; nextTry = Date.now() + CFG.failGap * 1000; }
+    if (FC.UI && FC.UI.aiChanged) FC.UI.aiChanged(); // หน้าข่าวที่เปิดค้างอยู่ เปลี่ยนจาก "กำลังพิมพ์" เป็นผลจริง
   }
   // แปลงผลที่ไม่สำเร็จเป็นสถานะ + เวลารอก่อนลองใหม่
+  AI.lastErr = ''; // รายละเอียดสั้น ๆ ของครั้งล่าสุดที่ไม่สำเร็จ (แสดงตัวเล็กในหน้าข่าว/แชท ใช้แจ้งผู้ดูแล)
   function handle(r, kind) {
-    if (r && r.ok) { if (r.left != null && kind === 'chat') AI.left = r.left; return; }
+    if (r && r.ok) { if (r.left != null && kind === 'chat') AI.left = r.left; AI.lastErr = ''; return; }
+    AI.lastErr = !r ? 'no-response' : r.offline ? 'offline' : [r.why, r.status, r.model, r.err].filter((x) => x !== undefined && x !== null && x !== '').join(' · ').slice(0, 180) || 'unknown';
     const why = !r ? 'fail' : r.offline ? 'fail' : r.auth ? 'nologin' : r.why === 'user' || r.quota ? 'limit' : r.why === 'global' ? 'global' : r.why === 'setup' || r.setup ? 'setup' : r.why === 'nokey' ? 'nokey' : 'fail';
     if (kind === 'chat') { if (why === 'limit') AI.left = 0; return why; }
     AI.status = why;
