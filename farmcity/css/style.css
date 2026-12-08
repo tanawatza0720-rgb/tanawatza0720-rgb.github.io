@@ -853,3 +853,44 @@ html.rot body {
 :where(html.rot) .unl img { width: 40px; height: 40px; }
 :where(html.rot) .copt { padding: 6px; }
 :where(html.rot) .copt img { width: 40px; height: 40px; }
+
+/* ---------- 0.18 สอนเล่นแบบจับมือทำ (js/tutorial.js) ---------- */
+#tut { position: fixed; inset: 0; z-index: 65; pointer-events: none; }
+#tut.off { display: none; }
+#tut .tut-dim { position: absolute; inset: 0; background: rgba(15, 25, 40, .55); display: none; }
+#tut.nohole .tut-dim { display: block; }
+#tut.nohole .tut-spot { display: none; }
+.tut-spot { position: absolute; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(15, 25, 40, .55); transition: left .2s, top .2s, width .2s, height .2s; }
+.tut-spot::after { content: ''; position: absolute; inset: -5px; border: 4px solid #ffe16a; border-radius: 20px; animation: tutPulse 1.1s ease-in-out infinite; }
+.tut-spot.still::after { animation: none; border-color: rgba(255, 225, 106, .8); }
+@keyframes tutPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.06); opacity: .55; } }
+.tut-hand { position: absolute; width: 58px; height: 58px; margin: -6px 0 0 -18px; filter: drop-shadow(0 4px 4px rgba(0,0,0,.35)); animation: tutTap 1s ease-in-out infinite; }
+.tut-hand svg { width: 100%; height: 100%; }
+.tut-hand.drag { animation: tutDrag 1.6s ease-in-out infinite; }
+@keyframes tutTap { 0%, 100% { transform: translate(10px, 14px) scale(1); } 45% { transform: translate(0, 0) scale(.9); } 55% { transform: translate(0, 0) scale(.9); } }
+@keyframes tutDrag { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } 80% { transform: translate(var(--dx), 0); opacity: 1; } 100% { transform: translate(var(--dx), 0); opacity: 0; } }
+.tut-say {
+  position: absolute; left: 14px; top: 50%; width: min(560px, calc(100% - 28px)); box-sizing: border-box; /* ตำแหน่งจริงคิดใน tutorial.js (place) */
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px; pointer-events: auto;
+  background: linear-gradient(#fffaf0, #fff1d9); border: 4px solid #c98a4b; border-radius: 22px; box-shadow: 0 5px 0 #8f5726, 0 14px 30px rgba(0,0,0,.3);
+  color: var(--ink); animation: popin .25s cubic-bezier(.3, 1.5, .6, 1);
+}
+.tut-say.nudge { animation: tutNudge .35s; }
+@keyframes tutNudge { 0%, 100% { margin-left: 0; } 25% { margin-left: -8px; } 75% { margin-left: 8px; } }
+.tut-say .face { width: 56px; height: 56px; flex: none; }
+.tut-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.tut-step { font-size: 11.5px; color: #a0703c; font-weight: 600; }
+.tut-text { font-size: 18px; line-height: 1.3; color: #4a2a12; }
+.tut-sub { font-size: 13px; color: var(--soft); line-height: 1.4; }
+.tut-btn { align-self: flex-start; margin-top: 6px; font-size: 16px; padding: 8px 22px; }
+.tut-btn[hidden] { display: none; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .tut-say { padding: 8px 12px; gap: 10px; }
+  .tut-say .face { width: 44px; height: 44px; }
+  .tut-text { font-size: 15.5px; }
+  .tut-sub { font-size: 12px; }
+}
+:where(html.rot) .tut-say { padding: 8px 12px; gap: 10px; }
+:where(html.rot) .tut-say .face { width: 44px; height: 44px; }
+:where(html.rot) .tut-text { font-size: 15.5px; }
+:where(html.rot) .tut-sub { font-size: 12px; }

@@ -16,8 +16,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=0.17.8">
-  <script src="js/app.js?v=0.17.8"></script>
+  <link rel="stylesheet" href="css/style.css?v=0.18.0">
+  <script src="js/app.js?v=0.18.0"></script>
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -64,29 +64,31 @@
     </div>
   </div>
 
-  <script src="assets/sprites.js?v=0.17.8"></script>
-  <script src="js/assets.js?v=0.17.8"></script>
-  <script src="js/data.js?v=0.17.8"></script>
-  <script src="js/econ.js?v=0.17.8"></script>
-  <script src="js/game.js?v=0.17.8"></script>
-  <script src="js/draw.js?v=0.17.8"></script>
-  <script src="js/draw-town.js?v=0.17.8"></script>
-  <script src="js/draw-farm.js?v=0.17.8"></script>
-  <script src="js/draw-city.js?v=0.17.8"></script>
-  <script src="js/draw-zones.js?v=0.17.8"></script>
-  <script src="js/draw-power.js?v=0.17.8"></script>
-  <script src="js/world.js?v=0.17.8"></script>
-  <script src="js/town.js?v=0.17.8"></script>
-  <script src="js/ui.js?v=0.17.8"></script>
-  <script src="js/main.js?v=0.17.8"></script>
-  <script src="js/cloud.js?v=0.17.8"></script>
-  <script src="js/title.js?v=0.17.8"></script>
+  <script src="assets/sprites.js?v=0.18.0"></script>
+  <script src="js/assets.js?v=0.18.0"></script>
+  <script src="js/data.js?v=0.18.0"></script>
+  <script src="js/econ.js?v=0.18.0"></script>
+  <script src="js/game.js?v=0.18.0"></script>
+  <script src="js/draw.js?v=0.18.0"></script>
+  <script src="js/draw-town.js?v=0.18.0"></script>
+  <script src="js/draw-farm.js?v=0.18.0"></script>
+  <script src="js/draw-city.js?v=0.18.0"></script>
+  <script src="js/draw-zones.js?v=0.18.0"></script>
+  <script src="js/draw-power.js?v=0.18.0"></script>
+  <script src="js/world.js?v=0.18.0"></script>
+  <script src="js/town.js?v=0.18.0"></script>
+  <script src="js/ui.js?v=0.18.0"></script>
+  <script src="js/main.js?v=0.18.0"></script>
+  <script src="js/tutorial.js?v=0.18.0"></script>
+  <script src="js/cloud.js?v=0.18.0"></script>
+  <script src="js/title.js?v=0.18.0"></script>
   <script>
     FC.ASSETS.load(function () {
       var start = function () {
         FC.G.init();
         FC.UI.init();
         FC.M.start();
+        if (FC.TUT) FC.TUT.start(); // 0.18 สอนเล่นแบบจับมือทำ (ผู้เล่นใหม่)
         if (FC.C && !FC.C.broken) FC.C.start();
       };
       // ล็อกอินอยู่: ตัดสินก่อนว่าจะเล่นเซฟในเครื่องหรือบนคลาวด์ แล้วค่อยเริ่มเกม (ดู js/cloud.js)

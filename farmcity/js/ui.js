@@ -142,7 +142,7 @@
     });
     G.on('farmgrant', () => {
       farmIntroPending = true;
-      if (!panel) UI.openFarmIntro();
+      if (!panel && !(FC.TUT && FC.TUT.busy())) UI.openFarmIntro();
     });
     G.on('built', (d) => {
       if (d.o.type === 'mill') { UI.toast(`โรงสีสร้างเสร็จแล้ว! จ้างคนงาน ${G.workersAt(d.o).length} คน`); return; }
@@ -166,6 +166,13 @@
     else maybeJobsIntro();
   };
 
+  // (0.18) สอนเล่นจบแล้ว: หน้าแนะนำที่รอไว้ค่อยขึ้น
+  UI.afterTutorial = function () {
+    if (panel) return;
+    if (farmIntroPending) UI.openFarmIntro();
+    else maybeJobsIntro();
+  };
+
   // ---------------- หน้าแนะนำความต้องการใหม่ (0.10 ขึ้นไป) ต่อคิวกัน ไม่เด้งทับกัน ----------------
   const introQ = [];
   const INTRO = {};
@@ -174,6 +181,7 @@
     const S = G.S;
     S.seenNeeds = S.seenNeeds || {};
     if (S.seenNeeds[key] || !S.seenIntro || introQ.includes(key) || !INTRO[key]) return;
+    if (FC.TUT && FC.TUT.busy()) return; // (0.18) ระหว่างสอนเล่นไม่เด้งหน้าแนะนำอื่น (ขึ้นวันหลังเองผ่าน nextLevelIntro)
     introQ.push(key);
     if (!panel) openIntro(introQ.shift());
   }
@@ -561,6 +569,7 @@
   function maybeJobsIntro() {
     const S = G.S;
     if (S.seenJobs || !S.seenIntro || G.jobStats().jobless <= 0) return;
+    if (FC.TUT && FC.TUT.busy()) return; // (0.18) รอให้สอนเล่นจบก่อน
     jobsIntroPending = true;
     if (!panel) UI.openJobsIntro();
   }
@@ -1757,9 +1766,11 @@
       body.innerHTML =
         '<div id="acctBox"></div>' +
         `<div class="card row"><img class="big" src="${icon(on ? 'sound' : 'mute')}" alt=""><div class="grow1"><b>เสียง</b><small>${on ? 'เปิดอยู่' : 'ปิดอยู่'}</small></div><button class="btn yellow" id="sndBtn">${on ? 'ปิดเสียง' : 'เปิดเสียง'}</button></div>` +
+        `<div class="card row"><img class="big" src="${icon('face0')}" alt=""><div class="grow1"><b>ดูวิธีเล่นอีกครั้ง</b><small>ป้ามาลีพาทำทีละขั้น: ปลูก เก็บเกี่ยว ส่งของ วาดโซน ดูความสุข</small></div><button class="btn green" id="tutBtn">ดูเลย</button></div>` +
         `<div class="card row"><img class="big" src="${icon('field')}" alt=""><div class="grow1"><b>เริ่มเกมใหม่</b><small>${cloud ? 'ลบความคืบหน้าทั้งหมด รวมเซฟบนคลาวด์ของบัญชีนี้' : 'ลบความคืบหน้าทั้งหมด'}</small></div><button class="btn red" id="resetBtn">เริ่มใหม่</button></div>` +
         `<p class="hint">Farm City เวอร์ชันต้นแบบ ${D.VERSION} · ${cloud ? 'เกมบันทึกอัตโนมัติในเบราว์เซอร์นี้ และขึ้นคลาวด์ทุก 1 นาที' : 'เกมบันทึกอัตโนมัติในเบราว์เซอร์นี้'}<br>เก็บเกี่ยวไปแล้ว ${G.S.stats.harvested} ครั้ง · ส่งของแล้ว ${G.S.stats.ordersDone} ครั้ง</p>`;
       if (FC.C) FC.C.renderAccount($('acctBox'));
+      $('tutBtn').onclick = () => { FC.A.click(); if (FC.TUT) FC.TUT.replay(); };
       $('sndBtn').onclick = () => {
         FC.A.on = !FC.A.on;
         G.S.sound = FC.A.on;
@@ -1782,13 +1793,14 @@
   UI.openIntro = function () {
     openPanel('intro', 'ยินดีต้อนรับ ท่านนายก!', (body) => {
       body.innerHTML =
-        `<div class="intro"><div class="speech"><img class="face big" src="${icon('face0')}" alt=""><p>สวัสดีจ้าท่านนายก! ป้ามาลีเอง เมืองเล็ก ๆ ของเราฝากด้วยนะ ถ้าชาวเมืองอิ่มท้องและมีความสุข เขาจะชวนครอบครัวมาสร้างบ้านเพิ่มเอง แต่ถ้าดูแลไม่ดี ระวังโดนประท้วงนะ!</p></div>` +
-        '<ol><li><b>ปลูกพืช</b> แตะแปลงดินแล้วเลือกเมล็ด พอโตแล้วแตะหรือลากผ่านเพื่อเก็บ</li>' +
-        '<li><b>เลี้ยงชาวเมือง</b> เอาผลผลิตไปวางขายที่ <b>ตลาด</b> ชาวเมืองซื้อกินวันละคนละชิ้น</li>' +
-        '<li><b>ดูแลความสุข</b> ที่ <b>ศาลาว่าการ</b> ดูได้ว่าชาวเมืองพอใจเรื่องไหน ปรับภาษีได้ (คนมีงานทำถึงจะจ่ายภาษี)</li>' +
-        '<li><b>ขยายเมือง</b> วาดโซนให้ชาวเมืองมาสร้างเอง สร้างถนนไปให้ถึง ซื้อบ่อน้ำและของแต่งจากร้านค้า</li>' +
-        '<li>ลากเพื่อเลื่อนดู หมุนลูกกลิ้งหรือใช้สองนิ้วเพื่อซูม แตะชาวเมืองเพื่อคุยด้วย</li></ol>' +
-        '<button class="btn green big" id="introGo">เริ่มบริหารเมือง!</button></div>';
+        `<div class="intro"><div class="speech"><img class="face big" src="${icon('face0')}" alt=""><p>สวัสดีจ้าท่านนายก! ป้ามาลีเอง เมืองเล็ก ๆ ของเราฝากด้วยนะ ถ้าชาวเมืองอิ่มท้องและมีความสุข เขาจะชวนครอบครัวมาสร้างบ้านเพิ่มเอง</p></div>` +
+        (G.S.tut && !G.S.tut.done
+          ? '<p class="hint boxed">ป้าจะพาทำทีละขั้น ทำตามมือที่ชี้ได้เลย ใช้เวลาแค่ 2–3 นาที</p><button class="btn green big" id="introGo">ไปกันเลย!</button></div>'
+          : '<ol><li><b>ปลูกพืช</b> แตะแปลงดินแล้วเลือกเมล็ด พอโตแล้วแตะหรือลากผ่านเพื่อเก็บ</li>' +
+            '<li><b>เลี้ยงชาวเมือง</b> เอาผลผลิตไปวางขายที่ <b>ตลาด</b> ชาวเมืองซื้อกินวันละคนละชิ้น</li>' +
+            '<li><b>ดูแลความสุข</b> ที่ <b>ศาลาว่าการ</b> ดูได้ว่าชาวเมืองพอใจเรื่องไหน</li>' +
+            '<li><b>ขยายเมือง</b> วาดโซนให้ชาวเมืองมาสร้างเอง สร้างถนนไปให้ถึง</li></ol>' +
+            '<button class="btn green big" id="introGo">เริ่มบริหารเมือง!</button></div>');
       $('introGo').onclick = () => {
         G.S.seenIntro = true;
         G.markDirty();

@@ -86,6 +86,7 @@
       nextId: 1,
       sound: true,
       seenIntro: false,
+      tut: { step: 0 }, // (0.18) สอนเล่นแบบจับมือทำ (js/tutorial.js) · เซฟเก่าไม่มี = ไม่ขึ้น
       stats: { harvested: 0, ordersDone: 0, sold: 0 },
       town: {
         day: 1, time: 0, clock: 0,
