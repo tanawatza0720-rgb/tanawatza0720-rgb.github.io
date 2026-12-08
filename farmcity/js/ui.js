@@ -1002,11 +1002,10 @@
     const AI = FC.AI, on = AI.isOn(), signed = AI.signed(), u = AI.state().use;
     const bad = on && signed && AIWHY[AI.status] && !['busy', 'ok', 'idle'].includes(AI.status);
     return `<div class="card row"><img class="big" src="${icon('chat')}" alt=""><div class="grow1"><b>ชาวเมือง AI</b>` +
-      `<small>${on ? (signed ? 'เปิดอยู่ · ชาวเมืองบอกเองว่าต้องการอะไร ขาดอะไร ตรงไหน คุยกันเอง และคุยกับท่านได้' : 'เปิดอยู่ แต่ต้องเข้าสู่ระบบด้วย Google ก่อนถึงจะใช้ได้') : 'ปิดอยู่ · ชาวเมืองพูดประโยคที่เขียนไว้แบบเดิม'}` +
+      `<small>${signed ? 'ชาวเมืองคิดคำพูดเอง บอกว่าต้องการอะไร ขาดอะไร ตรงไหน คุยกันเอง และคุยกับท่านได้' : 'เข้าสู่ระบบด้วย Google แล้วชาวเมืองจะคิดคำพูดเอง คุยกันเอง และคุยกับท่านได้'}` +
       `${u && u.calls ? ' · ใช้ไปแล้ว ' + u.calls + ' ครั้ง' : ''}` +
       (bad ? `<br><span class="down">${AIWHY[AI.status]}</span>${AI.lastErr ? '<br><span class="soft">รายละเอียด: ' + escH(AI.lastErr) + '</span>' : ''}` : '') +
-      `<br><span class="soft">ใช้ Gemini ของ Google เขียนคำพูด · ข้อความที่ท่านพิมพ์คุยจะส่งไปให้ Google ด้วย อย่าพิมพ์ข้อมูลส่วนตัว</span></small></div>` +
-      `<button class="btn ${on ? 'yellow' : 'green'}" id="aiBtn">${on ? 'ปิด' : 'เปิด'}</button></div>`;
+      `<br><span class="soft">ใช้ Gemini ของ Google เขียนคำพูด · ข้อความที่ท่านพิมพ์คุยจะส่งไปให้ Google ด้วย อย่าพิมพ์ข้อมูลส่วนตัว</span></small></div></div>`;
   }
   // (0.22.2) กระดานประกาศ: อัปเดตเกม/กิจกรรมจาก D.board (ไม่ใช้ AI) · จุดแดง = มีประกาศใหม่ที่ยังไม่ได้เปิดดู
   const boardNew = () => !!(D.board && D.board.length && G.S.boardSeen !== D.board[0].id);
@@ -1973,7 +1972,6 @@
         `<p class="hint">Farm City เวอร์ชันต้นแบบ ${D.VERSION} · ${cloud ? 'เกมบันทึกอัตโนมัติในเบราว์เซอร์นี้ และขึ้นคลาวด์ทุก 1 นาที' : 'เกมบันทึกอัตโนมัติในเบราว์เซอร์นี้'}<br>เก็บเกี่ยวไปแล้ว ${G.S.stats.harvested} ครั้ง · ส่งของแล้ว ${G.S.stats.ordersDone} ครั้ง</p>`;
       if (FC.C) FC.C.renderAccount($('acctBox'));
       $('tutBtn').onclick = () => { FC.A.click(); if (FC.TUT) FC.TUT.replay(); };
-      if ($('aiBtn')) $('aiBtn').onclick = () => { FC.A.click(); FC.AI.setOn(!FC.AI.isOn()); panel.render(body); UI.aiChanged(); };
       $('sndBtn').onclick = () => {
         FC.A.on = !FC.A.on;
         G.S.sound = FC.A.on;

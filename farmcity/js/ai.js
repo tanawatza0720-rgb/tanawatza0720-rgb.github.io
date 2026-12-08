@@ -32,10 +32,10 @@
     return a;
   };
   AI.state = st;
-  AI.isOn = () => st().on !== false;
+  AI.isOn = () => true; // (0.22.3) เจ้าของเกม: ไม่ต้องให้เลือก เปิดตลอด (เซฟเก่าที่เคยปิดไว้ก็กลับมาเปิด) · ใช้ได้เมื่อล็อกอิน
   AI.signed = () => !!(FC.C && FC.C.signedIn && FC.C.signedIn());
   AI.usable = () => AI.isOn() && AI.signed() && !(FC.C && FC.C.disabled);
-  AI.setOn = function (on) { st().on = !!on; G.markDirty(); if (on) nextTry = 0; };
+  AI.setOn = function () { st().on = true; G.markDirty(); nextTry = 0; }; // เหลือไว้ให้โค้ดเก่าเรียกได้ ไม่มีปุ่มปิดแล้ว
 
   // ---------------- บันทึกเหตุการณ์ (ให้ AI เขียนข่าวและความจำจากเรื่องจริง) ----------------
   function log(text) {
