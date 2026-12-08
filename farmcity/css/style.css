@@ -975,3 +975,36 @@ html.rot body {
 :where(html.rot) .tut-say .face { width: 44px; height: 44px; }
 :where(html.rot) .tut-text { font-size: 15.5px; }
 :where(html.rot) .tut-sub { font-size: 12px; }
+
+/* ---------- (0.24) แวะดูเมืองเพื่อน ---------- */
+.rkgo { flex: none; padding: 4px 12px; }
+.rkfans { display: flex !important; align-items: center; gap: 4px; color: #c23a4a !important; }
+.rkheart { display: inline-flex; align-items: center; gap: 2px; color: #c23a4a; font-weight: 600; }
+.rkheart img.mini, .rkfans img.mini { width: 16px; height: 16px; }
+body.visiting :is(#dock, #btnSettings, #btnRank, #btnNews, #coins) { display: none !important; }
+body.visiting #town { pointer-events: none; }
+#visitBar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + var(--sab)); z-index: 40;
+  display: flex; align-items: center; gap: 10px; max-width: calc(var(--appW) - 20px);
+  background: var(--cream); border: 3px solid var(--wood-d); border-radius: 18px; box-shadow: 0 5px 0 var(--wood-d); padding: 8px 12px;
+}
+#visitBar .vinfo { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+#visitBar .vinfo b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#visitBar .vinfo small { font-size: 12px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#visitBar .btn { flex: none; white-space: nowrap; }
+#visitBar .vn { font-weight: 700; }
+#vLike.done { background: #ffe1e6; box-shadow: 0 4px 0 #e7a3ad; color: #c23a4a; }
+#vLike:disabled { opacity: 1; cursor: default; }
+body.visiting #toast { bottom: calc(96px + var(--sab)); }
+body:has(#overlay:not(.hidden)) #visitBar { visibility: hidden; }
+@media (max-width: 520px) {
+  :where(html:not(.rot)) #visitBar { gap: 6px; padding: 6px 8px; left: 8px; right: 8px; transform: none; max-width: none; }
+  :where(html:not(.rot)) #visitBar .vinfo b { font-size: 15px; }
+  :where(html:not(.rot)) #visitBar .btn { padding: 4px 9px; font-size: 13px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #visitBar { padding: 5px 10px; bottom: calc(8px + var(--sab)); }
+  #visitBar .vinfo b { font-size: 15px; }
+  body.visiting #toast { bottom: calc(76px + var(--sab)); }
+}
+html.rot #visitBar { padding: 5px 10px; bottom: calc(8px + var(--sab)); }

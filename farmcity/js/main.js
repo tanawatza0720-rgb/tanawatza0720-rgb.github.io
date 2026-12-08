@@ -618,6 +618,11 @@
       return;
     }
     if (ptrs.size > 2) return;
+    if (FC.V && FC.V.on) { // (0.24) ดูเมืองเพื่อน: เลื่อนจอได้ แตะได้แค่ชาวเมือง
+      const o = pick(px(e), py(e));
+      drag = { mode: 'pan', sx: px(e), sy: py(e), cx: cam.x, cy: cam.y, moved: false, visit: true, target: o && o.villager ? o : null };
+      return;
+    }
     hover = tileAt(px(e), py(e));
     if (FC.UI.zoning && !FC.UI.zonePan) {
       const tt = tileAt(px(e), py(e));
@@ -709,7 +714,8 @@
       return;
     }
     if (drag.mode === 'pan' && !drag.moved && had && e.type === 'pointerup') {
-      if (drag.zonePan) { /* โหมดเลื่อนจอระหว่างวาดโซน */ }
+      if (drag.visit) handleTap(drag.target);
+      else if (drag.zonePan) { /* โหมดเลื่อนจอระหว่างวาดโซน */ }
       else if (drag.place) { if (FC.UI.moving) FC.UI.tryMoveTo(tileAt(px(e), py(e))); else FC.UI.tryPlaceAt(tileAt(px(e), py(e))); }
       else if (drag.bubble) { FC.UI.closeBubble(); collect(drag.bubble); }
       else if (!drag.target && drag.tile && G.zoneAt(drag.tile[0], drag.tile[1])) { A.click(); FC.UI.openZoneTip(drag.tile[0], drag.tile[1], G.zoneAt(drag.tile[0], drag.tile[1])); }
@@ -748,8 +754,10 @@
         if (Math.hypot(camTarget[0] - cam.x, camTarget[1] - cam.y) < 2) camTarget = null;
       }
     }
-    G.tick();
-    if (!document.hidden && !FC.UI.paused()) G.tickTown(Math.min(dt, 0.25));
+    if (!(FC.V && FC.V.on)) { // (0.24) ดูเมืองเพื่อน: เวลาในเมืองหยุด (ชาวเมืองยังเดิน)
+      G.tick();
+      if (!document.hidden && !FC.UI.paused()) G.tickTown(Math.min(dt, 0.25));
+    }
     FC.T.update(Math.min(dt, 0.1), t);
     render(dt);
     FC.UI.tick(t);

@@ -757,6 +757,14 @@
       [26, 31, 36].forEach((y) => c.fillRect(31, y, 18, 2.6));
       [43, 47].forEach((y) => c.fillRect(13, y, 36, 2.6));
     },
+    // (0.24) หัวใจ: ปุ่มถูกใจเมืองเพื่อน
+    heart(c) {
+      const h = (dy) => { c.beginPath(); c.moveTo(32, 54 + dy); c.bezierCurveTo(8, 38 + dy, 4, 22 + dy, 16, 13 + dy); c.bezierCurveTo(24, 7 + dy, 31, 11 + dy, 32, 18 + dy);
+        c.bezierCurveTo(33, 11 + dy, 40, 7 + dy, 48, 13 + dy); c.bezierCurveTo(60, 22 + dy, 56, 38 + dy, 32, 54 + dy); c.closePath(); };
+      h(3); c.fillStyle = '#c23a4a'; c.fill();
+      h(0); c.fillStyle = '#f2566a'; c.fill();
+      ell(c, 21, 21, 4, 6.5, -0.6, 'rgba(255,255,255,.65)');
+    },
     chat(c) {
       c.fillStyle = '#5fa83a'; rrect(c, 6, 10, 46, 32, 12); c.fill();
       c.beginPath(); c.moveTo(16, 38); c.lineTo(12, 52); c.lineTo(28, 40); c.closePath(); c.fill();

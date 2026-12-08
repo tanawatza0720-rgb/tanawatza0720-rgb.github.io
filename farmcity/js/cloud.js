@@ -441,7 +441,7 @@
   }
   async function sync(opt) {
     opt = opt || {};
-    if (!started || !sess || !sess.uid || busy || state === 'reload') return;
+    if (!started || !sess || !sess.uid || busy || state === 'reload' || (FC.V && FC.V.on)) return;
     if (!opt.force && (state === 'conflict' || state === 'setup' || state === 'newer' || state === 'rejected')) return;
     try { FC.G.save(); } catch (e) { /* ignore */ }
     const str = ls.get(SAVE());
@@ -513,6 +513,18 @@
     if (r.status === 0) return { ok: false, offline: true };
     return fail(r);
   }; // เซฟขึ้นคลาวด์ทันที (ใช้ทดสอบ / ปุ่มลองอีกครั้ง)
+  // (0.24) แวะดูเมืองเพื่อน: เปิดเมืองจากรหัสในหน้าอันดับ / กดถูกใจ · ต้องล็อกอิน · คืน { ok, ... } หรือ { ok: false, why | offline | auth | setup }
+  async function rpcAuth(fn, args, timeout) {
+    let at = null;
+    try { at = sess ? await token() : null; } catch (e) { return { ok: false, offline: true }; }
+    if (!at) return { ok: false, auth: true };
+    const r = await call('POST', '/rest/v1/rpc/' + fn, { at, body: JSON.stringify(args), timeout: timeout || 15000 });
+    if (r.ok && r.data && typeof r.data === 'object') return r.data;
+    if (r.status === 0) return { ok: false, offline: true };
+    return fail(r);
+  }
+  C.peek = (code) => rpcAuth('farmcity_peek', { code }, 30000);
+  C.like = (code) => rpcAuth('farmcity_like', { code });
   // (0.22) ชาวเมือง AI: เรียก Edge Function farmcity-ai (คีย์ Gemini อยู่บนเซิร์ฟเวอร์) · ต้องล็อกอิน
   //   คืนผลจากเซิร์ฟเวอร์ { ok, json, usage, left } หรือ { ok: false, offline | auth | setup | why }
   C.ai = async function (body, timeout) {

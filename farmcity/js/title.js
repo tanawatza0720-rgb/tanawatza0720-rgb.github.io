@@ -12,7 +12,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  T.need = () => !/[?&]play(=|&|$)/.test(q) && !(APP.test && !/[?&]title=1(&|$)/.test(q));
+  T.need = () => !/[?&]play(=|&|$)/.test(q) && !(APP.test && !/[?&]title=1(&|$)/.test(q)) && !(FC.V && (FC.V.on || FC.V.afterVisit)); // (0.24) ไป/กลับเมืองเพื่อนไม่ต้องผ่านหน้าแรก
 
   const SVG = {
     install: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10 18.5h4"/></svg>',

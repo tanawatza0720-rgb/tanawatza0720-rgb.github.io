@@ -365,6 +365,7 @@
   };
 
   G.reset = function () {
+    if (FC.V && FC.V.on) return; // (0.24) ระหว่างดูเมืองเพื่อน
     try { localStorage.removeItem(D.SAVE_KEY); } catch (e) { /* ignore */ }
     S = newState();
     G.S = S;
@@ -379,6 +380,14 @@
 
   // ---------------- เซฟ / โหลด ----------------
   function load() {
+    // (0.24) แวะดูเมืองเพื่อน: โหลดเมืองเพื่อนแทน และห้ามเซฟ (เมืองตัวเองใน localStorage ไม่ถูกแตะ)
+    if (FC.V && FC.V.on) {
+      saveLocked = true;
+      const v = FC.V.save();
+      if (v) { if (!v.zones) migrateZones(v); return v; }
+      FC.V.abort('bad');
+      return null;
+    }
     try {
       const raw = localStorage.getItem(D.SAVE_KEY);
       if (raw) {
@@ -442,7 +451,7 @@
   let saveLocked = false;
   G.lockSave = () => { saveLocked = true; }; // ใช้ตอนสลับไปเซฟจากคลาวด์แล้วกำลังรีเฟรชหน้า (cloud.js) กันเกมเซฟทับ
   G.save = function () {
-    if (saveLocked || !S) return;
+    if (saveLocked || !S || (FC.V && FC.V.on)) return;
     try {
       S.savedAt = now();
       localStorage.setItem(D.SAVE_KEY, JSON.stringify(S));

@@ -980,7 +980,7 @@
     }
     showBubble({ kind: 'villager', v, ax: 0, ay: 0, follow: v },
       `<div class="tip">${faceImg(v.c, 'md')}<div class="tipbody"><b>${v.c.name}</b><small>${sub}</small><span class="quote">“${escH(thought)}”</span>` +
-      (FC.AI ? `<button class="btn green sm tipchat" id="tipChat"><img class="mini" src="${icon('chat')}" alt="">คุยด้วย</button>` : '') + '</div></div>');
+      (FC.AI && !(FC.V && FC.V.on) ? `<button class="btn green sm tipchat" id="tipChat"><img class="mini" src="${icon('chat')}" alt="">คุยด้วย</button>` : '') + '</div></div>');
     if ($('tipChat')) $('tipChat').onclick = (e) => { e.stopPropagation(); FC.A.click(); UI.closeBubble(); UI.openChat(v.id); }; // (0.22)
     FC.T.say(v.id, thought, 3, G.mood() === 'protest' || G.mood() === 'complain');
   };
@@ -1534,8 +1534,9 @@
       : !my ? 'จะขึ้นอันดับหลังจบวันแรก (มี GDP แล้ว) และเกมเซฟขึ้นคลาวด์'
       : rows ? 'กำลังรอเกมเซฟขึ้นคลาวด์ (ทุก 1 นาทีที่เล่น)' : '';
     let h = '<p class="hint boxed">แข่งกันว่าเมืองไหน <b>GDP เฉลี่ย 7 วัน</b> สูงสุด · นับเฉพาะเมืองที่เข้าสู่ระบบด้วย Google และเล่นภายใน 30 วัน</p>';
+    const fans = me && me.code ? `<small class="rkfans"><img class="mini" src="${icon('heart')}" alt="">ถูกใจ ${fmt(me.likes)} · มีคนแวะมาดู ${fmt(me.visits)} ครั้ง</small>` : ''; // (0.24)
     h += `<div class="card row rkmy"><img class="big" src="${icon('trophy')}" alt=""><div class="grow1"><b>${S.townName ? escH(S.townName) : 'เมืองของท่าน (ยังไม่ได้ตั้งชื่อ)'}</b>` +
-      `<small>GDP เฉลี่ย 7 วัน ${fmt(my)}${where ? ' · ' + where : ''}</small></div><button class="btn yellow sm" id="rkName">${S.townName ? 'เปลี่ยนชื่อ' : 'ตั้งชื่อเมือง'}</button></div>`;
+      `<small>GDP เฉลี่ย 7 วัน ${fmt(my)}${where ? ' · ' + where : ''}</small>${fans}</div><button class="btn yellow sm" id="rkName">${S.townName ? 'เปลี่ยนชื่อ' : 'ตั้งชื่อเมือง'}</button></div>`;
     if (!signed) h += `<div class="card row"><img class="big" src="${icon('cloud')}" alt=""><div class="grow1"><b>เข้าสู่ระบบเพื่อลงอันดับ</b><small>เมืองจะเซฟขึ้นคลาวด์ด้วย เล่นต่อได้ทุกเครื่อง</small></div><button class="btn green sm" id="rkLogin">เข้าสู่ระบบด้วย Google</button></div>`;
     h += '<div class="sub">20 อันดับแรก</div>';
     if (!rankRes) h += '<p class="empty">กำลังโหลดอันดับ...</p>';
@@ -1544,11 +1545,14 @@
         '<div class="center"><button class="btn ghost sm" id="rkRetry">ลองใหม่</button></div>';
     } else if (!rows.length) h += '<p class="empty">ยังไม่มีเมืองในอันดับ เป็นเมืองแรกเลย!</p>';
     else {
+      // (0.24) แถวของคนอื่นมีปุ่ม "ไปดู" (แวะดูเมือง) · มีหัวใจบอกจำนวนถูกใจ
       const row = (r) => `<div class="rkrow${r.me ? ' me' : ''}"><span class="rkn${Number(r.rank) <= 3 ? ' t' + r.rank : ''}">${r.rank}</span>` +
-        `<div class="grow1"><b>${escH(r.name)}${r.me ? ' <small class="soft">(ท่าน)</small>' : ''}</b><small>เลเวล ${r.level} · ชาวเมือง ${fmt(r.pop || 0)} คน</small></div><span class="rkg">${fmt(Number(r.gdp7))}</span></div>`;
+        `<div class="grow1"><b>${escH(r.name)}${r.me ? ' <small class="soft">(ท่าน)</small>' : ''}</b><small>เลเวล ${r.level} · ชาวเมือง ${fmt(r.pop || 0)} คน${Number(r.likes) ? ` · <span class="rkheart"><img class="mini" src="${icon('heart')}" alt="ถูกใจ">${fmt(r.likes)}</span>` : ''}</small></div>` +
+        `<span class="rkg">${fmt(Number(r.gdp7))}</span>${r.code && !r.me ? `<button class="btn yellow sm rkgo" data-visit="${escH(r.code)}">ไปดู</button>` : ''}</div>`;
       const top = rows.filter((r) => Number(r.rank) <= 20), extra = rows.filter((r) => Number(r.rank) > 20);
       h += '<div class="rklist">' + top.map(row).join('') + (extra.length ? '<div class="rkgap">⋯</div>' + extra.map(row).join('') : '') + '</div>';
-      h += '<p class="hint">ตัวเลขคือ GDP เฉลี่ย 7 วันล่าสุดตอนที่เกมเซฟขึ้นคลาวด์ครั้งล่าสุด · เพิ่ม GDP ได้ด้วยการปลูก ส่งของ ให้ชาวเมืองมีงานทำ และให้เมืองโต</p>';
+      h += '<p class="hint">ตัวเลขคือ GDP เฉลี่ย 7 วันล่าสุดตอนที่เกมเซฟขึ้นคลาวด์ครั้งล่าสุด · เพิ่ม GDP ได้ด้วยการปลูก ส่งของ ให้ชาวเมืองมีงานทำ และให้เมืองโต' +
+        (rows.some((r) => r.code && !r.me) ? ' · แตะ <b>ไปดู</b> เพื่อแวะชมเมืองของคนอื่น (ดูได้อย่างเดียว) และกดถูกใจได้วันละครั้ง' : '') + '</p>';
     }
     body.innerHTML = h;
     $('rkName').onclick = () => {
@@ -1563,6 +1567,9 @@
     };
     if ($('rkLogin')) $('rkLogin').onclick = () => { FC.A.click(); C.signIn(); };
     if ($('rkRetry')) $('rkRetry').onclick = () => { FC.A.click(); rankRes = null; renderRank(body); loadRank(); };
+    body.querySelectorAll('[data-visit]').forEach((b) => {
+      b.onclick = () => { FC.A.click(); const r = rows.find((x) => x.code === b.dataset.visit); if (r && FC.V) FC.V.go(r); };
+    });
   }
   function renderHall(body) {
     const S = G.S, t = S.town, f = G.factors(), mood = G.mood(), TCc = D.town;
