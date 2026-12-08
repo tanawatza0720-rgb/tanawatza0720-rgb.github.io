@@ -946,16 +946,19 @@
       return;
     }
     if (v.c.kid) sub = 'เด็ก · ' + (G.factorOn('edu') ? (G.inSchool(v.c) ? 'ไปโรงเรียน · ' : 'ยังไม่มีโรงเรียนใกล้บ้าน · ') : '') + sub;
+    if (v.c.kid && v.c.school && G.mood() !== 'protest' && Math.random() < 0.5) thought = FC.T.workLine(v.c) || thought; // (0.21) นักเรียนเล่าเรื่องโรงเรียน
     if (G.clothOn() && G.clothAge(v.c) >= D.cloth.every && G.mood() !== 'protest') {
       sub = 'เสื้อผ้าใส่มา ' + G.clothAge(v.c) + ' วันแล้ว · ' + sub;
       if (v.c.clothMiss === G.S.town.day || Math.random() < 0.5) thought = v.c.clothMiss === G.S.town.day ? 'ไปตลาดแล้ว ไม่มีเสื้อผ้าขายเลย' : 'อยากได้เสื้อตัวใหม่จัง';
     }
-    else if (G.educated(v.c)) sub = 'มีความรู้ · ' + sub;
     else if (v.c.work && D.jobs[v.c.job]) {
-      const wp = G.byId(v.c.work);
-      sub = (v.c.job === 'shop' && wp ? 'คนขายของที่' + G.shopName(wp) : D.jobs[v.c.job].name)
-        + (wp && wp.type !== 'house' && wp.b && wp.b > G.S.town.clock ? ' (รอ' + nameOf(wp) + 'สร้างเสร็จ)' : '') + ' · ' + sub;
-    } else if (v.c.job !== 'farmer' && v.c.job !== 'rancher') {
+      // (0.21) บอกอาชีพ + ที่ทำงาน (โรงพยาบาลแยกหมอ/พยาบาลตามชุด) · มีความรู้ต่อท้าย · บางครั้งคุยเรื่องงาน
+      const wp = G.byId(v.c.work), look = R.lookOf(v.c);
+      const title = v.c.job === 'shop' && wp ? 'คนขายของที่' + G.shopName(wp) : v.c.job === 'hospital' ? (look === 'nurse' ? 'พยาบาล' : 'หมอ') + 'ที่โรงพยาบาล' : D.jobs[v.c.job].name;
+      sub = title + (wp && wp.type !== 'house' && wp.b && wp.b > G.S.town.clock ? ' (รอ' + nameOf(wp) + 'สร้างเสร็จ)' : '') + (G.educated(v.c) ? ' · มีความรู้' : '') + ' · ' + sub;
+      if (G.mood() !== 'protest' && Math.random() < 0.55) thought = FC.T.workLine(v.c) || thought;
+    } else if (G.educated(v.c)) sub = 'มีความรู้ · ' + sub;
+    else if (v.c.job !== 'farmer' && v.c.job !== 'rancher') {
       sub = 'ว่างงาน กำลังหางาน · ' + sub;
       if (G.mood() !== 'protest' && Math.random() < 0.6) thought = FC.T.joblessLine();
     }

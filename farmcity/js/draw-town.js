@@ -491,6 +491,59 @@
   // ---------------------------------------------------------
   //  ชาวเมือง
   // ---------------------------------------------------------
+  // (0.21) ชุดตามอาชีพ: ดูออกว่าใครเป็นหมอ พยาบาล ตำรวจ ครู ... (คนมีงานเท่านั้น · เด็กที่ได้ไปโรงเรียนใส่ชุดนักเรียน)
+  //   shirt = สีเสื้อ (ไม่มี = เสื้อเดิมของคนนั้น) · pants = สีกางเกง · hat = หมวก · coat/apron/vest/book = ของเพิ่ม
+  const OUTFIT = {
+    doctor: { shirt: '#f6f8fa', coat: true, pants: '#4a5a6e' },
+    nurse: { shirt: '#ffffff', hat: 'nurse', pants: '#e9eef2' },
+    police: { shirt: '#8d6b3f', hat: 'police', pants: '#5e4528', badge: true },
+    fire: { shirt: '#f0782a', hat: 'fire', pants: '#3b3b46' },
+    teacher: { shirt: '#e8eef8', book: true, pants: '#3e4a66' },
+    officer: { shirt: '#b39b63', pants: '#6e5a33' },
+    vendor: { apron: '#f29a9a' },
+    shop: { apron: '#7cc0e6' },
+    worker: { shirt: '#4f7fb8', hat: 'hard', pants: '#34495e' },
+    power: { shirt: '#ef8f2a', hat: 'hard', pants: '#34495e' },
+    sanit: { vest: true, hat: 'cap', pants: '#3e5a3a' },
+    student: { shirt: '#ffffff', pants: '#2f4a8a' },
+  };
+  const JOB_LOOK = {
+    clinic: 'nurse', policebox: 'police', police: 'police', firestation: 'fire', school: 'teacher', college: 'teacher',
+    hall: 'officer', coop: 'officer', market: 'vendor', shop: 'shop', mill: 'worker', textile: 'worker', waterplant: 'worker',
+    gasplant: 'power', hydro: 'power', trashbank: 'sanit', recycle: 'sanit',
+  };
+  // ชุดของคนนี้ (null = ชุดลำลองเดิม) · โรงพยาบาลมีทั้งหมอและพยาบาล สลับตามคน
+  R.lookOf = function (c) {
+    if (!c) return null;
+    if (c.kid) return c.school ? 'student' : null;
+    if (!c.work || !c.job) return null;
+    if (c.job === 'hospital') return c.id % 2 ? 'nurse' : 'doctor';
+    return JOB_LOOK[c.job] || null;
+  };
+  R.OUTFIT = OUTFIT;
+  function drawHat(ctx, kind, hx, hy, s) {
+    if (kind === 'nurse') {
+      fillPoly(ctx, [[hx - 5 * s, hy - 5.5 * s], [hx + 5 * s, hy - 5.5 * s], [hx + 3.6 * s, hy - 10 * s], [hx - 3.6 * s, hy - 10 * s]], '#ffffff');
+      ctx.strokeStyle = 'rgba(120,140,160,.6)'; ctx.lineWidth = 0.6; ctx.stroke();
+      ctx.fillStyle = '#e0453a';
+      ctx.fillRect(hx - 0.6 * s, hy - 9.2 * s, 1.2 * s, 3 * s); ctx.fillRect(hx - 1.5 * s, hy - 8.3 * s, 3 * s, 1.2 * s);
+    } else if (kind === 'police') {
+      ell(ctx, hx, hy - 6.2 * s, 8 * s, 3.4 * s, 0, '#6b4d2a');
+      fillPoly(ctx, [[hx - 6.5 * s, hy - 6 * s], [hx + 6.5 * s, hy - 6 * s], [hx + 5.5 * s, hy - 10.5 * s], [hx - 5.5 * s, hy - 10.5 * s]], '#7d5c34');
+      ell(ctx, hx + 1.5 * s, hy - 4.8 * s, 5 * s, 1.6 * s, 0, '#2b2018');
+      circle(ctx, hx, hy - 8.4 * s, 1.3 * s, '#f2c94c');
+    } else if (kind === 'fire' || kind === 'hard') {
+      const col = kind === 'fire' ? '#d8342b' : '#ffcf2e', dk = kind === 'fire' ? '#a8231c' : '#d9a514';
+      ell(ctx, hx, hy - 4.8 * s, 9.2 * s, 2.6 * s, 0, dk);
+      ctx.beginPath(); ctx.arc(hx, hy - 4.8 * s, 7.4 * s, Math.PI, TAU); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+      ctx.strokeStyle = dk; ctx.lineWidth = 1 * s; line(ctx, [hx, hy - 12 * s], [hx, hy - 5 * s]);
+      if (kind === 'fire') circle(ctx, hx, hy - 8.5 * s, 1.5 * s, '#ffd84a');
+    } else if (kind === 'cap') {
+      ctx.beginPath(); ctx.arc(hx, hy - 4.6 * s, 7.2 * s, Math.PI, TAU); ctx.closePath(); ctx.fillStyle = '#3f8a4a'; ctx.fill();
+      ell(ctx, hx + 5 * s, hy - 4.6 * s, 4 * s, 1.4 * s, 0, '#2f6b38');
+    }
+  }
+
   R.drawVillager = function (ctx, v, t) {
     const [px, py] = iso(v.gx, v.gy);
     const f = R.FACES[v.face] || R.FACES[0];
@@ -500,13 +553,28 @@
     const hop = v.state === 'protest' ? Math.abs(Math.sin(t * 5 + v.seed * 7)) * 4 : v.moving ? Math.abs(Math.cos(ph)) * 1.5 : 0;
     const farmer = v.c && (v.c.job === 'farmer' || v.c.job === 'rancher');
     const rancher = v.c && v.c.job === 'rancher';
+    const look = v.sign ? null : R.lookOf(v.c), O = look ? OUTFIT[look] : null; // (0.21) ชุดตามอาชีพ (ประท้วงถือป้าย = ชุดลำลอง)
     const sw = v.working ? Math.sin(t * 4.2 + v.seed * 6) : 0; // จังหวะเงื้อจอบ
     ell(ctx, px, py, 7 * s, 3 * s, 0, 'rgba(30,50,20,.25)');
     const by = py - hop;
-    ctx.fillStyle = '#5b4636';
+    ctx.fillStyle = (O && O.pants) || '#5b4636';
     rrect(ctx, px - 4 * s, by - 7 * s + step * 1.3 * s, 3 * s, 7 * s, 1.4 * s); ctx.fill();
     rrect(ctx, px + 1 * s, by - 7 * s - step * 1.3 * s, 3 * s, 7 * s, 1.4 * s); ctx.fill();
-    rrect(ctx, px - 5.5 * s, by - 17 * s, 11 * s, 11.5 * s, 4.5 * s); ctx.fillStyle = v.shirt; ctx.fill();
+    rrect(ctx, px - 5.5 * s, by - 17 * s, 11 * s, 11.5 * s, 4.5 * s); ctx.fillStyle = (O && O.shirt) || v.shirt; ctx.fill();
+    if (O) {
+      if (O.coat) { // เสื้อกาวน์เปิดหน้า เห็นเสื้อฟ้าข้างใน + หูฟังคล้องคอ
+        ctx.fillStyle = '#9cc4ea'; ctx.fillRect(px - 1.3 * s, by - 16.5 * s, 2.6 * s, 9 * s);
+        ctx.strokeStyle = '#3d4a5c'; ctx.lineWidth = 0.9 * s;
+        ctx.beginPath(); ctx.moveTo(px - 3.5 * s, by - 16.5 * s); ctx.quadraticCurveTo(px - 3.8 * s, by - 10 * s, px - 1 * s, by - 9.5 * s); ctx.stroke();
+        circle(ctx, px - 1 * s, by - 9.2 * s, 1.3 * s, '#9aa7b4');
+      }
+      if (O.badge) circle(ctx, px - 2.6 * s, by - 14 * s, 1.1 * s, '#f2c94c'); // ตราตำรวจ
+      if (O.apron) { rrect(ctx, px - 4.3 * s, by - 14.5 * s, 8.6 * s, 9.5 * s, 2 * s); ctx.fillStyle = O.apron; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 0.7; ctx.stroke(); }
+      if (O.vest) { // เสื้อกั๊กสะท้อนแสง
+        rrect(ctx, px - 5 * s, by - 16 * s, 10 * s, 10 * s, 3 * s); ctx.fillStyle = '#ff8a1f'; ctx.fill();
+        ctx.fillStyle = '#f6f3c2'; ctx.fillRect(px - 5 * s, by - 12.5 * s, 10 * s, 1.3 * s); ctx.fillRect(px - 5 * s, by - 9.5 * s, 10 * s, 1.3 * s);
+      }
+    }
     if (v.sign) {
       ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 1.5 * s;
       line(ctx, [px + 6 * s, by - 13 * s], [px + 7 * s, by - 38 * s]);
@@ -535,6 +603,7 @@
       circle(ctx, px - 5 * s, by - 12 * s + k * 1.5, 2.2 * s, f.skin);
     } else {
       circle(ctx, px - 6 * s, by - 11 * s + step * 1.2, 2.2 * s, f.skin);
+      if (O && O.book) { ctx.fillStyle = '#c0392b'; ctx.fillRect(px + 5 * s, by - 15 * s - step * 1.2, 4 * s, 5 * s); ctx.fillStyle = '#fff4e0'; ctx.fillRect(px + 5.6 * s, by - 14.4 * s - step * 1.2, 0.8 * s, 3.8 * s); }
       circle(ctx, px + 6 * s, by - 11 * s - step * 1.2, 2.2 * s, f.skin);
     }
     const hx = px + (v.dir || 0) * 0.6, hy = by - 24 * s + (v.working ? (sw + 1) * 0.6 : 0);
@@ -558,6 +627,7 @@
       ctx.strokeStyle = '#7a3a2a'; ctx.lineWidth = 0.9;
       ctx.beginPath(); ctx.arc(hx + ex, hy + 5 * s, 1.8 * s, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
     }
+    if (O && O.hat) drawHat(ctx, O.hat, hx, hy, s);
     if (farmer) {
       // งอบสานของชาวนา
       ell(ctx, hx, hy - 5.5 * s, 11 * s, 3.6 * s, 0, '#d9b45a');
