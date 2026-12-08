@@ -16,7 +16,9 @@
     'playground police policebox priceboard recycle road school solar temple trashbank tree turbine unroad waterplant ' +
     'watertower well zone_com zone_erase zone_farm zone_ind zone_live zone_res ' +
     // (0.17.6) ไอคอนนอกร้านค้า วาดเพิ่มทีละกลุ่ม (รายการที่ยังเหลืออยู่ในคู่มือหัวข้อ 1)
-    'coin xp wheat corn carrot soybean sugarcane cotton egg pork fish milk cloth clothing').split(' ');
+    'coin xp wheat corn carrot soybean sugarcane cotton egg pork fish milk cloth clothing ' +
+    // (0.18.1) กลุ่ม C สัตว์ คอก และคน
+    'chicken pig cow pen_chicken pen_pig pen_fish pen_cow pen rancher farmer').split(' ');
   A.iconIds = ICON_IDS;
   A.icons = new Map();
   A.icon = (id) => A.icons.get(id) || null;
