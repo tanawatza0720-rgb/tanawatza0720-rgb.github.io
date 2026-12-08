@@ -666,3 +666,6 @@ html.rot body {
 :where(html.rot) .t-card .btn.big { font-size: 18px; padding: 10px 14px; }
 :where(html.rot) .t-logo { font-size: 48px; }
 @media (max-height: 380px) { .t-scene { display: none; } }
+.t-ver { cursor: pointer; padding: 6px 0 6px 12px; }
+.t-diag { position: absolute; left: calc(14px + var(--sal)); right: calc(14px + var(--sar)); top: calc(10px + var(--sat)); z-index: 6; margin: 0;
+  background: rgba(0, 0, 0, .78); color: #fff; font: 12px/1.45 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 10px; white-space: pre-wrap; word-break: break-all; }

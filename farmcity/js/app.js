@@ -30,15 +30,39 @@
   };
   APP.standalone = () => mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)') || navigator.standalone === true;
 
+  // วัดค่าจากกล่องที่มองไม่เห็น: ขอบจอปลอดภัยจริง (env) และความสูง 100vh / 100lvh
+  function probe(css) {
+    const out = { h: 0, t: 0, r: 0, b: 0, l: 0 };
+    try {
+      const d = document.createElement('div');
+      d.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;box-sizing:content-box;' + css;
+      (document.body || html).appendChild(d);
+      const cs = getComputedStyle(d);
+      out.h = d.offsetHeight;
+      out.t = parseFloat(cs.paddingTop) || 0; out.r = parseFloat(cs.paddingRight) || 0;
+      out.b = parseFloat(cs.paddingBottom) || 0; out.l = parseFloat(cs.paddingLeft) || 0;
+      d.remove();
+    } catch (e) { /* วัดไม่ได้ก็ใช้ 0 */ }
+    return out;
+  }
+  const ENV = 'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);';
+
   APP.update = function () {
-    const vw = window.innerWidth;
-    let vh = window.innerHeight, sbar = 0;
-    const rot = !off && (force || ((!APP.test || auto) && APP.phone())) && vh > vw;
-    // (0.17.1) แอปบนไอโฟน (เปิดจากหน้าจอโฮม): หน้าเกมเริ่มใต้แถบสถานะ แต่ innerHeight ไม่นับแถบสถานะ
-    // → เกมสั้นกว่าจอ เหลือแถบว่างด้านล่าง · ใช้ความสูงจอเต็ม และเว้นที่ให้แถบสถานะ (ด้านซ้ายของจอเกม)
-    if (rot && APP.ios && APP.standalone()) {
-      const full = Math.max(screen.width || 0, screen.height || 0);
-      if (full > vh && full - vh <= 80) { sbar = full - vh; vh = full; }
+    const vw = window.innerWidth, ih = window.innerHeight;
+    let vh = ih, sbar = 0;
+    const rot = !off && (force || ((!APP.test || auto) && APP.phone())) && ih > vw;
+    // (0.17.1–0.17.2) ไอโฟน: หน้าเกมเริ่มใต้แถบสถานะ แต่ innerHeight ไม่นับแถบสถานะ → เกมที่หมุนสั้นกว่าจอ เหลือแถบว่างอีกด้าน
+    // ใช้ความยาวจอเต็มเมื่อ (ก) เปิดจากแอปที่ติดตั้ง หรือ (ข) ขอบบนปลอดภัย + innerHeight = ความยาวจอพอดี (หน้าเว็บอยู่ใต้แถบสถานะ)
+    // Safari ธรรมดาที่มีแถบเครื่องมือด้านล่างไม่เข้าเงื่อนไข (ส่วนที่ขาดยาวกว่าแถบสถานะ)
+    if (rot && APP.ios) {
+      const e = probe(ENV);
+      const tall = Math.max(probe('height:100vh').h, probe('height:100lvh').h);
+      const full = Math.max(screen.width || 0, screen.height || 0, tall);
+      const overlay = e.t > 0 && Math.abs(full - (ih + e.t)) <= 3;
+      if ((APP.standalone() || overlay) && full > ih && full - ih <= 80) {
+        vh = full;
+        sbar = e.t > 0 ? 0 : full - ih; // env บอกแถบสถานะแล้วไม่ต้องเผื่อซ้ำ
+      }
     }
     APP.rot = rot; APP.vw = vw; APP.vh = vh; APP.sbar = sbar;
     APP.w = rot ? vh : vw;
@@ -49,6 +73,19 @@
     st.setProperty('--appH', APP.h + 'px');
     st.setProperty('--vpW', vw + 'px');
     st.setProperty('--sbar', sbar + 'px');
+  };
+  // ค่าตรวจจอ (แตะ "เวอร์ชัน" ที่หน้าแรก 3 ครั้ง) ไว้ส่งให้คนพัฒนาดูเวลาจอแสดงผิดบนเครื่องจริง
+  APP.diag = function () {
+    const e = probe(ENV), vv = window.visualViewport;
+    const r = (n) => Math.round(n * 10) / 10;
+    return [
+      'inner ' + innerWidth + '×' + innerHeight + ' · screen ' + screen.width + '×' + screen.height + ' · client ' + html.clientWidth + '×' + html.clientHeight,
+      'visual ' + (vv ? r(vv.width) + '×' + r(vv.height) + ' @' + r(vv.offsetTop) : '-') + ' · 100vh ' + probe('height:100vh').h + ' · lvh ' + probe('height:100lvh').h + ' · dvh ' + probe('height:100dvh').h + ' · svh ' + probe('height:100svh').h,
+      'safe บน ' + e.t + ' ขวา ' + e.r + ' ล่าง ' + e.b + ' ซ้าย ' + e.l,
+      'แอป ' + (navigator.standalone === true ? 'ใช่' : navigator.standalone === false ? 'ไม่' : '-') + ' · standalone ' + mm('(display-mode: standalone)') + ' · fullscreen ' + mm('(display-mode: fullscreen)') + ' · ios ' + APP.ios,
+      'หมุน ' + APP.rot + ' · เกม ' + APP.w + '×' + APP.h + ' · sbar ' + APP.sbar + ' · dpr ' + (window.devicePixelRatio || 1),
+      (navigator.userAgent || '').replace(/Mozilla\/5\.0 /, '').slice(0, 120),
+    ].join('\n');
   };
   // จุดบนจอจริง (clientX/Y) → จุดบนจอเกม (หมุนแล้ว: ซ้ายบนของเกมอยู่มุมขวาบนของจอจริง)
   APP.px = (e) => (APP.rot ? e.clientY : e.clientX);

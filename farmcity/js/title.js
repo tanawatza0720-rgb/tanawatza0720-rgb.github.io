@@ -111,6 +111,23 @@
     const sw = $('tSwitch');
     if (sw) sw.onclick = () => login(sw);
     $('tInstall').onclick = install;
+    // แตะ "เวอร์ชัน" 3 ครั้ง: ค่าตรวจจอ (ส่งภาพหน้าจอให้คนพัฒนาดูได้)
+    let taps = 0, tapT = 0;
+    el.querySelector('.t-ver').onclick = () => {
+      const now = Date.now();
+      taps = now - tapT < 800 ? taps + 1 : 1;
+      tapT = now;
+      if (taps >= 3 && APP.diag) {
+        taps = 0;
+        const old = el.querySelector('.t-diag');
+        if (old) { old.remove(); return; }
+        const d = document.createElement('pre');
+        d.className = 't-diag';
+        d.textContent = APP.diag();
+        d.onclick = () => d.remove();
+        el.appendChild(d);
+      }
+    };
     paintInstall();
   }
 
