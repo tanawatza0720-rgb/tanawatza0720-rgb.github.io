@@ -170,6 +170,32 @@
     if (str) ls.set(KEY.backup, JSON.stringify({ at: Date.now(), from, uid: sess ? sess.uid : null, data: str }));
   }
   C.backupLocal = (why) => backup('local-' + (why || 'manual'), ls.get(SAVE()));
+  // (0.23.2) กู้เมืองสำรองในเครื่องนี้ (เช่น เผลอกด "เริ่มใหม่") · แสดงเฉพาะเมืองที่เล่นไปแล้วจริง และไม่ใช่เมืองเดียวกับตอนนี้
+  C.backupInfo = function () {
+    const b = jget(KEY.backup);
+    if (!b || typeof b.data !== 'string') return null;
+    let s = null;
+    try { s = JSON.parse(b.data); } catch (e) { return null; }
+    if (!s || typeof s !== 'object' || C.fresh(s) || (s.v | 0) > CFG.saveV) return null;
+    if (b.uid && sess && sess.uid && b.uid !== sess.uid) return null; // สำรองของบัญชีอื่นในเครื่องเดียวกัน ไม่แสดง
+    const cur = ls.get(SAVE()), now = window.FC && FC.G && FC.G.S;
+    if (cur && C.hash(cur) === C.hash(b.data)) return null;
+    if (now && s.created && now.created === s.created) return null; // เมืองเดียวกับที่เล่นอยู่ (แค่รุ่นเก่ากว่า) ไม่ต้องกู้
+    return { at: b.at || 0, from: b.from || '', sum: C.summary(s), name: s.townName || '' };
+  };
+  // สลับ: เมืองสำรองกลับมาเล่น · เมืองตอนนี้ไปอยู่ในช่องสำรองแทน (กู้อีกครั้งเพื่อสลับกลับได้) · ล็อกอินอยู่ = เซฟขึ้นคลาวด์เองหลังรีเฟรช
+  C.restoreBackup = function () {
+    const b = jget(KEY.backup);
+    if (!b || typeof b.data !== 'string' || !C.backupInfo()) return false;
+    try { FC.G.save(); } catch (e) { /* ignore */ } // เมืองตอนนี้อาจยังไม่เคยเซฟลงเครื่อง (เพิ่งกดเริ่มใหม่) เซฟก่อนสลับ
+    const cur = ls.get(SAVE());
+    setState('reload');
+    FC.G.lockSave(); // กันเกมเซฟเมืองตอนนี้ทับก่อนรีเฟรช
+    if (cur) ls.set(KEY.backup, JSON.stringify({ at: Date.now(), from: 'local-swap', uid: sess ? sess.uid : null, data: cur }));
+    ls.set(SAVE(), b.data);
+    try { location.reload(); } catch (e) { /* ignore */ }
+    return true;
+  };
   C.signedIn = () => !!(sess && sess.uid);
   C.account = () => (sess && sess.uid ? { name: sess.name || '', email: sess.email || '' } : null); // (0.17) ใช้ที่หน้าแรก
   C.hasSession = () => !!sess; // (0.17) เพิ่งกลับจากหน้า Google: มี token แล้วแต่ยังไม่รู้ชื่อ

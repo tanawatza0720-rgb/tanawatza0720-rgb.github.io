@@ -997,6 +997,17 @@
     fail: 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
     busy: 'รอสักครู่ กำลังคิดคำตอบอยู่',
   };
+  // (0.23.2) การ์ดกู้เมืองสำรองในเครื่องนี้ (เผลอกดเริ่มใหม่)
+  function restoreCard() {
+    const bk = FC.C && FC.C.backupInfo ? FC.C.backupInfo() : null;
+    if (!bk) return '';
+    const why = /reset/.test(bk.from) ? 'ก่อนกดเริ่มใหม่' : bk.from === 'local-swap' ? 'ก่อนกู้คืนครั้งล่าสุด' : 'ก่อนสลับเมือง';
+    let when = '';
+    try { when = bk.at ? new Date(bk.at).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; } catch (e) { when = ''; }
+    return `<div class="card row"><img class="big" src="${icon('cloud')}" alt=""><div class="grow1"><b>กู้เมืองเดิมคืน</b>` +
+      `<small>${bk.name ? escH(bk.name) + ' · ' : ''}เลเวล ${bk.sum.level} · วันที่ ${bk.sum.day} · ${fmt(bk.sum.coins)} เหรียญ · ชาวเมือง ${bk.sum.pop} คน · สำรองไว้${why}${when ? ' (' + when + ')' : ''}` +
+      `<br><span class="soft">เมืองตอนนี้จะถูกเก็บสำรองแทน กดกู้อีกครั้งเพื่อสลับกลับได้</span></small></div><button class="btn yellow" id="restoreBtn">กู้คืน</button></div>`;
+  }
   function aiCard() {
     if (!FC.AI) return '';
     const AI = FC.AI, on = AI.isOn(), signed = AI.signed(), u = AI.state().use;
@@ -1969,10 +1980,17 @@
         `<div class="card row"><img class="big" src="${icon(on ? 'sound' : 'mute')}" alt=""><div class="grow1"><b>เสียง</b><small>${on ? 'เปิดอยู่' : 'ปิดอยู่'}</small></div><button class="btn yellow" id="sndBtn">${on ? 'ปิดเสียง' : 'เปิดเสียง'}</button></div>` +
         aiCard() +
         `<div class="card row"><img class="big" src="${icon('face0')}" alt=""><div class="grow1"><b>ดูวิธีเล่นอีกครั้ง</b><small>ป้ามาลีพาทำทีละขั้น: ปลูก เก็บเกี่ยว ส่งของ วาดโซน ดูความสุข</small></div><button class="btn green" id="tutBtn">ดูเลย</button></div>` +
-        `<div class="card row"><img class="big" src="${icon('field')}" alt=""><div class="grow1"><b>เริ่มเกมใหม่</b><small>${cloud ? 'ลบความคืบหน้าทั้งหมด รวมเซฟบนคลาวด์ของบัญชีนี้' : 'ลบความคืบหน้าทั้งหมด'}</small></div><button class="btn red" id="resetBtn">เริ่มใหม่</button></div>` +
+        restoreCard() +
+        `<div class="card row"><img class="big" src="${icon('field')}" alt=""><div class="grow1"><b>เริ่มเกมใหม่</b><small>${cloud ? 'ลบความคืบหน้าทั้งหมด รวมเซฟบนคลาวด์ของบัญชีนี้' : 'ลบความคืบหน้าทั้งหมด'} · เมืองเดิมจะสำรองไว้ในเครื่องนี้ 1 ชุด กู้คืนได้ที่หน้านี้</small></div><button class="btn red" id="resetBtn">เริ่มใหม่</button></div>` +
         `<p class="hint">Farm City เวอร์ชันต้นแบบ ${D.VERSION} · ${cloud ? 'เกมบันทึกอัตโนมัติในเบราว์เซอร์นี้ และขึ้นคลาวด์ทุก 1 นาที' : 'เกมบันทึกอัตโนมัติในเบราว์เซอร์นี้'}<br>เก็บเกี่ยวไปแล้ว ${G.S.stats.harvested} ครั้ง · ส่งของแล้ว ${G.S.stats.ordersDone} ครั้ง</p>`;
       if (FC.C) FC.C.renderAccount($('acctBox'));
       $('tutBtn').onclick = () => { FC.A.click(); if (FC.TUT) FC.TUT.replay(); };
+      let rArmed = false;
+      if ($('restoreBtn')) $('restoreBtn').onclick = () => {
+        FC.A.click();
+        if (!rArmed) { rArmed = true; $('restoreBtn').textContent = 'กดอีกครั้งเพื่อยืนยัน'; return; }
+        if (!FC.C.restoreBackup()) UI.toast('ไม่พบเมืองสำรองแล้ว', 'warn');
+      };
       $('sndBtn').onclick = () => {
         FC.A.on = !FC.A.on;
         G.S.sound = FC.A.on;
