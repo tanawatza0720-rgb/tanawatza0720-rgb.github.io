@@ -34,6 +34,7 @@
     });
     // (0.17.7) ไอคอนแท็บเบราว์เซอร์ใช้ไอคอนแอป (index.html) ไม่เปลี่ยนเป็นโรงนาแล้ว
     $('coinImg').src = icon('coin');
+    $('panelCoinImg').src = icon('coin'); // (0.18.6) เหรียญบนมุมหน้าต่าง (มือถือแนวนอน แถบเหรียญขวาบนซ่อนตอนเปิดหน้าต่าง)
     $('lvlStar').style.backgroundImage = 'url(' + icon('xp') + ')';
     $('btnOrders').querySelector('img').src = icon('board');
     $('btnBarn').querySelector('img').src = icon('barn');
@@ -614,6 +615,7 @@
   function refreshHud() {
     const S = G.S;
     setText('coinText', fmt(S.coins));
+    setText('panelCoinText', fmt(S.coins));
     setText('lvlNum', String(S.level));
     const a = D.levelXp[S.level], b = D.levelXp[S.level + 1];
     if (b === undefined) {
@@ -649,13 +651,15 @@
     badge.style.display = n ? 'flex' : 'none';
   }
 
+  // (0.18.6) มือถือแนวนอนเปิดหน้าต่างอยู่: แถบเหรียญขวาบนซ่อน เหรียญบินไปที่เหรียญบนมุมหน้าต่างแทน
+  const panelCoinsOn = () => !$('overlay').classList.contains('hidden') && getComputedStyle($('panelCoins')).display !== 'none';
   UI.targetPos = function (name) {
-    const el = name === 'barn' ? $('btnBarn') : name === 'xp' ? $('lvlStar') : name === 'market' ? $('btnMarket') : $('coinImg');
+    const el = name === 'barn' ? $('btnBarn') : name === 'xp' ? $('lvlStar') : name === 'market' ? $('btnMarket') : panelCoinsOn() ? $('panelCoinImg') : $('coinImg');
     const r = rectOf(el);
     return [r.left + r.width / 2, r.top + r.height / 2];
   };
   UI.bump = function (name) {
-    const el = name === 'barn' ? $('btnBarn') : name === 'xp' ? $('lvl') : name === 'market' ? $('btnMarket') : $('coins');
+    const el = name === 'barn' ? $('btnBarn') : name === 'xp' ? $('lvl') : name === 'market' ? $('btnMarket') : panelCoinsOn() ? $('panelCoins') : $('coins');
     el.classList.remove('bump');
     void el.offsetWidth;
     el.classList.add('bump');

@@ -197,11 +197,13 @@ img.face.md { width: 44px; height: 44px; }
 #overlay {
   position: fixed; inset: 0; z-index: 45; background: rgba(45, 30, 12, .45);
   display: flex; align-items: center; justify-content: center;
-  padding: calc(126px + var(--sat)) 16px calc(16px + var(--sab));
+  /* (0.18.6) หน้าต่างอยู่กลางจอทุกขนาดจอ: ระยะบน = ล่าง ซ้าย = ขวา (แถบด้านบนซ่อนระหว่างเปิดหน้าต่าง ดูด้านล่าง) */
+  padding: calc(38px + var(--sat)) calc(16px + max(var(--sal), var(--sar))) calc(38px + var(--sab));
   animation: fade .2s;
 }
+body:has(#overlay:not(.hidden)) :is(#lvl, #town, #btnSettings, #coins) { visibility: hidden; }
 #panel {
-  position: relative; width: min(580px, 100%); max-height: calc(var(--appH) - 150px);
+  position: relative; width: min(580px, 100%); max-height: calc(var(--appH) - 76px - var(--sat) - var(--sab));
   background: var(--cream); border: 6px solid var(--wood); border-radius: 26px;
   box-shadow: 0 8px 0 var(--wood-d), 0 24px 50px rgba(0, 0, 0, .25);
   padding: 40px 16px 16px; display: flex; flex-direction: column;
@@ -220,6 +222,10 @@ img.face.md { width: 44px; height: 44px; }
 }
 #panelClose:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--red-d); }
 #panelBody { overflow-y: auto; overscroll-behavior: contain; padding: 4px 2px 6px; }
+/* (0.18.6) เหรียญที่มุมซ้ายบนของหน้าต่าง (แถบเหรียญขวาบนซ่อนระหว่างเปิดหน้าต่าง) */
+#panelCoins { position: absolute; top: -18px; left: -18px; z-index: 2; height: 40px; padding: 0 12px 0 4px; box-shadow: 0 4px 0 var(--wood-d); }
+#panelCoins img { width: 30px; height: 30px; }
+#panelCoins span { font-size: 17px; font-weight: 600; margin-left: 4px; }
 #overlay.k-intro #panelClose, #overlay.k-levelup #panelClose { display: none; }
 @keyframes popin { from { transform: scale(.8); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
@@ -681,9 +687,12 @@ html.rot body {
 /* ---------- 0.17.4 หน้าต่างแบบกะทัดรัด สำหรับมือถือแนวนอน (จอเตี้ย) และตอนหมุนจอ ----------
    หน้าต่างกว้างขึ้น (ซ่อนแถบเลเวล/ความสุขด้านซ้ายระหว่างเปิดหน้าต่าง) การ์ดเล็กลง ร้านค้า 2 คอลัมน์
    คำอธิบายย่อ 2 บรรทัด (แตะการ์ดอ่านเต็ม) คำสั่งซื้อ 3 ช่อง โกดังช่องเล็ก ศาลาว่าการ/ราคาตลาด 2 คอลัมน์ */
-@media (max-height: 500px) and (orientation: landscape) {  #overlay { padding: calc(20px + var(--sat)) calc(150px + var(--sar)) calc(8px + var(--sab)) calc(16px + var(--sal)); }
+@media (max-height: 500px) and (orientation: landscape) {  #overlay { padding: calc(20px + var(--sat)) calc(16px + max(var(--sal), var(--sar))) calc(8px + var(--sab)); }
   #panel { width: min(720px, 100%); max-height: calc(var(--appH) - 28px - var(--sat) - var(--sab)); padding: 24px 10px 8px; border-width: 5px; border-radius: 20px; }
-  body:has(#overlay:not(.hidden)) #lvl, body:has(#overlay:not(.hidden)) #town, body:has(#overlay:not(.hidden)) #btnSettings { visibility: hidden; }
+  body:has(#overlay:not(.hidden)) #lvl, body:has(#overlay:not(.hidden)) #town, body:has(#overlay:not(.hidden)) #btnSettings, body:has(#overlay:not(.hidden)) #coins { visibility: hidden; }
+  #panelCoins { top: -14px; left: -14px; height: 34px; border-width: 2px; padding: 0 10px 0 3px; box-shadow: 0 3px 0 rgba(120, 80, 30, .35); }
+  #panelCoins img { width: 26px; height: 26px; }
+  #panelCoins span { font-size: 15px; font-weight: 600; margin-left: 3px; }
   .ribbon { top: -18px; font-size: 16px; padding: 3px 18px; border-width: 2px; border-radius: 11px; box-shadow: 0 3px 0 var(--red-d); }
   #panelClose { top: -14px; right: -14px; width: 38px; height: 38px; font-size: 24px; }
   #panelBody { font-size: 14px; padding: 2px 2px 4px; }
@@ -768,9 +777,12 @@ html.rot body {
   .copt img { width: 40px; height: 40px; }
 }
 
-:where(html.rot) #overlay { padding: calc(20px + var(--sat)) calc(150px + var(--sar)) calc(8px + var(--sab)) calc(16px + var(--sal)); }
+:where(html.rot) #overlay { padding: calc(20px + var(--sat)) calc(16px + max(var(--sal), var(--sar))) calc(8px + var(--sab)); }
 :where(html.rot) #panel { width: min(720px, 100%); max-height: calc(var(--appH) - 28px - var(--sat) - var(--sab)); padding: 24px 10px 8px; border-width: 5px; border-radius: 20px; }
-:where(html.rot) body:has(#overlay:not(.hidden)) #lvl, :where(html.rot) body:has(#overlay:not(.hidden)) #town, :where(html.rot) body:has(#overlay:not(.hidden)) #btnSettings { visibility: hidden; }
+:where(html.rot) body:has(#overlay:not(.hidden)) #lvl, :where(html.rot) body:has(#overlay:not(.hidden)) #town, :where(html.rot) body:has(#overlay:not(.hidden)) #btnSettings, :where(html.rot) body:has(#overlay:not(.hidden)) #coins { visibility: hidden; }
+:where(html.rot) #panelCoins { top: -14px; left: -14px; height: 34px; border-width: 2px; padding: 0 10px 0 3px; box-shadow: 0 3px 0 rgba(120, 80, 30, .35); }
+:where(html.rot) #panelCoins img { width: 26px; height: 26px; }
+:where(html.rot) #panelCoins span { font-size: 15px; font-weight: 600; margin-left: 3px; }
 :where(html.rot) .ribbon { top: -18px; font-size: 16px; padding: 3px 18px; border-width: 2px; border-radius: 11px; box-shadow: 0 3px 0 var(--red-d); }
 :where(html.rot) #panelClose { top: -14px; right: -14px; width: 38px; height: 38px; font-size: 24px; }
 :where(html.rot) #panelBody { font-size: 14px; padding: 2px 2px 4px; }
