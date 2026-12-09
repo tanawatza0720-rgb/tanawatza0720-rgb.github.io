@@ -1008,3 +1008,10 @@ body:has(#overlay:not(.hidden)) #visitBar { visibility: hidden; }
   body.visiting #toast { bottom: calc(76px + var(--sab)); }
 }
 html.rot #visitBar { padding: 5px 10px; bottom: calc(8px + var(--sab)); }
+
+/* ---------- (0.25) ท่าเรือสินค้า ---------- */
+#panelBody .btn.wide { display: flex; width: 100%; justify-content: center; margin: 10px 0 4px; padding: 10px 12px; font-size: 16px; }
+.shipline .sbar { height: 7px; border-radius: 4px; background: #efe2c8; margin-top: 4px; overflow: hidden; }
+.shipline .sbar i { display: block; height: 100%; background: linear-gradient(90deg, #4cb050, #7fd36b); border-radius: 4px; }
+.shipline.ok { background: #effae6; }
+.shiphead b[data-pcd], .card small b[data-pcd] { color: #c4453b; }

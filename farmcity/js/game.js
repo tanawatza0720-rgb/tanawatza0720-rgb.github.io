@@ -24,7 +24,7 @@
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2 };
+  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2 };
   G.size = (type) => SIZES[type] || 1;
   G.isPath = (x, y) => pathSet.has(x + ',' + y);
   G.inMap = (x, y) => x >= 0 && y >= 0 && x < D.MAP_W && y < D.MAP_H;
@@ -487,6 +487,8 @@
     const n = G.size(type), PWc = D.power;
     if (type === 'hydro' && !G.nearPond(x, y, n, PWc.pondNear)) return 'โรงไฟฟ้าพลังน้ำต้องอยู่ใกล้บึงน้ำ (ห่างไม่เกิน ' + PWc.pondNear + ' ช่อง) จะได้ใช้น้ำหมุนกังหัน';
     if (type === 'turbine' && !G.nearSea(x, y, n, PWc.coast)) return 'กังหันลมต้องอยู่ใกล้ทะเล (ห่างไม่เกิน ' + PWc.coast + ' ช่อง) ริมทะเลลมแรง';
+    // (0.25) ท่าเรือต้องติดทะเล เรือจะได้เข้าเทียบท่า
+    if ((type === 'fishery' || type === 'port') && !G.nearSea(x, y, n, D.port.coast)) return (type === 'port' ? 'ท่าเรือสินค้า' : 'ท่าเรือประมง') + 'ต้องอยู่ริมทะเล (ห่างทะเลไม่เกิน ' + D.port.coast + ' ช่อง) เรือจะได้เข้าเทียบท่า';
     return null;
   }
   G.siteWhy = siteWhy;
@@ -761,6 +763,7 @@
       const f = S.citizens.find((c) => c.id === o.owner);
       if (f && f.job === 'rancher') f.job = null; // (0.15) ไม่มีคอกแล้ว ไปหางานใหม่
     }
+    if (o.type === 'port' && S.port) { S.port.ship = null; S.port.next = 0; } // (0.25) รื้อท่าเรือสินค้า: เรือที่จอดอยู่ออกไป
     if (o.type === 'mill' || o.type === 'textile') {
       // รื้อโรงสี/โรงทอผ้า: ลบโซนอุตสาหกรรมตรงนั้นด้วย นักลงทุนจะได้ไม่มาสร้างซ้ำ · คนงานกลับไปว่างงาน
       for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) delete S.zones[(o.x + i) + ',' + (o.y + j)];
@@ -1165,7 +1168,7 @@
   // อาหารในตลาด (ของรัฐ + ของชาวนา) · all = รวมฝ้ายและเสื้อผ้าของโรงทอผ้าด้วย (ใช้วาดของในตลาด)
   G.goods = function (all) {
     const out = {};
-    (all ? D.cropIds : D.foodIds).concat(D.goodIds || []).forEach((c) => {
+    (all ? D.cropIds : D.foodIds).concat(D.goodIds || [], D.seaIds || []).forEach((c) => {
       const n = (T().market[c] || 0) + (S.econ && S.econ.stock[c] ? E.farmerStock(S, c) : 0);
       if (n > 0) out[c] = n;
     });
@@ -2306,7 +2309,7 @@
       if (!c.work || c.kid || G.isSick(c)) return;
       const o = byId.get(c.work);
       const k = o && G.jobKey(o);
-      if (!k || k === 'mill' || k === 'textile') return;
+      if (!k || k === 'mill' || k === 'textile' || k === 'fishery') return; // (0.25) ชาวประมงคิดจากของที่จับได้
       if (k === 'gasplant' || k === 'hydro') power++; else svc++;
     });
     return { svc: svc * GD.svc, power: power * GD.power };
@@ -2366,7 +2369,8 @@
   function endDay() {
     const t = T();
     const count = (type) => S.objects.filter((o) => o.type === type).length;
-    const er = E.endDay(S, D, { coop: G.has('coop'), upkeep: { priceboard: count('priceboard'), coop: count('coop') } });
+    const fishers = G.residents().filter((c) => c.job === 'fishery' && c.work && !G.isSick(c)).map((c) => ({ cid: c.id, at: c.work })); // (0.25)
+    const er = E.endDay(S, D, { coop: G.has('coop'), upkeep: { priceboard: count('priceboard'), coop: count('coop') }, fishers });
     if (er.harvest.length) emit('farmharvest', er.harvest);
     gdpEndDay(er);
     const gdp = gdpClose();
@@ -2501,6 +2505,7 @@
     }
     healthTick();
     fireTick();
+    portTick(); // (0.25) เรือสินค้า
     S.objects.forEach((o) => {
       if ((o.type === 'house' || o.type === 'mill' || o.type === 'textile' || o.type === 'condo') && o.b && t.clock >= o.b) {
         if (o.type === 'condo') { o.b = 0; emit('built', { o, moved: condoOpen(o) }); return; }
@@ -2512,6 +2517,111 @@
       }
     });
     if (t.time >= D.DAY_LEN) endDay();
+  };
+
+  // =============================================================
+  //  ท่าเรือ (0.25)
+  //  ท่าเรือประมง: ชาวประมงจับอาหารทะเลขายในตลาดเอง (econ.js) · เรือออกตอนเช้า กลับตอนบ่าย (ภาพ draw-sea.js)
+  //  ท่าเรือสินค้า: เรือแวะมาทุก ๆ D.port.gap วัน จอดรอ D.port.stay วัน ขอซื้อผลผลิตจากโกดังของรัฐ
+  //    ส่งทีละน้อยได้ ได้เงินทันทีในราคาส่งออก (คงที่) · ส่งครบได้โบนัสเหรียญ + XP แล้วเรือออก
+  //  S.port = { next: นาฬิกาเมืองที่เรือลำถัดไปมาถึง, ship: เรือที่จอดอยู่ | null, n: เรือที่มาแล้ว, done: ส่งครบแล้วกี่ลำ, gone: { at, full } เรือที่เพิ่งออก (ภาพ) }
+  // =============================================================
+  const PT = D.port;
+  G.fisheries = () => S.objects.filter((o) => o.type === 'fishery');
+  G.portObj = () => S.objects.find((o) => o.type === 'port') || null;
+  function portS() {
+    if (!S.port) S.port = { next: 0, ship: null, n: 0, done: 0 };
+    return S.port;
+  }
+  G.portState = () => portS();
+  G.exportPrice = (id) => Math.max(1, Math.round(D.crops[id].price * PT.priceMult));
+  // สัญญาของเรือลำใหม่: 2-3 อย่างจากพืชที่ปลดล็อกแล้ว (ชอบของราคาดี) มูลค่ารวมตามเลเวล
+  function makeShip() {
+    const ps = portS(), t = T();
+    const crops = D.cropIds.filter((c) => G.unlocked(c));
+    const nLines = Math.min(crops.length, crops.length >= 4 && Math.random() < 0.55 ? 3 : 2);
+    const pool = crops.slice(), chosen = [];
+    while (chosen.length < nLines && pool.length) {
+      const w = pool.map((c) => 1 + Math.sqrt(D.crops[c].price));
+      let r = Math.random() * w.reduce((a, b) => a + b, 0), i = 0;
+      while (r > w[i]) { r -= w[i]; i++; }
+      chosen.push(pool.splice(Math.min(i, pool.length - 1), 1)[0]);
+    }
+    const V = PT.value0 + PT.perLevel * S.level;
+    const cap = Math.max(PT.minQty, Math.round((S.barnCap || D.barn.startCap) * PT.barnShare));
+    const want = chosen.map((id) => ({ id, qty: Math.max(PT.minQty, Math.min(cap, Math.round(V / chosen.length / D.crops[id].price))), got: 0 }));
+    const value = want.reduce((a, w) => a + w.qty * G.exportPrice(w.id), 0);
+    const base = want.reduce((a, w) => a + w.qty * D.crops[w.id].price, 0);
+    return {
+      id: ps.n + 1, name: 'เรือ' + pick(PT.names), from: pick(PT.from),
+      arrive: t.clock, until: t.clock + PT.stay * D.DAY_LEN,
+      want, paid: 0, bonus: Math.round(value * PT.bonus), xp: Math.max(5, Math.round(base * PT.xpPer)), done: false,
+    };
+  }
+  function shipGone(sh, full) {
+    const ps = portS(), t = T();
+    ps.gone = { at: t.clock, full: full ? 1 : sh.want.reduce((a, w) => a + w.got, 0) / Math.max(1, sh.want.reduce((a, w) => a + w.qty, 0)) };
+    ps.ship = null;
+    ps.next = t.clock + PT.gap * D.DAY_LEN;
+  }
+  function portTick() {
+    const p = G.portObj();
+    if (!p) return;
+    const ps = portS(), t = T(), sh = ps.ship;
+    if (sh) {
+      if (sh.done && t.clock >= sh.leave) { shipGone(sh, true); emit('ship', { k: 'leave', ship: sh }); }
+      else if (!sh.done && t.clock >= sh.until) { shipGone(sh, false); emit('ship', { k: 'leave', ship: sh, short: true }); }
+      return;
+    }
+    if (!ps.next) { ps.next = t.clock + PT.first * D.DAY_LEN; return; }
+    if (t.clock >= ps.next) {
+      ps.ship = makeShip();
+      ps.n++;
+      emit('ship', { k: 'arrive', ship: ps.ship });
+    }
+  }
+  G.portTick = portTick;
+  // เรือที่จอดอยู่ + ตัวเลขช่วยวาดหน้าจอ
+  G.shipInfo = function () {
+    const sh = S.port && S.port.ship;
+    if (!sh) return null;
+    const lines = sh.want.map((w) => ({ id: w.id, qty: w.qty, got: w.got, left: Math.max(0, w.qty - w.got), have: G.count(w.id), price: G.exportPrice(w.id) }));
+    return { ship: sh, lines, left: Math.max(0, (sh.done ? sh.leave : sh.until) - T().clock), canLoad: !sh.done && lines.some((l) => l.left > 0 && l.have > 0) };
+  };
+  // ส่งของขึ้นเรือ: id = อย่างเดียว (ไม่ใส่ = ทุกอย่างที่มี) · ได้เงินทันที · ครบทุกอย่าง = โบนัส + XP แล้วเรือออก
+  G.shipLoad = function (id) {
+    const sh = portS().ship;
+    if (!sh || sh.done) return { ok: false, msg: 'ตอนนี้ไม่มีเรือรอรับของ' };
+    let n = 0, coins = 0;
+    sh.want.forEach((w) => {
+      if (id && w.id !== id) return;
+      const k = Math.min(G.count(w.id), w.qty - w.got);
+      if (k <= 0) return;
+      S.items[w.id] -= k;
+      if (!S.items[w.id]) delete S.items[w.id];
+      w.got += k;
+      n += k;
+      coins += k * G.exportPrice(w.id);
+    });
+    if (!n) return { ok: false, msg: 'ยังไม่มีของที่เรือต้องการในโกดัง ลองปลูกเพิ่มก่อน' };
+    S.coins += coins;
+    sh.paid += coins;
+    let done = false;
+    if (sh.want.every((w) => w.got >= w.qty)) {
+      done = sh.done = true;
+      sh.leave = T().clock + PT.leaveAfter;
+      S.coins += sh.bonus;
+      portS().done++;
+      S.stats.ships = (S.stats.ships || 0) + 1;
+    }
+    emit('shipload', { n, coins, done, ship: sh });
+    if (done) G.addXp(sh.xp);
+    return { ok: true, n, coins, done, bonus: done ? sh.bonus : 0, xp: done ? sh.xp : 0 };
+  };
+  // ท่าเรือประมง: ชาวประมงที่ทำงานได้ และอาหารทะเลที่จับได้ต่อวันโดยประมาณ
+  G.fisheryInfo = function (o) {
+    const ws = G.workersAt(o), ok = ws.filter((c) => !G.isSick(c));
+    return { workers: ws, working: ok.length, perDay: Math.round(ok.length * E.penYield(D, 'seafood')), stock: S.econ && S.econ.stock.seafood ? ws.reduce((a, c) => a + (S.econ.stock.seafood[c.id] || 0), 0) : 0 };
   };
 
   // ---------------- ทุกเฟรม ----------------

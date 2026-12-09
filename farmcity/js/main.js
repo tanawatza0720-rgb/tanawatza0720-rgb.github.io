@@ -256,6 +256,8 @@
     villagers.forEach((v) => list.push({ d: vDepth(v), v }));
     const cars = FC.T.cars ? FC.T.cars() : [];
     cars.forEach((car) => list.push({ d: (car.gx + car.gy - 1) * 10 + 7, car }));
+    // (0.25) เรือประมง / เรือสินค้า (วาดสด เรียงลึกตื้นพร้อมของอื่น)
+    if (FC.SEA) FC.SEA.items(t).forEach((b) => { const c = R.iso(b.gx, b.gy); if (vis(c[0], c[1], 160)) list.push(b); });
     // (0.16) เสาไฟถนนหน้าบ้านที่มีไฟฟ้า
     const lamps = lampTiles();
     const lampOn = G.darkness() > 0.3;
@@ -265,6 +267,7 @@
     list.forEach((it) => {
       if (it.v) { R.drawVillager(ctx, it.v, t); return; }
       if (it.car) { R.drawTruck(ctx, it.car, t); return; }
+      if (it.sea) { it.sea(ctx); return; }
       if (it.lamp) { R.drawLamp(ctx, it.lamp[0], it.lamp[1], t, lampOn); return; }
       if (it.fb) { FC.W.drawFence(ctx, it.fb, false); return; }
       if (it.ff) { FC.W.drawFence(ctx, it.ff, true); return; }
@@ -597,6 +600,8 @@
     else if (o.type === 'coop') UI.openCoopTip(o);
     else if (o.type === 'mill') UI.openMillTip(o);
     else if (o.type === 'textile') UI.openTextileTip(o);
+    else if (o.type === 'fishery') UI.openFisheryTip(o); // (0.25)
+    else if (o.type === 'port') { UI.closeBubble(); UI.openPort(); }
     else if (D.services[o.type]) UI.openServiceTip(o);
     else UI.openObjTip(o);
   }

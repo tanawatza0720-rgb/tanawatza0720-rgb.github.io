@@ -147,6 +147,15 @@
       r.news.forEach((n) => UI.toastQ(n.text, n.warn ? 'warn' : ''));
       maybeJobsIntro();
     });
+    // (0.25) เรือสินค้า
+    G.on('ship', (d) => {
+      const sh = d.ship, nm = (w) => fmt(w.qty) + ' ' + D.crops[w.id].name;
+      if (d.k === 'arrive') { FC.A.level(); UI.toastQ(`${sh.name}เข้าเทียบท่าแล้ว! ขอซื้อ ${sh.want.map(nm).join(' · ')} · แตะท่าเรือเพื่อส่งของ`); }
+      else if (d.short) {
+        const got = sh.want.reduce((a, w) => a + w.got, 0), tot = sh.want.reduce((a, w) => a + w.qty, 0);
+        UI.toastQ(`${sh.name}ออกเรือแล้ว ได้ของ ${fmt(got)}/${fmt(tot)} ชิ้น ไม่ได้โบนัส · ลำถัดไปมาอีกราว ${D.port.gap} วัน`, 'warn');
+      } else UI.toastQ(`${sh.name}ออกเรือแล้ว ขอบคุณที่ส่งของครบ! ลำถัดไปมาอีกราว ${D.port.gap} วัน`);
+    });
     G.on('farmgrant', () => {
       farmIntroPending = true;
       if (!panel && !(FC.TUT && FC.TUT.busy())) UI.openFarmIntro();
@@ -319,6 +328,23 @@
     },
     go: ['เข้าใจแล้ว', () => {}],
   };
+  // ---------- 0.25 ท่าเรือ ----------
+  INTRO.fishery = {
+    title: 'ท่าเรือประมง',
+    body: () => `<p class="hint boxed">เกาะของเรามีทะเลล้อมรอบ สร้างท่าเรือประมงริมทะเลได้แล้ว</p>` +
+      irow('fishery', 'สร้างริมทะเลและติดถนน', 'ร้านค้า หมวด "ท่าเรือ" · ห่างทะเลไม่เกิน ' + D.port.coast + ' ช่อง มีได้ ' + G.shopItem('fishery').max + ' แห่ง') +
+      irow('seafood', 'ได้อาหารทะเลไปขายในตลาด', 'ชาวประมง ' + D.jobs.fishery.slots + ' คนออกเรือทุกเช้า ชาวเมืองมีอาหารหลากหลายขึ้น มีงานทำ และ GDP เพิ่ม') +
+      irow('port', 'เลเวล ' + G.shopItem('port').level + ' มีท่าเรือสินค้า', 'เรือจากต่างเมืองจะมาขอซื้อผลผลิตล็อตใหญ่'),
+    go: ['ไปร้านค้า', () => UI.openShop()],
+  };
+  INTRO.port = {
+    title: 'ท่าเรือสินค้า',
+    body: () => `<p class="hint boxed">เรือสินค้าจากต่างเมืองอยากซื้อผลผลิตของเกาะเรา สร้างท่าเรือสินค้าริมทะเลได้แล้ว</p>` +
+      irow('ship', 'เรือแวะมาเรื่อย ๆ', 'จอดรอ ' + D.port.stay + ' วัน ขอซื้อผลผลิต 2–3 อย่างจากโกดัง ส่งทีละน้อยได้') +
+      irow('coin', 'ได้เงินทันทีตามที่ส่ง', 'ราคาส่งออกคงที่ ' + D.port.priceMult + ' เท่าของราคาปกติ ไม่ตกตามราคาตลาดในเมือง') +
+      irow('xp', 'ส่งครบได้โบนัส', 'เหรียญเพิ่มอีก ' + Math.round(D.port.bonus * 100) + '% และ XP · แตะท่าเรือเพื่อดูว่าเรือขออะไร'),
+    go: ['ไปร้านค้า', () => UI.openShop()],
+  };
   // ---------- 0.16 ไฟฟ้า ----------
   // (0.19) เลเวลขึ้นตาม GDP
   const gdpPct = (g) => (g >= 0 ? '+' : '−') + Math.abs(Math.round(g * 100)) + '%';
@@ -365,11 +391,75 @@
   function nextLevelIntro() {
     const S = G.S, seen = S.seenNeeds || {};
     const list = [['gdp', !!(S.gdp && S.gdp.hist.length)], ['build', S.level >= 3 && S.objects.some((o) => o.type === 'house')], ['family', G.familyOn()], ['leisure', G.factorOn('leisure')], ['edu', G.factorOn('edu')], ['cloth', G.clothOn()],
-      ['live', S.level >= D.zones.live.level], ['com', S.level >= D.zones.com.level], ['condo', S.level >= D.condo.level], ['power', S.level >= D.power.level]];
+      ['live', S.level >= D.zones.live.level], ['com', S.level >= D.zones.com.level], ['condo', S.level >= D.condo.level], ['power', S.level >= D.power.level],
+      ['fishery', S.level >= G.shopItem('fishery').level], ['port', S.level >= G.shopItem('port').level]]; // (0.25) ท่าเรือ
     const k = list.find(([key, on]) => on && !seen[key]);
     if (k) queueIntro(k[0]);
   }
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+  // ---------------- 0.25 ท่าเรือประมง / ท่าเรือสินค้า ----------------
+  UI.openFisheryTip = function (o) {
+    const c = R.iso(o.x + 1, o.y + 1), EE = FC.E, S = G.S;
+    const fi = G.fisheryInfo(o), p0 = EE.P0(D, 'seafood');
+    const p = EE.seaOn(S) && S.econ && S.econ.price.seafood ? S.econ.price.seafood : p0;
+    let lines = `ชาวประมง ${fi.workers.length}/${D.jobs.fishery.slots} คน` + (fi.workers.length ? ' (' + fi.workers.map((q) => q.name).join(' ') + ')' : ' · รอคนว่างงานมาทำ');
+    if (fi.working < fi.workers.length) lines += ` · ป่วย ${fi.workers.length - fi.working} คน`;
+    lines += `<br>จับอาหารทะเลได้ราววันละ ${fi.perDay} ชิ้น ขายในตลาดชิ้นละ ${EE.unit(p)} (ปกติ ${EE.unit(p0)})`;
+    lines += `<br>เรือออกหาปลาตอนเช้า กลับตอนบ่าย · ค่าดูแล ${D.services.fishery.upkeep} เหรียญ/วัน`;
+    const bb = R.bounds(o);
+    showBubble({ kind: 'obj', o, ax: c[0], ay: bb ? bb[1] + 8 : c[1] - 60 },
+      `<div class="tip"><img src="${icon('fishery')}" alt=""><div class="tipbody"><b>ท่าเรือประมง</b><small>${lines}</small>${actsHtml(o)}</div></div>`);
+    wireActs(o, ' (ชาวประมงจะตกงาน ไม่ได้เงินคืน)');
+  };
+  UI.openPort = function () { FC.A.click(); openPanel('port', 'ท่าเรือสินค้า', renderPort, true); };
+  function renderPort(body) {
+    const S = G.S, o = G.portObj(), PT = D.port;
+    if (!o) { body.innerHTML = '<p class="hint">ยังไม่มีท่าเรือสินค้า</p>'; return; }
+    const ps = G.portState(), si = G.shipInfo();
+    let h = '';
+    if (si && !si.ship.done) {
+      const sh = si.ship;
+      h += `<div class="card row shiphead"><img class="big" src="${icon('ship')}" alt=""><div class="grow1"><b>${escH(sh.name)}จาก${escH(sh.from)}</b>` +
+        `<small>มาขอซื้อผลผลิต · ออกเรือในอีก <b data-pcd="${sh.until}">${fmtTime(si.left)}</b></small></div></div><div class="list">`;
+      si.lines.forEach((l) => {
+        const full = l.left <= 0, n = Math.min(l.have, l.left);
+        h += `<div class="card row shipline${full ? ' ok' : ''}"><img class="big" src="${icon(l.id)}" alt=""><div class="grow1"><b>${D.crops[l.id].name} ${fmt(l.got)}/${fmt(l.qty)}</b>` +
+          `<small>ในโกดัง ${fmt(l.have)} · ราคาส่งออกชิ้นละ ${l.price}</small><div class="sbar"><i style="width:${Math.round((100 * l.got) / l.qty)}%"></i></div></div>` +
+          (full ? '<span class="lvtag ok">ครบแล้ว</span>' : `<button class="btn green" data-load="${l.id}" ${n ? '' : 'disabled'}>${n ? 'ส่ง ' + fmt(n) : 'ยังไม่มี'}</button>`) + '</div>';
+      });
+      h += `</div><button class="btn yellow wide" id="loadAll" ${si.canLoad ? '' : 'disabled'}>ส่งทุกอย่างที่มีขึ้นเรือ</button>`;
+      h += `<p class="hint">ส่งทีละน้อยได้ ได้เงินทันทีตามที่ส่ง (ได้แล้ว ${fmt(sh.paid)} เหรียญ) · ส่งครบทุกอย่างได้โบนัส <b>+${fmt(sh.bonus)}</b> เหรียญ และ <b>+${sh.xp} XP</b> · ราคาส่งออกคงที่ ไม่ตกตามราคาตลาดในเมือง</p>`;
+    } else if (si) {
+      h += `<div class="card row"><img class="big" src="${icon('ship')}" alt=""><div class="grow1"><b>ส่งครบแล้ว!</b><small>${escH(si.ship.name)}ได้ของครบ กำลังออกจากท่า · ได้เงินทั้งหมด ${fmt(si.ship.paid + si.ship.bonus)} เหรียญ และ ${si.ship.xp} XP</small></div></div>`;
+    } else {
+      const left = Math.max(0, (ps.next || 0) - S.town.clock);
+      h += `<div class="card row"><img class="big" src="${icon('ship')}" alt=""><div class="grow1"><b>ยังไม่มีเรือจอด</b><small>` +
+        (ps.next ? `เรือลำถัดไปจะมาถึงในอีก <b data-pcd="${ps.next}">${fmtTime(left)}</b>` : 'เรือลำแรกกำลังมา') + ' · เตรียมผลผลิตไว้ในโกดังได้เลย</small></div></div>';
+    }
+    h += `<p class="hint">เรือแวะมาราวทุก ${PT.stay + PT.gap} วัน จอดรอ ${PT.stay} วัน (เวลาเดินเฉพาะตอนเปิดเกม) · ส่งครบไปแล้ว ${fmt(ps.done || 0)} ลำ · คนงานท่าเรือ ${G.workersAt(o).length}/${D.jobs.port.slots} คน · ค่าดูแล ${D.services.port.upkeep} เหรียญ/วัน</p>`;
+    h += '<div class="moverow"><button class="btn ghost sm" data-pmv="1">ย้ายท่าเรือ</button><button class="btn ghost sm" data-prm="1">รื้อ</button><small>กดค้างที่ท่าเรือก็ย้ายได้</small></div>';
+    body.innerHTML = h;
+    const load = (id) => {
+      const r = G.shipLoad(id);
+      if (!r.ok) { FC.A.err(); UI.toast(r.msg, 'warn'); return; }
+      FC.A.coin();
+      UI.toast(r.done ? `ส่งครบแล้ว! ได้ ${fmt(r.coins)} เหรียญ + โบนัส ${fmt(r.bonus)} เหรียญ + ${r.xp} XP` : `ส่งขึ้นเรือ ${fmt(r.n)} ชิ้น ได้ ${fmt(r.coins)} เหรียญ`);
+    };
+    body.querySelectorAll('[data-load]').forEach((b) => { b.onclick = () => load(b.dataset.load); });
+    if ($('loadAll')) $('loadAll').onclick = () => load(null);
+    body.querySelector('[data-pmv]').onclick = () => { FC.A.click(); UI.closePanel(); UI.startMoving(o); };
+    let armed = false;
+    const rm = body.querySelector('[data-prm]');
+    rm.onclick = () => {
+      if (!armed) { armed = true; rm.textContent = 'แตะอีกครั้งเพื่อรื้อ (ไม่ได้เงินคืน)'; return; }
+      UI.closePanel();
+      demolish(o);
+    };
+  }
+  function updatePortCountdown() {
+    document.querySelectorAll('[data-pcd]').forEach((el) => { el.textContent = fmtTime(+el.dataset.pcd - G.S.town.clock); });
+  }
 
   // ---------------- ป๊อปอัปอาคารบริการของรัฐ ----------------
   UI.openServiceTip = function (o) {
@@ -814,7 +904,7 @@
       silo: ['ไซโล', 'ที่เก็บเมล็ดพันธุ์ของฟาร์ม', 112],
       lighthouse: ['ประภาคาร', 'นำทางเรือเข้าเกาะ', 134],
       pier: ['ท่าเรือ', 'ชาวเมืองชอบมาเดินเล่นที่นี่', 20],
-      boat: ['เรือสินค้า', 'เร็ว ๆ นี้ เรือจะรับสินค้าไปขายต่างเมือง', 50],
+      boat: ['เรือของชาวเมือง', 'จอดอยู่ที่ท่าเรือเก่า · อยากค้าขายทางเรือ สร้างท่าเรือสินค้าริมทะเลได้ตั้งแต่เลเวล ' + G.shopItem('port').level + ' (ร้านค้า หมวดท่าเรือ)', 50], // (0.25)
       trash: ['กองขยะ', 'ยังไม่มีใครมาเก็บ ทำให้เมืองสกปรกและป่วยง่าย · สร้างธนาคารขยะใกล้ ๆ หรือจ้างคนเก็บ', 36],
     }[o.type] || [o.type, '', 30];
     const cost = D.removeCost[o.type];
@@ -1332,7 +1422,7 @@
     const S = G.S;
     // ผังเมือง: วาดโซนแล้วชาวเมืองสร้างเอง (ไม่เสียเงิน)
     // (0.17.4) แถบหมวดด้านบน แตะแล้วเลื่อนไปหมวดนั้นทันที ไม่ต้องเลื่อนหาไกล
-    const cats = ['ฟาร์ม', 'เมือง', 'บริการรัฐ', 'ชุมชน', 'ตกแต่ง'].filter((c) => D.shop.some((it) => it.cat === c));
+    const cats = ['ฟาร์ม', 'เมือง', 'ท่าเรือ', 'บริการรัฐ', 'ชุมชน', 'ตกแต่ง'].filter((c) => D.shop.some((it) => it.cat === c)); // (0.25) +ท่าเรือ
     let h = '<div class="jump">' + ['ผังเมือง'].concat(cats, ['เร็ว ๆ นี้']).map((c, i) => `<button class="${i ? '' : 'on'}" data-jump="${i}">${c}</button>`).join('') + '</div>';
     h += '<div class="sub" data-sec="0">ผังเมือง <small class="soft">วาดโซน แล้วชาวเมืองมาสร้างเอง (ไม่เสียเงิน)</small></div><div class="list">';
     ['res', 'farm', 'live', 'com', 'ind'].map((k) => [k, D.zones[k].name, D.zones[k].desc + (k === 'res' && S.level >= D.condo.level ? ' · มีที่ว่าง 2×2 ติดถนน นักลงทุนจะมาสร้างคอนโดเมื่อที่อยู่ไม่พอ' : '')])
@@ -1493,7 +1583,7 @@
   // (0.19) การ์ด GDP: เมื่อวาน + โตกี่ % + XP เช้านี้ · กราฟ 7 วัน · แยกภาค · วันนี้ถึงตอนนี้
   function gdpCard() {
     const gi = G.gdpInfo(), L = gi.last, H = gi.hist.slice(-7);
-    const parts = (o) => [['เกษตร', o.farm], ['ปศุสัตว์', o.live], ['อุตสาหกรรม', o.ind], ['บริการ', o.svc]].filter(([, v]) => v > 0).map(([n, v]) => `<span>${n} ${fmt(Math.round(v))}</span>`).join('');
+    const parts = (o) => [['เกษตร', o.farm], [G.fisheries().length ? 'ปศุสัตว์และประมง' : 'ปศุสัตว์', o.live], ['อุตสาหกรรม', o.ind], ['บริการ', o.svc]].filter(([, v]) => v > 0).map(([n, v]) => `<span>${n} ${fmt(Math.round(v))}</span>`).join('');
     let h = '<div class="card gdp">';
     if (!L) {
       h += `<div class="ghead"><b>GDP ของเมือง</b><span class="gval">${fmt(gi.nowV)}</span><small>วันนี้ถึงตอนนี้ · สรุปตอนจบวัน แล้วพรุ่งนี้เช้าได้ XP ตาม GDP</small></div>`;
@@ -1772,6 +1862,17 @@
         `<div class="pnow ${cls}"><b>${raising ? EE.unit(p) : '–'}</b><small class="${ch > 0.04 ? 'up' : ch < -0.04 ? 'down' : ''}">${!raising ? 'ยังไม่มีขาย' : Math.abs(ch) > 0.04 ? (ch > 0 ? '▲ ' : '▼ ') + pct(ch) : 'คงที่'}</small></div>` +
         spark(hist, p, p0) +
         `<div class="pinfo"><span class="farm">ของคนเลี้ยง ${EE.farmerStock(S, g)}</span><span>${raising ? 'เลี้ยงอยู่ ' + raising + ' คอก' : 'วาดโซนปศุสัตว์ แล้วจะมีคนมาเลี้ยง'}</span></div></div>`;
+    });
+    // (0.25) อาหารทะเลจากท่าเรือประมง (ชาวประมงเอามาขายเอง)
+    (D.seaIds || []).filter((g) => S.level >= D.crops[g].level).forEach((g) => {
+      const p0 = EE.P0(D, g), on = EE.seaOn(S), nf = G.fisheries().length;
+      const p = on && e.price[g] ? e.price[g] : p0, hist = on ? e.hist[g] || [] : [];
+      const prev = hist.length ? hist[hist.length - 1] : p, ch = prev ? (p - prev) / prev : 0, m = p / p0;
+      const cls = !on ? '' : m >= 1.3 ? 'hot' : m <= 0.75 ? 'cool' : '';
+      h += `<div class="prow"><img src="${icon(g)}" alt=""><div class="pname"><b>${D.crops[g].name}</b><small>จากท่าเรือประมง · ปกติ ${EE.unit(p0)}</small></div>` +
+        `<div class="pnow ${cls}"><b>${on ? EE.unit(p) : '–'}</b><small class="${ch > 0.04 ? 'up' : ch < -0.04 ? 'down' : ''}">${!on ? 'ยังไม่มีขาย' : Math.abs(ch) > 0.04 ? (ch > 0 ? '▲ ' : '▼ ') + pct(ch) : 'คงที่'}</small></div>` +
+        spark(hist, p, p0) +
+        `<div class="pinfo"><span class="farm">ของชาวประมง ${EE.farmerStock(S, g)}</span><span>${nf ? 'ท่าเรือประมง ' + nf + ' แห่ง' : 'สร้างท่าเรือประมงริมทะเล แล้วจะมีขาย'}</span></div></div>`;
     });
     // เสื้อผ้าจากโรงทอผ้า (ราคาคงที่) (0.13)
     if (G.clothOn()) {
@@ -2095,6 +2196,7 @@
     if (t - lastSlow > 0.25) {
       lastSlow = t;
       if (panel && panel.kind === 'orders') updateCountdowns();
+      if (panel && panel.kind === 'port') updatePortCountdown(); // (0.25)
     }
   };
 })();

@@ -66,6 +66,9 @@
   G.on('levelup', (d) => log(`เมืองขึ้นเลเวล ${d.level}`));
   G.on('built', (d) => { const o = d && d.o; if (o && o.type !== 'house' && FC.UI && FC.UI.nameOf) log(`${FC.UI.nameOf(o)}สร้างเสร็จแล้ว`); });
   G.on('expro', (r) => { if (r && r.people && r.people.length) log(`เทศบาลเวนคืนบ้านของ${r.people[0]}`); });
+  // (0.25) ท่าเรือ: สร้างเสร็จ / เรือสินค้ามา-ส่งครบ (ให้ชาวเมืองพูดถึงได้)
+  G.on('place', (d) => { const o = d && d.o; if (o && (o.type === 'fishery' || o.type === 'port') && FC.UI && FC.UI.nameOf) log(`ท่านนายกสร้าง${FC.UI.nameOf(o)}ริมทะเล`); });
+  G.on('ship', (d) => { if (d && d.k === 'arrive') log(`${d.ship.name}จาก${d.ship.from}มาจอดที่ท่าเรือ ขอซื้อผลผลิตของเมือง`); else if (d && !d.short) log(`ส่งผลผลิตขึ้น${d.ship.name}ครบ เรือออกไปแล้ว`); });
   G.on('tax', (d) => { const L = D.town.taxLevels[d.i]; if (L) log(`ท่านนายกปรับภาษีเป็นระดับ "${L.name}"`); });
 
   // ---------------- ข้อมูลเมืองที่ส่งให้ AI ----------------

@@ -33,6 +33,8 @@
       pork:      { v: 19.5, pref: 0.25 },
       fish:      { v: 19.2, pref: 0.28 },
       milk:      { v: 19,   pref: 0.22 },
+      // (0.25) อาหารทะเลจากท่าเรือประมง: ชาวประมง 1 คนจับได้มูลค่าเท่านี้ต่อวัน (ใกล้ ๆ คอกสัตว์ 1 คอก)
+      seafood:   { v: 19.5, pref: 0.3 },
     },
     vRef: 12,
     elastic: 0.8,       // ราคาไวต่อของขาด/ล้นแค่ไหน
@@ -96,7 +98,10 @@
   E.pens = (S) => S.objects.filter((o) => o.type === 'pen');
   E.goodOfPen = (D, p) => (p && p.kind && D.animals[p.kind] ? D.animals[p.kind].good : null);
   E.goodsOf = (S, D) => (D.goodIds || []).filter((g) => C.crops[g] && S.level >= D.crops[g].level
-    && S.objects.some((o) => o.type === 'pen' && o.owner && E.goodOfPen(D, o) === g));
+    && S.objects.some((o) => o.type === 'pen' && o.owner && E.goodOfPen(D, o) === g))
+    .concat((D.seaIds || []).filter((g) => C.crops[g] && S.level >= D.crops[g].level && E.seaOn(S))); // (0.25) อาหารทะเล
+  // (0.25) มีท่าเรือประมงที่มีชาวประมงทำงานอยู่ไหม (ยังไม่มี = ไม่มีอาหารทะเลขาย ไม่ดึงความต้องการไปจากของอื่น)
+  E.seaOn = (S) => S.objects.some((o) => o.type === 'fishery' && S.citizens.some((c) => c.work === o.id && c.job === 'fishery'));
   E.foodOf = (S, D) => E.cropsOf(S, D).filter((c) => E.isFood(D, c)).concat(E.goodsOf(S, D)); // อาหารที่ชาวเมืองซื้อกิน (ไม่รวมฝ้าย)
   E.ranchers = (S) => S.citizens.filter((c) => c.job === 'rancher');
   E.penOf = (S, cid) => S.objects.find((o) => o.type === 'pen' && o.owner === cid) || null;
@@ -166,7 +171,7 @@
       };
     }
     const e = S.econ;
-    D.cropIds.concat(D.goodIds || []).forEach((c) => {
+    D.cropIds.concat(D.goodIds || [], D.seaIds || []).forEach((c) => {
       if (!C.crops[c]) return;
       if (e.price[c] === undefined) e.price[c] = E.P0(D, c);
       e.hist[c] = e.hist[c] || [];
@@ -554,6 +559,18 @@
       if (n > 0) { e.stock[g] = e.stock[g] || {}; e.stock[g][p.owner] = (e.stock[g][p.owner] || 0) + n; }
       harvest.push({ id: p.id, crop: g, n });
     });
+    // (0.25) ท่าเรือประมง: ชาวประมงที่ไม่ป่วยจับอาหารทะเลได้คนละ ~v/ราคาปกติ ชิ้น ไปขายในตลาดเอง (เงินเข้ากระเป๋าคนนั้น)
+    //   ctx.fishers = [{ cid, at: id ท่าเรือ }] (game.js คิดว่าใครทำงานได้วันนี้)
+    const sea = {};
+    (ctx.fishers || []).forEach((f) => {
+      const g = 'seafood';
+      if (!C.crops[g]) return;
+      const y = E.penYield(D, g);
+      const n = Math.floor(y) + (rng(S) < y - Math.floor(y) ? 1 : 0);
+      if (n > 0) { e.stock[g] = e.stock[g] || {}; e.stock[g][f.cid] = (e.stock[g][f.cid] || 0) + n; }
+      sea[f.at] = (sea[f.at] || 0) + n;
+    });
+    Object.keys(sea).forEach((id) => harvest.push({ id: +id, crop: 'seafood', n: sea[id] }));
     let nr = 0;
     E.ranchers(S).forEach((f) => {
       if (f.since === S.town.day) { f.rev = 0; f.cost = 0; return; }

@@ -757,6 +757,49 @@
       [26, 31, 36].forEach((y) => c.fillRect(31, y, 18, 2.6));
       [43, 47].forEach((y) => c.fillRect(13, y, 36, 2.6));
     },
+    // (0.25) อาหารทะเล: กุ้ง + ปลา
+    seafood(c) {
+      c.fillStyle = '#4f9fd8'; c.beginPath(); c.ellipse(26, 38, 19, 10, -0.15, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(42, 36); c.lineTo(54, 27); c.lineTo(53, 47); c.closePath(); c.fill();
+      c.fillStyle = '#8cc4ec'; c.beginPath(); c.ellipse(24, 41, 13, 5, -0.15, 0, Math.PI * 2); c.fill();
+      circle(c, 16, 35, 2.6, '#ffffff'); circle(c, 16, 35, 1.3, '#1d2f45');
+      c.strokeStyle = '#f07a4a'; c.lineWidth = 7; c.lineCap = 'round';
+      c.beginPath(); c.arc(40, 22, 11, Math.PI * 1.1, Math.PI * 2.15); c.stroke();
+      c.strokeStyle = '#ffb08a'; c.lineWidth = 2.5; c.beginPath(); c.arc(40, 22, 11, Math.PI * 1.25, Math.PI * 1.9); c.stroke();
+      c.strokeStyle = '#d65a32'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(30, 17); c.quadraticCurveTo(20, 6, 12, 10); c.stroke();
+      c.fillStyle = '#f07a4a'; c.beginPath(); c.moveTo(51, 25); c.lineTo(58, 30); c.lineTo(52, 32); c.closePath(); c.fill();
+    },
+    // (0.25) ท่าเรือประมง: เรือประมงลำเล็ก
+    fishery(c) {
+      c.fillStyle = '#7cc4ec'; c.fillRect(4, 44, 56, 14);
+      c.fillStyle = '#d9483c'; c.beginPath(); c.moveTo(8, 40); c.lineTo(58, 40); c.lineTo(50, 52); c.lineTo(14, 52); c.closePath(); c.fill();
+      c.fillStyle = '#ffffff'; c.fillRect(12, 42, 42, 3);
+      c.fillStyle = '#f6f2e8'; c.fillRect(16, 26, 16, 14); c.fillStyle = '#3f7fc2'; c.fillRect(14, 23, 20, 5);
+      c.fillStyle = '#4a6f96'; c.fillRect(20, 30, 8, 5);
+      c.strokeStyle = '#6b4a2b'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(44, 40); c.lineTo(44, 10); c.stroke();
+      c.strokeStyle = '#3e8a5a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(44, 12); c.lineTo(58, 44); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; c.beginPath(); c.moveTo(6, 56); c.quadraticCurveTo(14, 52, 22, 56); c.quadraticCurveTo(30, 60, 38, 56); c.stroke();
+    },
+    // (0.25) ท่าเรือสินค้า: เครน + ตู้สินค้า
+    port(c) {
+      c.fillStyle = '#b9bec4'; c.fillRect(4, 48, 56, 10);
+      c.fillStyle = '#f2b632'; c.fillRect(40, 10, 6, 40);
+      c.fillRect(14, 8, 46, 5);
+      c.strokeStyle = '#3a3a44'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(20, 13); c.lineTo(20, 26); c.stroke();
+      c.fillStyle = '#3f7fc2'; c.fillRect(13, 26, 16, 9);
+      [['#d9483c', 6, 38], ['#3e9a57', 22, 38], ['#f0a030', 14, 29]].forEach(([col, x, y]) => { c.fillStyle = col; c.fillRect(x, y, 15, 10); c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(x + 4, y + 2, 1.5, 6); c.fillRect(x + 9, y + 2, 1.5, 6); });
+    },
+    // (0.25) เรือสินค้า
+    ship(c) {
+      c.fillStyle = '#7cc4ec'; c.fillRect(2, 48, 60, 12);
+      c.fillStyle = '#24466e'; c.beginPath(); c.moveTo(4, 36); c.lineTo(60, 36); c.lineTo(54, 52); c.lineTo(10, 52); c.closePath(); c.fill();
+      c.fillStyle = '#b3362c'; c.fillRect(9, 48, 46, 4);
+      [['#d9483c', 26], ['#3e9a57', 37], ['#f0a030', 48]].forEach(([col, x]) => { c.fillStyle = col; c.fillRect(x, 26, 10, 10); });
+      c.fillStyle = '#3f7fc2'; c.fillRect(31, 17, 10, 9);
+      c.fillStyle = '#f6f4ee'; c.fillRect(8, 18, 14, 18); c.fillStyle = '#4a6f96'; c.fillRect(10, 22, 10, 4);
+      c.fillStyle = '#3a3a44'; c.fillRect(12, 8, 5, 10);
+      c.fillStyle = 'rgba(230,227,221,.8)'; c.beginPath(); c.arc(18, 6, 4, 0, Math.PI * 2); c.fill();
+    },
     // (0.24) หัวใจ: ปุ่มถูกใจเมืองเพื่อน
     heart(c) {
       const h = (dy) => { c.beginPath(); c.moveTo(32, 54 + dy); c.bezierCurveTo(8, 38 + dy, 4, 22 + dy, 16, 13 + dy); c.bezierCurveTo(24, 7 + dy, 31, 11 + dy, 32, 18 + dy);

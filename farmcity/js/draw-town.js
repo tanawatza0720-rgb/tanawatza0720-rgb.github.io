@@ -506,11 +506,13 @@
     power: { shirt: '#ef8f2a', hat: 'hard', pants: '#34495e' },
     sanit: { vest: true, hat: 'cap', pants: '#3e5a3a' },
     student: { shirt: '#ffffff', pants: '#2f4a8a' },
+    fisher: { shirt: '#3d7fb6', hat: 'bucket', pants: '#2e3b4e' }, // (0.25) ชาวประมง
+    dock: { shirt: '#f28c28', hat: 'hard', pants: '#34495e' },       // (0.25) คนงานท่าเรือ
   };
   const JOB_LOOK = {
     clinic: 'nurse', policebox: 'police', police: 'police', firestation: 'fire', school: 'teacher', college: 'teacher',
     hall: 'officer', coop: 'officer', market: 'vendor', shop: 'shop', mill: 'worker', textile: 'worker', waterplant: 'worker',
-    gasplant: 'power', hydro: 'power', trashbank: 'sanit', recycle: 'sanit',
+    gasplant: 'power', hydro: 'power', trashbank: 'sanit', recycle: 'sanit', fishery: 'fisher', port: 'dock',
   };
   // ชุดของคนนี้ (null = ชุดลำลองเดิม) · โรงพยาบาลมีทั้งหมอและพยาบาล สลับตามคน
   R.lookOf = function (c) {
@@ -538,6 +540,10 @@
       ctx.beginPath(); ctx.arc(hx, hy - 4.8 * s, 7.4 * s, Math.PI, TAU); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
       ctx.strokeStyle = dk; ctx.lineWidth = 1 * s; line(ctx, [hx, hy - 12 * s], [hx, hy - 5 * s]);
       if (kind === 'fire') circle(ctx, hx, hy - 8.5 * s, 1.5 * s, '#ffd84a');
+    } else if (kind === 'bucket') { // (0.25) หมวกปีกรอบของชาวประมง
+      ell(ctx, hx, hy - 5 * s, 9 * s, 2.8 * s, 0, '#c9b27a');
+      fillPoly(ctx, [[hx - 5.6 * s, hy - 5.4 * s], [hx + 5.6 * s, hy - 5.4 * s], [hx + 4.4 * s, hy - 10.5 * s], [hx - 4.4 * s, hy - 10.5 * s]], '#e0cb8f');
+      ctx.fillStyle = '#3f7fc2'; ctx.fillRect(hx - 5.4 * s, hy - 7 * s, 10.8 * s, 1.6 * s);
     } else if (kind === 'cap') {
       ctx.beginPath(); ctx.arc(hx, hy - 4.6 * s, 7.2 * s, Math.PI, TAU); ctx.closePath(); ctx.fillStyle = '#3f8a4a'; ctx.fill();
       ell(ctx, hx + 5 * s, hy - 4.6 * s, 4 * s, 1.4 * s, 0, '#2f6b38');
