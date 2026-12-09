@@ -118,7 +118,7 @@
     return out.slice(0, 4);
   };
   // สถานที่ใกล้บ้าน (ให้ AI พูดว่า "แถวไหน")
-  const LANDMARK = ['market', 'hall', 'well', 'school', 'clinic', 'hospital', 'temple', 'park', 'playground', 'football', 'policebox', 'police', 'firestation', 'mill', 'textile', 'coop', 'college', 'waterplant', 'watertower'];
+  const LANDMARK = ['market', 'hall', 'well', 'school', 'clinic', 'hospital', 'temple', 'park', 'playground', 'football', 'policebox', 'police', 'firestation', 'mill', 'textile', 'coop', 'college', 'waterplant', 'watertower', 'office'];
   AI.nearOf = function (c) {
     const h = c && G.byId(c.home);
     if (!h || !FC.UI || !FC.UI.nameOf) return '';

@@ -508,11 +508,12 @@
     student: { shirt: '#ffffff', pants: '#2f4a8a' },
     fisher: { shirt: '#3d7fb6', hat: 'bucket', pants: '#2e3b4e' }, // (0.25) ชาวประมง
     dock: { shirt: '#f28c28', hat: 'hard', pants: '#34495e' },       // (0.25) คนงานท่าเรือ
+    office: { shirt: '#f4f7fb', pants: '#2f3b52', tie: '#2f5fa8', bag: true }, // (0.26) พนักงานออฟฟิศ: เสื้อเชิ้ตขาว เนกไท กระเป๋าเอกสาร
   };
   const JOB_LOOK = {
     clinic: 'nurse', policebox: 'police', police: 'police', firestation: 'fire', school: 'teacher', college: 'teacher',
     hall: 'officer', coop: 'officer', market: 'vendor', shop: 'shop', mill: 'worker', textile: 'worker', waterplant: 'worker',
-    gasplant: 'power', hydro: 'power', trashbank: 'sanit', recycle: 'sanit', fishery: 'fisher', port: 'dock',
+    gasplant: 'power', hydro: 'power', trashbank: 'sanit', recycle: 'sanit', fishery: 'fisher', port: 'dock', office: 'office',
   };
   // ชุดของคนนี้ (null = ชุดลำลองเดิม) · โรงพยาบาลมีทั้งหมอและพยาบาล สลับตามคน
   R.lookOf = function (c) {
@@ -575,6 +576,7 @@
         circle(ctx, px - 1 * s, by - 9.2 * s, 1.3 * s, '#9aa7b4');
       }
       if (O.badge) circle(ctx, px - 2.6 * s, by - 14 * s, 1.1 * s, '#f2c94c'); // ตราตำรวจ
+      if (O.tie) fillPoly(ctx, [[px - 1 * s, by - 16.6 * s], [px + 1 * s, by - 16.6 * s], [px + 1.4 * s, by - 10.4 * s], [px, by - 8.8 * s], [px - 1.4 * s, by - 10.4 * s]], O.tie); // เนกไท
       if (O.apron) { rrect(ctx, px - 4.3 * s, by - 14.5 * s, 8.6 * s, 9.5 * s, 2 * s); ctx.fillStyle = O.apron; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 0.7; ctx.stroke(); }
       if (O.vest) { // เสื้อกั๊กสะท้อนแสง
         rrect(ctx, px - 5 * s, by - 16 * s, 10 * s, 10 * s, 3 * s); ctx.fillStyle = '#ff8a1f'; ctx.fill();
@@ -609,6 +611,7 @@
       circle(ctx, px - 5 * s, by - 12 * s + k * 1.5, 2.2 * s, f.skin);
     } else {
       circle(ctx, px - 6 * s, by - 11 * s + step * 1.2, 2.2 * s, f.skin);
+      if (O && O.bag) { rrect(ctx, px + 4.4 * s, by - 9.6 * s - step * 1.2, 6 * s, 4.6 * s, 1 * s); ctx.fillStyle = '#5a3a22'; ctx.fill(); ctx.fillStyle = '#c9a25e'; ctx.fillRect(px + 7 * s, by - 8.4 * s - step * 1.2, 0.9 * s, 0.9 * s); } // กระเป๋าเอกสาร
       if (O && O.book) { ctx.fillStyle = '#c0392b'; ctx.fillRect(px + 5 * s, by - 15 * s - step * 1.2, 4 * s, 5 * s); ctx.fillStyle = '#fff4e0'; ctx.fillRect(px + 5.6 * s, by - 14.4 * s - step * 1.2, 0.8 * s, 3.8 * s); }
       circle(ctx, px + 6 * s, by - 11 * s - step * 1.2, 2.2 * s, f.skin);
     }

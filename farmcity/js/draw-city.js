@@ -283,7 +283,28 @@
     R.walls(c, -0.36, -0.15, 0.36, 0.15, 6, 22, '#d8463a', '#b23a30');
     R.top(c, -0.36, -0.15, 0.36, 0.15, 22, '#e85a4c');
   }
+  // (0.26) รถบรรทุกขนของจากโกดังไปท่าเรือ: ห้องคนขับสีฟ้า กระบะไม้ ขาไปมีลังผลผลิต ขากลับรถว่าง (ภาพ 3D cargo|ทิศ|มีของ)
+  function cargoArt(c, back, full) {
+    const sg = back ? -1 : 1, bx = [-0.36 * sg, 0.12 * sg], cx = [0.14 * sg, 0.36 * sg];
+    R.walls(c, Math.min(...bx), -0.14, Math.max(...bx), 0.14, 6, 15, '#c98d52', '#a8743f');
+    R.top(c, Math.min(...bx), -0.14, Math.max(...bx), 0.14, 15, full ? '#e8b440' : '#8a5a2e');
+    R.walls(c, Math.min(...cx), -0.14, Math.max(...cx), 0.14, 6, 21, '#2f7fd0', '#2668ad');
+    R.top(c, Math.min(...cx), -0.14, Math.max(...cx), 0.14, 21, '#4b95df');
+  }
+  function drawCargo(ctx, car, t) {
+    const [dx, dy] = car.dir || [1, 0];
+    const back = dx < 0 || dy < 0, flip = dy !== 0, full = car.state !== 'back';
+    const e = R.sprite('cargo|' + (back ? 1 : 0) + '|' + (full ? 1 : 0), [-40, -46, 48, 26], (c) => cargoArt(c, back, full));
+    const a = iso(car.gx, car.gy);
+    const bob = car.state === 'go' || car.state === 'back' ? Math.sin(t * 26 + (car.ship || 0)) * 0.4 : 0;
+    ctx.save();
+    ctx.translate(a[0], a[1] + bob);
+    if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(e.cv, e.x0, e.y0, e.w, e.h);
+    ctx.restore();
+  }
   R.drawTruck = function (ctx, car, t) {
+    if (car.kind === 'cargo') return drawCargo(ctx, car, t);
     const [dx, dy] = car.dir || [1, 0];
     const back = dx < 0 || dy < 0, flip = dy !== 0;
     const e = R.sprite('firetruck|' + (back ? 1 : 0), [-40, -46, 48, 26], truckArt);

@@ -49,6 +49,7 @@
     coop: ['สหกรณ์ช่วยชาวนาได้เยอะ', 'วันนี้รับสมัครสมาชิกใหม่', 'ปุ๋ยราคาถูกที่สหกรณ์นะ', 'สมาชิกสหกรณ์เพิ่มขึ้นเรื่อย ๆ', 'ช่วยกันขายผลผลิตได้ราคาดี'],
     fishery: ['วันนี้ได้ปลาเต็มลำเลย', 'ทะเลสงบ ออกเรือสบาย', 'ซ่อมอวนก่อนออกเรือนะ', 'กุ้งตัวโตมาก', 'ขายปลาที่ตลาดหมดแล้ว'], // (0.25)
     port: ['เรือสินค้าใกล้เข้าเทียบท่าแล้ว', 'ยกตู้สินค้าขึ้นเรือกัน', 'ระวังเครนด้วยนะ', 'วันนี้ของส่งออกเยอะดี', 'เรือลำนี้มาจากเกาะใหญ่'],
+    office: ['ประชุมทั้งเช้าเลย', 'ส่งอีเมลหาลูกค้าก่อนนะ', 'ปิดยอดเดือนนี้ได้แล้ว', 'เลิกงานไปกินข้าวกัน', 'ทำงานออฟฟิศแอร์เย็นสบาย', 'งานเอกสารเสร็จทันพอดี'], // (0.26)
     college: ['นักศึกษาตั้งใจเรียนดีจัง', 'วันนี้สอนวิชาเกษตร', 'เรียนจบแล้วหางานง่ายขึ้นนะ', 'วันนี้มีสอบปลายภาค', 'นักศึกษาไปฝึกงานที่ฟาร์ม'],
   };
   const LOOK = {
@@ -57,6 +58,7 @@
     police: ['ระวังขโมยนะครับ', 'ล็อกประตูบ้านด้วยนะ', 'ตรวจตราแถวนี้อยู่ ไม่ต้องห่วง', 'ขับรถช้า ๆ นะครับ', 'จอดรถให้เป็นที่นะครับ', 'ช่วงนี้เมืองสงบดีครับ'],
     fire: ['ระวังไฟนะครับ', 'อย่าเผาขยะใกล้บ้านนะ', 'ซ้อมดับเพลิงทุกเช้าเลย', 'ปิดแก๊สก่อนออกจากบ้านนะ', 'ถอดปลั๊กก่อนนอนนะครับ', 'รถดับเพลิงพร้อมออกเสมอ'],
     teacher: ['เด็ก ๆ ตั้งใจเรียนดีจัง', 'วันนี้สอนเลขสนุกมาก', 'ตรวจการบ้านอีกกองใหญ่เลย', 'พรุ่งนี้มีสอบนะ', 'เด็ก ๆ อ่านหนังสือเก่งขึ้นเยอะ', 'สอนเด็กให้รักเมืองของเรา'],
+    office: ['รถติดนิดหน่อยเมื่อเช้า', 'วันนี้ประชุมยาวเลย', 'ขอกาแฟสักแก้วก่อนนะ', 'งานเสร็จแล้ว เย็นนี้ว่าง', 'ออฟฟิศเราวิวสวยมาก', 'เดือนนี้งานเยอะจัง'], // (0.26) พนักงานออฟฟิศ
     officer: ['งานเอกสารเยอะจัง', 'มีอะไรให้ช่วยบอกได้นะ', 'บ่ายนี้ประชุมกับท่านนายก', 'วันนี้มีคนมาติดต่อเยอะ', 'ตรวจเอกสารเสร็จแล้ว', 'ช่วยกันทำให้เมืองน่าอยู่นะ'],
     vendor: ['ผักสด ๆ มาแล้วจ้า', 'ซื้อของหน่อยไหมจ๊ะ', 'วันนี้ขายดีจัง', 'ผลไม้หวานฉ่ำเลยจ้า', 'ซื้อเยอะลดให้จ้า', 'ของสดทุกเช้าจ้า'],
     shop: ['ร้านเปิดแล้วจ้า', 'แวะมาอุดหนุนหน่อยนะ', 'ลูกค้าเยอะดีวันนี้', 'ของใหม่มาแล้วนะ', 'ขอบคุณที่อุดหนุนนะ', 'ร้านเปิดถึงค่ำเลย'],
@@ -522,10 +524,84 @@
   }
   T.updateCars = function (dt) {
     for (let i = cars.length - 1; i >= 0; i--) {
-      driveCar(cars[i], dt);
+      if (cars[i].kind === 'cargo') driveCargo(cars[i], dt); else driveCar(cars[i], dt);
       if (cars[i].done) cars.splice(i, 1);
     }
   };
+
+  // ---------------- รถบรรทุกขนของ (0.26): โกดัง → ท่าเรือสินค้า ตามถนน (ภาพอย่างเดียว) ----------------
+  //  กดส่งของขึ้นเรือ: เงินเข้าทันทีเหมือนเดิม · รถออกจากโกดังทีละคัน (คันละ D.port.truck.per ชิ้น ไม่เกิน max คันต่อครั้ง)
+  //  ตู้บนเรือยังไม่เพิ่มจนกว่ารถจะไปถึง (pending ต่อเรือ) · ไม่มีถนนต่อกัน = ไม่มีรถ ตู้เต็มทันที · ไม่เซฟ (ปิดเกมแล้วรถหาย)
+  const TK = FC.D.port.truck;
+  const pending = new Map(); // ship id → ชิ้นที่ยังอยู่บนรถ
+  T.cargoPending = (shipId) => pending.get(shipId) || 0;
+  T.cargoTrucks = () => cars.filter((c) => c.kind === 'cargo');
+  T.cargoLast = null; // ผลของการส่งครั้งล่าสุด { trucks, noRoad } ให้หน้าต่างท่าเรือบอกผู้เล่น
+  function cargoRoute() {
+    const barn = find('barn'), port = G.portObj && G.portObj();
+    const a = doorTile(barn), b = doorTile(port);
+    if (!a || !b) return null;
+    return bfs(a, (x, y) => x === b[0] && y === b[1], 8000);
+  }
+  function dispatchCargo(d) {
+    T.cargoLast = null;
+    const sh = d && d.ship;
+    if (!sh || !(d.n > 0)) return;
+    const path = cargoRoute();
+    if (!path || path.length < 2) { T.cargoLast = { trucks: 0, noRoad: true }; return; }
+    const busy = T.cargoTrucks().filter((c) => c.state === 'go' || c.state === 'wait');
+    let k = Math.max(1, Math.min(TK.max, Math.ceil(d.n / TK.per)));
+    const room = Math.max(0, TK.onRoad - T.cargoTrucks().length);
+    let left = d.n, sent = 0;
+    if (!room) {
+      // ถนนเต็มแล้ว: ฝากของไปกับคันล่าสุดที่ยังไม่ถึงท่าเรือ (ยังไม่มีก็ใส่ตู้ทันที)
+      const last = busy[busy.length - 1];
+      if (last && last.ship === sh.id) { last.qty += left; pending.set(sh.id, T.cargoPending(sh.id) + left); T.cargoLast = { trucks: 0, more: true }; }
+      return;
+    }
+    k = Math.min(k, room);
+    const wait0 = busy.length ? Math.max(0, ...busy.map((c) => c.wait || 0)) + TK.gap : 0;
+    for (let i = 0; i < k; i++) {
+      const q = i === k - 1 ? left : Math.ceil(d.n / k);
+      left -= q;
+      const p0 = path[0];
+      cars.push({ kind: 'cargo', ship: sh.id, qty: q, path, seg: 0, prog: 0, gx: p0[0] + 0.5, gy: p0[1] + 0.5, dir: [path[1][0] - p0[0], path[1][1] - p0[1]], state: 'wait', wait: wait0 + i * TK.gap, speed: TK.speed });
+      sent += q;
+    }
+    pending.set(sh.id, T.cargoPending(sh.id) + sent);
+    T.cargoLast = { trucks: k };
+  }
+  function unload(c) {
+    const n = T.cargoPending(c.ship) - c.qty;
+    if (n > 0) pending.set(c.ship, n); else pending.delete(c.ship);
+    c.qty = 0;
+  }
+  function driveCargo(c, dt) {
+    if (c.state === 'wait') { c.wait -= dt; if (c.wait <= 0) c.state = 'go'; return; }
+    if (c.state === 'unload') {
+      c.wait -= dt;
+      if (c.wait <= 0) { unload(c); c.state = 'back'; c.path = c.path.slice().reverse(); c.seg = 0; c.prog = 0; }
+      return;
+    }
+    if (c.seg >= c.path.length - 1) {
+      if (c.state === 'go') { c.state = 'unload'; c.wait = TK.unload; return; }
+      c.done = true;
+      return;
+    }
+    const p0 = c.path[c.seg], p1 = c.path[c.seg + 1];
+    c.dir = [p1[0] - p0[0], p1[1] - p0[1]];
+    c.prog += dt * c.speed;
+    while (c.prog >= 1 && c.seg < c.path.length - 1) { c.prog -= 1; c.seg++; }
+    const q0 = c.path[Math.min(c.seg, c.path.length - 1)], q1 = c.path[Math.min(c.seg + 1, c.path.length - 1)];
+    const k = c.seg >= c.path.length - 1 ? 0 : c.prog;
+    c.gx = q0[0] + 0.5 + (q1[0] - q0[0]) * k;
+    c.gy = q0[1] + 0.5 + (q1[1] - q0[1]) * k;
+  }
+  G.on('shipload', dispatchCargo);
+  // เรือออกไปแล้ว/รื้อท่าเรือ: ของที่ยังอยู่บนรถไม่ต้องรอแล้ว (รถยังวิ่งไปส่งที่โกดังท่าเรือ แล้วกลับ)
+  G.on('ship', (d) => { if (d && d.k === 'leave' && d.ship) pending.delete(d.ship.id); });
+  G.on('remove', (d) => { if (d && d.o && d.o.type === 'port') { pending.clear(); for (let i = cars.length - 1; i >= 0; i--) if (cars[i].kind === 'cargo') cars.splice(i, 1); } });
+  G.on('reset', () => { pending.clear(); T.cargoLast = null; });
   T.get = (id) => vs.get(id);
   T.clear = () => { vs.clear(); talk = null; };
 })();

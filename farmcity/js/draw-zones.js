@@ -285,6 +285,41 @@
   };
 
   // =========================================================
+  //  อาคารสำนักงาน (0.26) 2×2: ภาพ 3D office|สี · ป้าย "ออฟฟิศ" ที่ขอบกันสาดหน้าตึก
+  // =========================================================
+  const OFFICE_COL = [{ glass: '#5a9fd6', acc: '#2f5fa8', sign: '#2f5fa8' }, { glass: '#4fb3a6', acc: '#d9822b', sign: '#b4621c' }];
+  function officeArt(c, pal) {
+    const C = OFFICE_COL[pal % 2], top = 129;
+    R.softPoly(c, [P(0.2, 0.2), P(1.9, 0.3), P(1.9, 1.8), P(0.2, 1.7)], 0.3);
+    R.walls(c, 0.26, 0.26, 1.6, 1.44, 0, top, '#eef2f6', '#d9dee4');
+    R.top(c, 0.26, 0.26, 1.6, 1.44, top, '#c4bfb5');
+    for (let f = 0; f < 7; f++) {
+      const h0 = 27 + f * 15, h1 = h0 + 9.5;
+      fillPoly(c, [P(0.31, 1.44, h0), P(1.55, 1.44, h0), P(1.55, 1.44, h1), P(0.31, 1.44, h1)], C.glass);
+      fillPoly(c, [P(1.6, 0.31, h0), P(1.6, 1.39, h0), P(1.6, 1.39, h1), P(1.6, 0.31, h1)], R.shade ? R.shade(C.glass, 0.85) : C.glass);
+    }
+    fillPoly(c, [P(0.5, 1.7, 17), P(1.36, 1.7, 17), P(1.36, 1.7, 23), P(0.5, 1.7, 23)], C.acc);
+  }
+  R.draw.office = function (ctx, o) {
+    const G = FC.G, clock = G.S.town.clock, pal = (o.v || 0) % 2;
+    const e = R.sprite('office|' + pal, [-104, -178, 170, 106], (c) => officeArt(c, pal));
+    const a = iso(o.x, o.y);
+    if (o.b && o.b > clock) {
+      ctx.globalAlpha = 0.45;
+      R.blit(ctx, e, a[0], a[1]);
+      ctx.globalAlpha = 1;
+      progress(ctx, P(o.x + 1, o.y + 1, 140), (o.b - clock) / (D.office.buildDays * D.DAY_LEN), 'กำลังสร้างอาคารสำนักงาน', 60);
+      return;
+    }
+    R.blit(ctx, e, a[0], a[1]);
+    R.wallText(ctx, o.x + 0.93, o.y + 1.712, 20, 'ออฟฟิศ', 6, OFFICE_COL[pal].sign, 34);
+  };
+  R.boundsFor.office = (o) => {
+    const l = P(o.x, o.y + 2)[0], r = P(o.x + 2, o.y)[0];
+    return [l + 8, P(o.x + 0.6, o.y + 0.6, 172)[1], r, P(o.x + 2, o.y + 2)[1]];
+  };
+
+  // =========================================================
   //  ไอคอน (กรอบ 64×64)
   // =========================================================
   // ของจากสัตว์
@@ -428,6 +463,18 @@
     c.fillStyle = '#3f9fb5'; c.fillRect(12, 4, 40, 5); c.fillRect(12, 6, 4, 52); c.fillRect(48, 6, 4, 52);
     for (let f = 0; f < 5; f++) for (let k = 0; k < 3; k++) { rrect(c, 19 + k * 10, 12 + f * 9, 7, 6, 1); c.fillStyle = f % 2 ? '#bfe6ef' : '#6fb6e4'; c.fill(); }
     rrect(c, 26, 50, 12, 8, 1); c.fillStyle = '#5aa6d6'; c.fill();
+  };
+  // (0.26) อาคารสำนักงาน
+  I.office = (c) => {
+    ell(c, 32, 59, 22, 4.5, 0, 'rgba(40,60,90,.22)');
+    rrect(c, 15, 9, 34, 50, 3); c.fillStyle = '#eef2f6'; c.fill();
+    c.strokeStyle = '#2f5fa8'; c.lineWidth = 2.2; c.stroke();
+    for (let r = 0; r < 6; r++) { c.fillStyle = r % 3 === 1 ? '#6fa6d6' : '#a8d6f3'; c.fillRect(18.5, 13 + r * 6.6, 27, 4.4); }
+    c.fillStyle = 'rgba(255,255,255,.7)'; for (let k = 1; k < 4; k++) c.fillRect(18.5 + k * 6.75 - 0.5, 13, 1, 37);
+    c.fillStyle = '#2f5fa8'; c.fillRect(13, 51, 38, 7);
+    c.fillStyle = '#ffffff'; c.fillRect(20, 53, 24, 3);
+    c.strokeStyle = '#8a949a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(25, 9); c.lineTo(25, 2.5); c.stroke();
+    circle(c, 25, 2.6, 1.9, '#ff4a3a');
   };
   // ไอคอนโซนใหม่
   const zoneIcon = (col, col2, deco) => (c) => {

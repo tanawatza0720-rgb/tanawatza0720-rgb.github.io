@@ -275,7 +275,8 @@
         const u = smooth01(clock - sh.arrive, 0, P2.sail), from = far(g.inSide);
         const gx = from[0] + (at[0] - from[0]) * u, gy = from[1] + (at[1] - from[1]) * u;
         const tot = sh.want.reduce((a, w) => a + w.qty, 0), got = sh.want.reduce((a, w) => a + w.got, 0);
-        add(gx, gy, { id: sh.id, name: sh.name, fill: tot ? got / tot : 0, moving: u < 1, docked: u >= 1, h: head(g.inSide) });
+        const onTruck = FC.T && FC.T.cargoPending ? FC.T.cargoPending(sh.id) : 0; // (0.26) ของที่รถบรรทุกยังขนมาไม่ถึง ยังไม่ขึ้นตู้บนเรือ
+        add(gx, gy, { id: sh.id, name: sh.name, fill: tot ? Math.max(0, got - onTruck) / tot : 0, moving: u < 1, docked: u >= 1, h: head(g.inSide) });
       } else if (ps && ps.gone && clock - ps.gone.at < P2.sail) {
         const u = smooth01(clock - ps.gone.at, 0, P2.sail), to = far(-g.inSide);
         add(at[0] + (to[0] - at[0]) * u, at[1] + (to[1] - at[1]) * u, { id: 0, fill: ps.gone.full, moving: true, h: head(g.inSide) });

@@ -596,6 +596,7 @@
     else if (o.type === 'plot') UI.openPlotTip(o);
     else if (o.type === 'pen') UI.openPenTip(o);
     else if (o.type === 'condo') UI.openCondoTip(o);
+    else if (o.type === 'office') UI.openOfficeTip(o); // (0.26)
     else if (o.type === 'priceboard') { UI.closeBubble(); UI.openMarket('prices'); }
     else if (o.type === 'coop') UI.openCoopTip(o);
     else if (o.type === 'mill') UI.openMillTip(o);
@@ -813,6 +814,7 @@
   // (0.15) คอกสัตว์ใหม่ / นักลงทุนเริ่มสร้างคอนโด
   G.on('pennew', (d) => { M.poof(d.o, ['#ffffff', '#e2b47a', '#8fd14f']); M.pop(d.o); });
   G.on('condonew', (d) => { M.poof(d.o, ['#ffffff', '#bfe6ef', '#ffd84a']); });
+  G.on('officenew', (d) => { M.poof(d.o, ['#ffffff', '#a8d6f3', '#ffd84a']); }); // (0.26) นักลงทุนเริ่มสร้างอาคารสำนักงาน
   G.on('built', (d) => {
     M.poof(d.o, ['#ffffff', '#ffd84a', '#ff9fb8']);
     M.pop(d.o);

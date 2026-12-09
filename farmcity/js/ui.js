@@ -132,6 +132,7 @@
       if (d.level >= D.zones.com.level) queueIntro('com');
       if (d.level >= D.condo.level) queueIntro('condo');
       if (d.level >= D.power.level) queueIntro('power');
+      if (d.level >= D.office.level) queueIntro('office');
     });
     G.on('clothbuy', (d) => { FC.T.say(d.cid, pick(['ได้เสื้อตัวใหม่แล้ว สวยไหม', 'ชุดใหม่ใส่สบายจัง', 'ได้เสื้อผ้าใหม่แล้ว!']), 2.8); });
     let lastNoCloth = -1;
@@ -165,6 +166,7 @@
     G.on('built', (d) => {
       if (d.o.type === 'mill') { UI.toast(`โรงสีสร้างเสร็จแล้ว! จ้างคนงาน ${G.workersAt(d.o).length} คน`); return; }
       if (d.o.type === 'textile') { UI.toast(`โรงทอผ้าสร้างเสร็จแล้ว! จ้างช่างทอผ้า ${G.workersAt(d.o).length} คน พรุ่งนี้เช้าเริ่มรับซื้อฝ้าย`); return; }
+      if (d.o.type === 'office') { UI.toast(`อาคารสำนักงานสร้างเสร็จแล้ว! จ้างพนักงาน ${G.workersAt(d.o).length} คน`); queueIntro('office'); return; }
       if (d.o.type === 'condo') { UI.toast(`คอนโดสร้างเสร็จแล้ว! อยู่ได้ ${D.condo.cap} คน${d.moved && d.moved.length ? ' · ' + d.moved.slice(0, 3).join(' ') + (d.moved.length > 3 ? ' และคนอื่น ๆ' : '') + ' ย้ายเข้าแล้ว' : ''}`); queueIntro('condo'); return; }
       if (d.o.shop) { UI.toast(d.o.lvl > 1 ? 'ต่อเติมตึกแถวเสร็จแล้ว!' : `ตึกแถวสร้างเสร็จแล้ว! ${G.shopName(d.o)}เปิดร้าน จ้างคนขายของ ${G.workersAt(d.o).length} คน`); return; }
       UI.toast(d.o.lvl > 1 ? 'ต่อเติมบ้านเสร็จแล้ว!' : 'บ้านใหม่สร้างเสร็จแล้ว! ยินดีต้อนรับเพื่อนบ้านใหม่');
@@ -330,6 +332,19 @@
     },
     go: ['เข้าใจแล้ว', () => {}],
   };
+  // ---------- 0.26 อาคารสำนักงาน ----------
+  INTRO.office = {
+    title: 'อาคารสำนักงานในเมืองใหญ่',
+    body: () => {
+      const OF = D.office, J = D.jobs.office;
+      return `<p class="hint boxed">เมืองโตแล้ว นักลงทุนอยากมาเปิดออฟฟิศ · ผู้เล่นสร้างเองไม่ได้ นักลงทุนจะสร้างให้</p>` +
+        irow('office', `จ้างพนักงาน ${J.slots} คน`, `มีคนว่างงานตั้งแต่ ${OF.minJobless} คน นักลงทุนจะมาสร้าง · คนที่เรียนจบได้งานก่อน`) +
+        irow('zone_com', 'ต้องมีที่ว่าง 2×2 ในโซนพาณิชย์', 'วาดโซนสีแดงเป็นผืนติดถนน นักลงทุนชอบที่ใกล้ศาลาว่าการ') +
+        irow('power', `ใช้ไฟ ${D.power.use.office} หน่วย`, 'ไม่มีไฟทำงานได้ครึ่งเดียว') +
+        irow('coin', 'GDP และภาษีเพิ่ม', `พนักงานออฟฟิศสร้าง GDP คนละ ${D.gdp.office} ต่อวัน (งานบริการทั่วไป ${D.gdp.svc}) · อยากได้ที่คืนต้องเวนคืน`);
+    },
+    go: ['ไปวาดโซน', () => UI.openShop()],
+  };
   // ---------- 0.25 ท่าเรือ ----------
   INTRO.fishery = {
     title: 'ท่าเรือประมง',
@@ -369,7 +384,7 @@
     title: 'ไฟฟ้าเข้าเมือง',
     body: () => {
       const PW = D.power;
-      return `<p class="hint boxed">ชาวเมืองอยากมีไฟฟ้าใช้แล้ว · ไฟวิ่งไปตามถนนได้ทั้งเมือง แต่พอแค่ตามกำลังผลิต (1 หน่วย = บ้าน 1 หลัง ตึกแถว ${PW.use.shop} คอนโด ${PW.use.condo} โรงงาน ${PW.use.mill})</p>` +
+      return `<p class="hint boxed">ชาวเมืองอยากมีไฟฟ้าใช้แล้ว · ไฟวิ่งไปตามถนนได้ทั้งเมือง แต่พอแค่ตามกำลังผลิต (1 หน่วย = บ้าน 1 หลัง ตึกแถว ${PW.use.shop} คอนโด ${PW.use.condo} โรงงาน ${PW.use.mill}${G.S.level >= D.office.level ? ' ออฟฟิศ ' + PW.use.office : ''})</p>` +
         irow('turbine', `กังหันลม ${PW.out.turbine} หน่วย · โซลาร์ฟาร์ม ${PW.out.solar} หน่วย`, 'สะอาด ไม่มีควัน · กังหันลมต้องอยู่ริมทะเล') +
         irow('gasplant', `โรงไฟฟ้าก๊าซ ${PW.out.gasplant} หน่วย`, 'ไฟเยอะสุด คุ้มสุด แต่มีควันเหมือนโรงสี อย่าสร้างใกล้บ้าน') +
         irow('hydro', `โรงไฟฟ้าพลังน้ำ ${PW.out.hydro} หน่วย (เลเวล ${G.shopItem('hydro').level})`, 'ไม่มีควัน ต้องอยู่ใกล้บึงน้ำ') +
@@ -394,7 +409,8 @@
     const S = G.S, seen = S.seenNeeds || {};
     const list = [['gdp', !!(S.gdp && S.gdp.hist.length)], ['build', S.level >= 3 && S.objects.some((o) => o.type === 'house')], ['family', G.familyOn()], ['leisure', G.factorOn('leisure')], ['edu', G.factorOn('edu')], ['cloth', G.clothOn()],
       ['live', S.level >= D.zones.live.level], ['com', S.level >= D.zones.com.level], ['condo', S.level >= D.condo.level], ['power', S.level >= D.power.level],
-      ['fishery', S.level >= G.shopItem('fishery').level], ['port', S.level >= G.shopItem('port').level]]; // (0.25) ท่าเรือ
+      ['fishery', S.level >= G.shopItem('fishery').level], ['port', S.level >= G.shopItem('port').level], // (0.25) ท่าเรือ
+      ['office', S.level >= D.office.level]]; // (0.26) อาคารสำนักงาน
     const k = list.find(([key, on]) => on && !seen[key]);
     if (k) queueIntro(k[0]);
   }
@@ -415,6 +431,7 @@
     wireActs(o, ' (ชาวประมงจะตกงาน ไม่ได้เงินคืน)');
   };
   UI.openPort = function () { FC.A.click(); openPanel('port', 'ท่าเรือสินค้า', renderPort, true); };
+  let roadHinted = false;
   function renderPort(body) {
     const S = G.S, o = G.portObj(), PT = D.port;
     if (!o) { body.innerHTML = '<p class="hint">ยังไม่มีท่าเรือสินค้า</p>'; return; }
@@ -446,7 +463,12 @@
       const r = G.shipLoad(id);
       if (!r.ok) { FC.A.err(); UI.toast(r.msg, 'warn'); return; }
       FC.A.coin();
-      UI.toast(r.done ? `ส่งครบแล้ว! ได้ ${fmt(r.coins)} เหรียญ + โบนัส ${fmt(r.bonus)} เหรียญ + ${r.xp} XP` : `ส่งขึ้นเรือ ${fmt(r.n)} ชิ้น ได้ ${fmt(r.coins)} เหรียญ`);
+      // (0.26) รถบรรทุกขนของจากโกดังไปท่าเรือ (ภาพ) · ไม่มีถนนต่อกัน บอกครั้งเดียว
+      const tk = FC.T && FC.T.cargoLast;
+      let more = '';
+      if (tk && tk.trucks) more = ` · รถขนของ ${tk.trucks} คันกำลังวิ่งไปท่าเรือ`;
+      else if (tk && tk.noRoad && !roadHinted) { roadHinted = true; more = ' · ต่อถนนจากโกดังถึงท่าเรือ จะเห็นรถขนของวิ่งไปส่ง'; }
+      UI.toast((r.done ? `ส่งครบแล้ว! ได้ ${fmt(r.coins)} เหรียญ + โบนัส ${fmt(r.bonus)} เหรียญ + ${r.xp} XP` : `ส่งขึ้นเรือ ${fmt(r.n)} ชิ้น ได้ ${fmt(r.coins)} เหรียญ`) + more);
     };
     body.querySelectorAll('[data-load]').forEach((b) => { b.onclick = () => load(b.dataset.load); });
     if ($('loadAll')) $('loadAll').onclick = () => load(null);
@@ -505,7 +527,7 @@
   //  ย้าย รื้อ เวนคืน (0.14)
   //  ของรัฐ: ย้าย/รื้อได้ทันที ไม่เสียเงิน (รื้อไม่ได้เงินคืน) · ของประชาชน: ต้องเวนคืน จ่ายค่าทดแทนตามที่เจ้าของขอ
   // =============================================================
-  const NAMES = { barn: 'โกดัง', silo: 'ไซโล', board: 'กระดานคำสั่งซื้อ', hall: 'ศาลาว่าการ', market: 'ตลาด', field: 'แปลงปลูก', house: 'บ้าน', plot: 'ที่นา', mill: 'โรงสี', textile: 'โรงทอผ้า', tree: 'ต้นไม้', pen: 'คอกสัตว์', condo: 'คอนโด' };
+  const NAMES = { barn: 'โกดัง', silo: 'ไซโล', board: 'กระดานคำสั่งซื้อ', hall: 'ศาลาว่าการ', market: 'ตลาด', field: 'แปลงปลูก', house: 'บ้าน', plot: 'ที่นา', mill: 'โรงสี', textile: 'โรงทอผ้า', tree: 'ต้นไม้', pen: 'คอกสัตว์', condo: 'คอนโด', office: 'อาคารสำนักงาน' };
   const nameOf = (o) => (o.type === 'house' && o.shop ? 'ตึกแถว' : o.type === 'pen' && D.animals[o.kind] ? D.animals[o.kind].pen : NAMES[o.type] || (G.shopItem(o.type) ? G.shopItem(o.type).name : o.type));
   UI.nameOf = nameOf;
   function actsHtml(o) {
@@ -637,7 +659,7 @@
     } else if (o.type === 'plot') {
       after = plan.plotsLeft > 0 ? `${who}ยังเหลือที่นาอีก ${plan.plotsLeft} แปลง` : `${who}จะไม่มีที่นาแล้ว ต้องไปหางานใหม่`;
     } else {
-      after = (plan.workers.length ? `คนงาน ${plan.workers.length} คนจะตกงาน ไปหางานใหม่` : 'ยังไม่มีคนงาน') + ' · ลบโซนอุตสาหกรรมตรงนี้ด้วย';
+      after = (plan.workers.length ? `${o.type === 'office' ? 'พนักงาน' : 'คนงาน'} ${plan.workers.length} คนจะตกงาน ไปหางานใหม่` : 'ยังไม่มีคนงาน') + (o.type === 'office' ? ' · ลบโซนพาณิชย์ตรงนี้ 2×2 ช่องด้วย' : ' · ลบโซนอุตสาหกรรมตรงนี้ด้วย');
     }
     after += ` · ช่องนี้จะถูกลบโซน จะได้ไม่มีใครมาสร้างซ้ำ · ชาวเมืองจะไม่สบายใจเรื่องที่อยู่อาศัย ${XP.days} วัน${o.haggle === 'ok' ? ' (กดราคาแล้ว ไม่พอใจมากกว่าปกติ)' : ''}`;
     const can = S.coins >= q.price;
@@ -1036,6 +1058,25 @@
     showBubble({ kind: 'obj', o, ax: c[0], ay: bb ? bb[1] + 10 : c[1] - 120 },
       `<div class="tip col"><b>คอนโด (ของนักลงทุน)</b><small>${lines}</small>${who ? '<div class="chips">' + who + '</div>' : ''}${actsHtml(o)}</div>`);
     wireActs(o, null);
+  };
+
+  // (0.26) อาคารสำนักงาน (ของนักลงทุน)
+  UI.openOfficeTip = function (o) {
+    const c = R.iso(o.x + 1, o.y + 1), clock = G.S.town.clock, J = D.jobs.office;
+    let body;
+    if (o.b && o.b > clock) {
+      body = `<b>อาคารสำนักงาน (กำลังสร้าง)</b><small>นักลงทุนกำลังสร้าง อีก ${fmtTime(o.b - clock)}<br>เสร็จแล้วจะจ้างพนักงาน ${J.slots} คน (คนเรียนจบได้ก่อน)</small>`;
+    } else {
+      const ws = G.workersAt(o), ill = ws.filter(G.isSick).length;
+      const pw = G.powerOn() ? (G.hasPower(o) ? ' · มีไฟใช้' : ' · ไม่มีไฟ ทำงานได้ครึ่งเดียว') : '';
+      body = `<b>อาคารสำนักงาน (ของนักลงทุน)</b><small>พนักงาน ${ws.length}/${J.slots} คน (จ่ายภาษีทุกคน)${ill ? ` · ป่วย ${ill} คน` : ''}` +
+        `<br>GDP บริการคนละ ${Math.round(D.gdp.office * G.officePower(o))} ต่อวัน${pw}</small>` +
+        (ws.length ? '<div class="chips">' + ws.slice(0, 6).map((p) => `<span class="who-chip${G.isSick(p) ? ' sick' : ''}">${faceImg(p, 'sm')}${p.name}</span>`).join('') + '</div>' : '');
+    }
+    const bb = R.bounds(o);
+    showBubble({ kind: 'obj', o, ax: c[0], ay: bb ? bb[1] + 10 : c[1] - 140 },
+      `<div class="tip"><img src="${icon('office')}" alt=""><div class="tipbody">${body}${actsHtml(o)}</div></div>`);
+    wireActs(o);
   };
 
   UI.openLotTip = function (o) {
@@ -1440,7 +1481,13 @@
     const cats = ['ฟาร์ม', 'เมือง', 'ท่าเรือ', 'บริการรัฐ', 'ชุมชน', 'ตกแต่ง'].filter((c) => D.shop.some((it) => it.cat === c)); // (0.25) +ท่าเรือ
     let h = '<div class="jump">' + ['ผังเมือง'].concat(cats, ['เร็ว ๆ นี้']).map((c, i) => `<button class="${i ? '' : 'on'}" data-jump="${i}">${c}</button>`).join('') + '</div>';
     h += '<div class="sub" data-sec="0">ผังเมือง <small class="soft">วาดโซน แล้วชาวเมืองมาสร้างเอง (ไม่เสียเงิน)</small></div><div class="list">';
-    ['res', 'farm', 'live', 'com', 'ind'].map((k) => [k, D.zones[k].name, D.zones[k].desc + (k === 'res' && S.level >= D.condo.level ? ' · มีที่ว่าง 2×2 ติดถนน นักลงทุนจะมาสร้างคอนโดเมื่อที่อยู่ไม่พอ' : '')])
+    // (0.26) บอกตั้งแต่ก่อนถึงเลเวลว่าคอนโด/อาคารสำนักงาน นักลงทุนสร้างให้เอง (ผู้เล่นซื้อเองไม่ได้)
+    const zoneHint = (k) => k === 'res'
+      ? (S.level >= D.condo.level ? ' · ถ้าที่อยู่ไม่พอ นักลงทุนจะมาสร้างคอนโดให้เอง (เว้นที่ว่าง 2×2 ติดถนนไว้ · ผู้เล่นสร้างเองไม่ได้)' : ` · เลเวล ${D.condo.level} นักลงทุนจะมาสร้างคอนโดให้เองเมื่อที่อยู่ไม่พอ (ผู้เล่นสร้างเองไม่ได้)`)
+      : k === 'com'
+        ? (S.level >= D.office.level ? ` · ถ้ามีคนว่างงาน นักลงทุนจะมาสร้างอาคารสำนักงานให้เอง จ้าง ${D.jobs.office.slots} คน (เว้นที่ว่าง 2×2 ติดถนนไว้)` : ` · เลเวล ${D.office.level} นักลงทุนจะมาสร้างอาคารสำนักงานให้เอง (ผู้เล่นสร้างเองไม่ได้)`)
+        : '';
+    ['res', 'farm', 'live', 'com', 'ind'].map((k) => [k, D.zones[k].name, D.zones[k].desc + zoneHint(k)])
       .concat([['erase', 'ลบโซน', 'ยกเลิกโซนในช่องที่ยังไม่มีใครสร้าง']]).forEach(([k, name, desc]) => {
       const locked = !G.zoneUnlocked(k);
       h += `<div class="card row ${locked ? 'locked' : ''}"><img class="big" src="${icon('zone_' + k)}" alt=""><div class="grow1"><b>${name}</b><small>${desc}</small></div>` +
@@ -1559,7 +1606,7 @@
   function powerLine() {
     const st = G.powerStats();
     if (!st.plants) return `<small class="flive">ยังไม่มีโรงไฟฟ้า บ้าน ${st.homes} หลังไม่มีไฟใช้ · ร้านค้า > บริการรัฐ</small>`;
-    return `<small class="flive">ผลิตไฟ ${st.made} หน่วย ใช้ ${st.need} หน่วย${st.made < st.need ? ' (ไม่พอ!)' : ''} · บ้านมีไฟ ${st.litHomes}/${st.homes} หลัง${st.factories ? ` · โรงงานมีไฟ ${st.litFactories}/${st.factories} แห่ง` : ''}</small>`;
+    return `<small class="flive">ผลิตไฟ ${st.made} หน่วย ใช้ ${st.need} หน่วย${st.made < st.need ? ' (ไม่พอ!)' : ''} · บ้านมีไฟ ${st.litHomes}/${st.homes} หลัง${st.factories ? ` · โรงงานมีไฟ ${st.litFactories}/${st.factories} แห่ง` : ''}${st.offices ? ` · ออฟฟิศมีไฟ ${st.litOffices}/${st.offices} แห่ง` : ''}</small>`;
   }
   UI.powerLine = powerLine;
   // เครื่องนุ่งห่ม: ใครมีเสื้อผ้าใหม่ เสื้อผ้าในตลาด โรงทอผ้า
@@ -2180,10 +2227,11 @@
         h += '<div class="sub">ผังเมืองมีโซนใหม่</div><div class="unlocks">' + d.zones.map((k) =>
           `<div class="unl"><img src="${icon('zone_' + k)}" alt=""><b>${D.zones[k].name}</b>${k === 'live' ? '<small>เลี้ยงไก่ได้ไข่</small>' : k === 'com' ? '<small>ตึกแถวเปิดร้าน</small>' : ''}</div>`).join('') + '</div>';
       }
-      if ((d.animals && d.animals.length) || d.condo) {
+      if ((d.animals && d.animals.length) || d.condo || d.office) {
         h += '<div class="sub">ของใหม่ในเมือง</div><div class="unlocks">' + (d.animals || []).map((a) =>
           `<div class="unl"><img src="${icon('pen_' + a)}" alt=""><b>${D.animals[a].pen}</b><small>ได้${D.crops[D.animals[a].good].name}</small></div>`).join('') +
-          (d.condo ? `<div class="unl"><img src="${icon('condo')}" alt=""><b>คอนโด</b><small>นักลงทุนสร้างเอง</small></div>` : '') + '</div>';
+          (d.condo ? `<div class="unl"><img src="${icon('condo')}" alt=""><b>คอนโด</b><small>นักลงทุนสร้างเอง</small></div>` : '') +
+          (d.office ? `<div class="unl"><img src="${icon('office')}" alt=""><b>อาคารสำนักงาน</b><small>นักลงทุนสร้างเอง</small></div>` : '') + '</div>';
       }
       h += '<button class="btn green big" id="lvGo">เยี่ยมเลย!</button></div>';
       body.innerHTML = h;

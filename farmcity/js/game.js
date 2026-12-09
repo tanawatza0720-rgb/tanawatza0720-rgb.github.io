@@ -24,7 +24,7 @@
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2 };
+  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2, office: 2 };
   G.size = (type) => SIZES[type] || 1;
   G.isPath = (x, y) => pathSet.has(x + ',' + y);
   G.inMap = (x, y) => x >= 0 && y >= 0 && x < D.MAP_W && y < D.MAP_H;
@@ -562,7 +562,7 @@
     if (kind === 'erase') return !!z && (!o || wild(o));
     if (z === kind) return false;
     if (!o || wild(o)) return true;
-    return (kind === 'res' && ((o.type === 'house' && !o.shop) || o.type === 'condo')) || (kind === 'com' && o.type === 'house' && !!o.shop)
+    return (kind === 'res' && ((o.type === 'house' && !o.shop) || o.type === 'condo')) || (kind === 'com' && ((o.type === 'house' && !!o.shop) || o.type === 'office'))
       || (kind === 'farm' && o.type === 'plot') || (kind === 'live' && o.type === 'pen') || (kind === 'ind' && (o.type === 'mill' || o.type === 'textile'));
   };
   G.zoneUnlocked = (kind) => kind === 'erase' || S.level >= D.zones[kind].level;
@@ -792,8 +792,8 @@
       if (f && f.job === 'rancher') f.job = null; // (0.15) ไม่มีคอกแล้ว ไปหางานใหม่
     }
     if (o.type === 'port' && S.port) { S.port.ship = null; S.port.next = 0; } // (0.25) รื้อท่าเรือสินค้า: เรือที่จอดอยู่ออกไป
-    if (o.type === 'mill' || o.type === 'textile') {
-      // รื้อโรงสี/โรงทอผ้า: ลบโซนอุตสาหกรรมตรงนั้นด้วย นักลงทุนจะได้ไม่มาสร้างซ้ำ · คนงานกลับไปว่างงาน
+    if (o.type === 'mill' || o.type === 'textile' || o.type === 'office') {
+      // รื้อโรงสี/โรงทอผ้า/อาคารสำนักงาน (0.26): ลบโซนตรงนั้นด้วย นักลงทุนจะได้ไม่มาสร้างซ้ำ · คนงานกลับไปว่างงาน
       for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) delete S.zones[(o.x + i) + ',' + (o.y + j)];
     }
     rebuild();
@@ -807,7 +807,7 @@
   // =============================================================
   const MOVABLE = new Set(['field', 'barn', 'silo', 'board', 'hall', 'market', 'well', 'bench', 'hedge', 'flowers', 'priceboard', 'coop']);
   G.privateOwned = (o) => !!o && ((o.type === 'house' && !o.abandoned) || (o.type === 'plot' && !!o.owner) || (o.type === 'pen' && !!o.owner)
-    || o.type === 'mill' || o.type === 'textile' || o.type === 'condo');
+    || o.type === 'mill' || o.type === 'textile' || o.type === 'condo' || o.type === 'office');
   G.movable = (o) => !!o && (MOVABLE.has(o.type) || !!D.services[o.type] || (o.type === 'tree' && !o.wild));
   G.demolishable = (o) => G.movable(o) && !D.fixedState.includes(o.type);
   // ย้ายของไปที่ (x, y) ได้ไหม (ไม่นับตัวมันเอง) · คืนเหตุผลถ้าไม่ได้
@@ -940,7 +940,7 @@
     } else {
       base = XP[o.type];
       const w = S.citizens.filter((c) => c.work === o.id).length;
-      why.push(`นักลงทุนลงทุนสร้าง${o.type === 'mill' ? 'โรงสี' : 'โรงทอผ้า'}ไปแล้ว ${base}`);
+      why.push(`นักลงทุนลงทุนสร้าง${{ mill: 'โรงสี', textile: 'โรงทอผ้า', office: 'อาคารสำนักงาน' }[o.type] || 'โรงงาน'}ไปแล้ว ${base}`);
       if (o.b && o.b > t.clock) { mul *= XP.building * 0.85; why.push(`ยังสร้างไม่เสร็จ ${pct(XP.building * 0.85)}`); }
       if (w) why.push(`คนงาน ${w} คนจะตกงาน`);
     }
@@ -1138,7 +1138,7 @@
       const newShop = D.shop.filter((s) => s.level === S.level);
       const newZones = Object.keys(D.zones).filter((k) => D.zones[k].level === S.level);
       const newAnimals = (D.animalIds || []).filter((a) => D.animals[a].level === S.level && D.animals[a].level > D.zones.live.level);
-      emit('levelup', { level: S.level, crops: newCrops, shop: newShop, zones: newZones, animals: newAnimals, condo: S.level === D.condo.level });
+      emit('levelup', { level: S.level, crops: newCrops, shop: newShop, zones: newZones, animals: newAnimals, condo: S.level === D.condo.level, office: S.level === D.office.level });
       if (S.level >= D.farm.unlockLevel) G.grantFarmland();
     }
   };
@@ -1254,6 +1254,10 @@
       else if (tx && tx.nospace) r.news.push({ k: 'textilespace', warn: true, text: 'นักลงทุนอยากสร้างโรงทอผ้า แต่ไม่มีที่ว่าง 2×2 ในโซนอุตสาหกรรมที่ถนนไปถึง วาดโซนสีม่วงติดถนนเพิ่ม (ห่างบ้านหน่อย)' });
       const m = G.buildMill();
       if (m) r.news.unshift({ k: 'mill', text: 'นักลงทุนเห็นว่ามีคนว่างงาน เลยมาสร้างโรงสีในโซนอุตสาหกรรม จะจ้างคนงาน ' + D.jobs.mill.slots + ' คน' });
+      // (0.26) อาคารสำนักงาน
+      const ofc = G.buildOffice();
+      if (ofc && ofc.o) r.news.unshift({ k: 'office', text: 'นักลงทุนเห็นว่าเมืองโตแล้วแต่ยังมีคนว่างงาน เลยมาสร้างอาคารสำนักงานในโซนพาณิชย์ จะจ้างพนักงาน ' + D.jobs.office.slots + ' คน' });
+      else if (ofc && ofc.nospace) r.news.push({ k: 'officespace', warn: true, text: 'นักลงทุนอยากสร้างอาคารสำนักงาน แต่ไม่มีที่ว่าง 2×2 ในโซนพาณิชย์ที่ถนนไปถึง วาดโซนสีแดงติดถนนเพิ่ม' });
       emit('econ', r);
     }
     return r;
@@ -1278,7 +1282,9 @@
     places.forEach((o) => {
       let have = G.workersAt(o).length;
       while (have < G.jobOf(o).slots && jobless.length) {
-        const c = jobless.pop();
+        let i = jobless.length - 1;
+        if (o.type === 'office') { const k = jobless.findIndex((q) => !!q.edu); if (k >= 0) i = k; } // (0.26) อาคารสำนักงานรับคนเรียนจบก่อน
+        const c = jobless.splice(i, 1)[0];
         c.work = o.id; c.job = G.jobKey(o);
         have++;
       }
@@ -1354,7 +1360,7 @@
   function useOf(o, lived) {
     if (o.type === 'house') return lived.has(o.id) ? (o.shop ? PW.use.shop : PW.use.house) : 0;
     if (o.type === 'condo') return lived.has(o.id) ? PW.use.condo : 0;
-    if (o.type === 'mill' || o.type === 'textile') return building(o) ? 0 : PW.use[o.type];
+    if (o.type === 'mill' || o.type === 'textile' || o.type === 'office') return building(o) ? 0 : PW.use[o.type];
     return 0;
   }
   let pwCache = null, pwKey = '';
@@ -1405,8 +1411,10 @@
     const g = powerGrid();
     const homes = g.users.filter((o) => o.type === 'house' || o.type === 'condo');
     const fac = g.users.filter((o) => o.type === 'mill' || o.type === 'textile');
+    const off = g.users.filter((o) => o.type === 'office'); // (0.26)
     return { made: g.made, need: g.need, plants: G.plants().length, homes: homes.length, litHomes: homes.filter((o) => g.on.has(o.id)).length,
-      factories: fac.length, litFactories: fac.filter((o) => g.on.has(o.id)).length, building: G.plants(true).length - G.plants().length };
+      factories: fac.length, litFactories: fac.filter((o) => g.on.has(o.id)).length, offices: off.length, litOffices: off.filter((o) => g.on.has(o.id)).length,
+      building: G.plants(true).length - G.plants().length };
   };
 
   // =============================================================
@@ -1857,8 +1865,14 @@
   };
   G.shopsBonus = () => (G.shopsOn() ? Math.round((SH.bonus * G.shopsScore()) / 100) : 0);
   // ครอบครัวใหม่อยากเปิดร้านไหม: มีที่ว่างในโซนพาณิชย์ และร้านยังน้อย (หรือโซนบ้านเต็มแล้ว)
+  // (0.26) ที่ว่างในโซนพาณิชย์ที่ตึกแถวใช้ได้: เว้นที่ 2×2 ที่นักลงทุนกำลังจะมาสร้างอาคารสำนักงาน (ตอนมีคนว่างงานรออยู่)
+  function shopSpotsFree() {
+    const sp = G.shopSpots();
+    const keep = G.officeWanted() ? G.officeSpot() : null;
+    return keep ? sp.filter(([x, y]) => !(x >= keep[0] && x <= keep[0] + 1 && y >= keep[1] && y <= keep[1] + 1)) : sp;
+  }
   function shopWanted(resSpots) {
-    if (S.level < SH.level || !G.shopSpots().length) return false;
+    if (S.level < SH.level || !shopSpotsFree().length) return false;
     const homes = S.objects.filter(G.isHome).length;
     return G.shopHouses().length < 1 + Math.floor(homes / SH.perHomes) || !resSpots;
   }
@@ -1870,7 +1884,7 @@
   }
   function buildShopHouse(t) {
     const hall = S.objects.find((o) => o.type === 'hall');
-    const spots = G.shopSpots().map(([x, y]) => [x, y, hall ? Math.hypot(x - hall.x - 1, y - hall.y - 1) : 0]).sort((a, b) => a[2] - b[2]);
+    const spots = shopSpotsFree().map(([x, y]) => [x, y, hall ? Math.hypot(x - hall.x - 1, y - hall.y - 1) : 0]).sort((a, b) => a[2] - b[2]);
     if (!spots.length) return null;
     const [x, y] = spots[Math.floor(Math.random() * Math.min(3, spots.length))];
     clearWild(x, y);
@@ -2100,6 +2114,63 @@
     emit('millnew', { o });
     return o;
   };
+  // =============================================================
+  //  อาคารสำนักงาน (0.26): นักลงทุนสร้างในโซนพาณิชย์ (ที่ว่าง 2×2 ติดถนน ใกล้ศาลาว่าการก่อน)
+  //  เมื่อถึงเลเวล + มีคนว่างงานพอ + ออฟฟิศเดิมคนเต็มแล้ว + ไม่ได้เพิ่งสร้าง · จ้างพนักงาน (คนเรียนจบก่อน) · ใช้ไฟ
+  // =============================================================
+  const OF = D.office;
+  G.offices = (all) => S.objects.filter((o) => o.type === 'office' && (all || !building(o)));
+  G.officeOn = () => S.level >= OF.level;
+  // ทำงานได้กี่เท่า: มีไฟ (หรือยังไม่ถึงเลเวลไฟฟ้า) = เต็มที่ · ไม่มีไฟ = ครึ่งเดียว
+  G.officePower = (o) => (!G.powerOn() || powerGrid().on.has(o.id) ? 1 : PW.factory);
+  G.officeSpot = function () {
+    const hall = S.objects.find((o) => o.type === 'hall');
+    let best = null, bd = Infinity;
+    for (const [x, y, k] of zoneArr) {
+      if (k !== 'com') continue;
+      let ok = true, road = false;
+      for (let i = 0; i < 2 && ok; i++)
+        for (let j = 0; j < 2 && ok; j++) {
+          if (G.zoneAt(x + i, y + j) !== 'com' || !buildable(x + i, y + j)) ok = false;
+          else if (roadOK(x + i, y + j)) road = true;
+        }
+      if (!ok || !road) continue;
+      const d = hall ? Math.hypot(x - hall.x, y - hall.y) : 0;
+      if (d < bd) { bd = d; best = [x, y]; }
+    }
+    return best;
+  };
+  // คนว่างงานที่ยังไม่มีที่ไหนรอรับ (หักตำแหน่งของที่ทำงานที่กำลังสร้างอยู่)
+  G.freeJobless = function () {
+    const wait = S.objects.filter((o) => building(o) && o.type !== 'house' && D.jobs[o.type]).reduce((a, o) => a + D.jobs[o.type].slots, 0);
+    return G.jobStats().jobless - wait;
+  };
+  // นักลงทุนอยากสร้างไหม: ถึงเลเวล + ไม่มีหลังที่กำลังสร้าง + หลังเดิมคนเต็ม + มีคนว่างงานพอ
+  G.officeWanted = function () {
+    if (!G.officeOn()) return false;
+    const all = G.offices(true);
+    return !all.some(building) && !all.some((o) => G.workersAt(o).length < D.jobs.office.slots) && G.freeJobless() >= OF.minJobless;
+  };
+  //   คืน { o } เมื่อสร้าง · { nospace } เมื่ออยากสร้างแต่ไม่มีที่ (บอกผู้เล่นไม่เกินทุก D.office.askEvery วัน) · null ถ้าไม่ต้องสร้าง
+  G.buildOffice = function () {
+    if (!G.officeWanted()) return null;
+    const t = T();
+    if (t.officeDay !== undefined && t.day - t.officeDay < OF.gap) return null;
+    const at = G.officeSpot();
+    if (!at) {
+      if (t.officeAsk !== undefined && t.day - t.officeAsk < OF.askEvery) return null;
+      t.officeAsk = t.day;
+      return { nospace: true };
+    }
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) clearWild(at[0] + i, at[1] + j);
+    const o = { id: S.nextId++, type: 'office', x: at[0], y: at[1], v: rnd(0, 99), b: t.clock + OF.buildDays * D.DAY_LEN, day: t.day };
+    S.objects.push(o);
+    rebuild();
+    t.officeDay = t.day;
+    emit('officenew', { o });
+    return { o };
+  };
+
   // บ้านที่โดนควันโรงสี
   G.smokyHouses = function () {
     const mills = S.objects.filter((o) => (o.type === 'mill' || o.type === 'gasplant') && !building(o)); // (0.16) โรงไฟฟ้าก๊าซก็มีควัน
@@ -2338,7 +2409,8 @@
       const o = byId.get(c.work);
       const k = o && G.jobKey(o);
       if (!k || k === 'mill' || k === 'textile' || k === 'fishery') return; // (0.25) ชาวประมงคิดจากของที่จับได้
-      if (k === 'gasplant' || k === 'hydro') power++; else svc++;
+      if (k === 'gasplant' || k === 'hydro') power++;
+      else svc += k === 'office' ? (GD.office / GD.svc) * G.officePower(o) : 1; // (0.26) พนักงานออฟฟิศผลิตได้มากกว่า (ไม่มีไฟได้ครึ่งเดียว)
     });
     return { svc: svc * GD.svc, power: power * GD.power };
   }
@@ -2535,7 +2607,7 @@
     fireTick();
     portTick(); // (0.25) เรือสินค้า
     S.objects.forEach((o) => {
-      if ((o.type === 'house' || o.type === 'mill' || o.type === 'textile' || o.type === 'condo') && o.b && t.clock >= o.b) {
+      if ((o.type === 'house' || o.type === 'mill' || o.type === 'textile' || o.type === 'condo' || o.type === 'office') && o.b && t.clock >= o.b) {
         if (o.type === 'condo') { o.b = 0; emit('built', { o, moved: condoOpen(o) }); return; }
         if (o.type !== 'house') { o.b = 0; assignJobs(); emit('built', { o }); return; }
         o.b = 0;

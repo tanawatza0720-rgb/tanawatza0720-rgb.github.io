@@ -210,6 +210,17 @@
         } else if (o.type === 'solar') {
           const c = P(o.x + 1.7, o.y + 1.9, 14); put(blue, c[0], c[1], 14, 0.6 * lights);
         }
+      } else if (o.type === 'office') {
+        // (0.26) อาคารสำนักงาน: ไฟห้องทำงานบางชั้นยังเปิด + ไฟแดงบนเสาอากาศ
+        if (o.b) return;
+        const lit = grid.on.has(o.id) || !on;
+        for (let f = 0; f < 7; f++) {
+          if ((f + o.id) % 3 === 1) continue;
+          const w = P(o.x + 0.95, o.y + 1.5, 32 + f * 15); put(white, w[0], w[1], 18, (lit ? 0.42 : 0.08) * lights);
+          const v = P(o.x + 1.66, o.y + 0.85, 32 + f * 15); put(white, v[0], v[1], 14, (lit ? 0.32 : 0.06) * lights);
+        }
+        const tip = P(o.x + 0.6, o.y + 0.58, 172); put(red, tip[0], tip[1], 9, (0.55 + 0.45 * Math.sin(t * 3 + o.id)) * lights);
+        const c = P(o.x + 0.93, o.y + 1.75, 12); put(warm, c[0], c[1], 30, (lit ? 0.6 : 0.2) * lights);
       } else if (o.type === 'mill' || o.type === 'textile') {
         if (o.b) return;
         const c = P(o.x + 0.8, o.y + 1.6, 18);
@@ -218,6 +229,12 @@
         [[0.55, 1.92], [1.05, 1.92], [1.55, 1.92], [1.92, 1.4], [1.92, 0.75]].forEach(([x, y]) => { const q = P(o.x + x, o.y + y, 40); put(fire, q[0], q[1], 16, 0.7 * lights); });
       }
       if (o.fire) { const c = P(o.x + 0.5, o.y + 0.5, 30); put(fire, c[0], c[1], 70, 0.9 * lights + 0.3); }
+    });
+    // (0.26) ไฟหน้ารถ (รถดับเพลิง รถบรรทุกขนของ)
+    (FC.T && FC.T.cars ? FC.T.cars() : []).forEach((car) => {
+      const [dx, dy] = car.dir || [1, 0];
+      const f = P(car.gx + dx * 0.42, car.gy + dy * 0.42, 9);
+      put(white, f[0], f[1], 16, 0.75 * lights);
     });
     (lamps || []).forEach(([x, y]) => {
       const h = R.lampHead(x, y);
