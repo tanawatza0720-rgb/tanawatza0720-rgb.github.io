@@ -147,6 +147,8 @@
       r.news.forEach((n) => UI.toastQ(n.text, n.warn ? 'warn' : ''));
       maybeJobsIntro();
     });
+    // (0.25.1) เปิดเกมหน้าใหม่แล้ว หน้านี้ (เก่า) หยุดเซฟ → บังจอ ให้กดโหลดเมืองล่าสุด
+    G.on('stale', () => UI.showStale());
     // (0.25) เรือสินค้า
     G.on('ship', (d) => {
       const sh = d.ship, nm = (w) => fmt(w.qty) + ' ' + D.crops[w.id].name;
@@ -776,6 +778,19 @@
     el.classList.remove('bump');
     void el.offsetWidth;
     el.classList.add('bump');
+  };
+
+  // (0.25.1) หน้านี้ถูกหน้าต่างเกมที่เปิดทีหลังแทนแล้ว: บังจอ หยุดเซฟ ให้กดโหลดเมืองล่าสุด (รีเฟรช = เปิดเป็นหน้าหลักแทน)
+  UI.showStale = function () {
+    if (document.getElementById('staleGate')) return;
+    const g = document.createElement('div');
+    g.id = 'staleGate';
+    g.innerHTML = '<div class="gate-card"><div class="ribbon">เปิดเกมไว้หลายหน้าต่าง</div>' +
+      '<p class="hint boxed">เมืองล่าสุดอยู่ในหน้าต่างเกมที่เปิดทีหลัง<br>หน้านี้จึง <b>หยุดเซฟแล้ว</b> กันเมืองเก่าทับเมืองใหม่</p>' +
+      '<div class="center gate-btns"><button class="btn green big" id="staleGo">โหลดเมืองล่าสุด แล้วเล่นที่นี่</button></div>' +
+      '<p class="hint">เล่นทีละหน้าต่างนะ หน้าต่างอื่นจะหยุดเซฟเองเหมือนกัน</p></div>';
+    document.body.appendChild(g);
+    $('staleGo').onclick = () => { $('staleGo').disabled = true; location.reload(); };
   };
 
   let toastTimer = 0;

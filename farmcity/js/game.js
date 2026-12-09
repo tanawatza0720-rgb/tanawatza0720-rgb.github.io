@@ -346,6 +346,7 @@
   }
 
   G.init = function () {
+    if (!(FC.V && FC.V.on)) claimOwner();
     S = load() || newState();
     G.S = S;
     fillOrders();
@@ -365,7 +366,7 @@
   };
 
   G.reset = function () {
-    if (FC.V && FC.V.on) return; // (0.24) ระหว่างดูเมืองเพื่อน
+    if ((FC.V && FC.V.on) || G.isStale()) return; // (0.24) ระหว่างดูเมืองเพื่อน · (0.25.1) หน้าเก่าที่ถูกหน้าใหม่แทนแล้ว
     try { localStorage.removeItem(D.SAVE_KEY); } catch (e) { /* ignore */ }
     S = newState();
     G.S = S;
@@ -450,8 +451,35 @@
   }
   let saveLocked = false;
   G.lockSave = () => { saveLocked = true; }; // ใช้ตอนสลับไปเซฟจากคลาวด์แล้วกำลังรีเฟรชหน้า (cloud.js) กันเกมเซฟทับ
+
+  // (0.25.1) เปิดเกมได้ทีละหน้าต่าง: หน้าที่เปิดทีหลังเป็นเจ้าของเซฟ
+  // หน้าเก่าที่ค้างไว้ (เช่น แท็บเมื่อคืน หรือแอปบนหน้าจอโฮมคู่กับแท็บ Chrome) ใช้ localStorage ร่วมกัน
+  // ถ้าปล่อยให้เซฟ จะเอาเมืองรุ่นเก่าในหน่วยความจำทับเมืองล่าสุด ทั้งในเครื่องและบนคลาวด์ → หน้าเก่าหยุดเซฟ แล้วให้กดโหลดใหม่
+  const OWNER_KEY = 'farmcity_owner';
+  const myId = (() => { // ไม่ใช้ Math.random (ไม่ไปเลื่อนลำดับสุ่มของเกม/บททดสอบ)
+    let r = '';
+    try { const a = new Uint32Array(2); crypto.getRandomValues(a); r = a[0].toString(36) + a[1].toString(36); } catch (e) { r = String(Math.floor((typeof performance !== 'undefined' ? performance.now() : 0) * 1000)); }
+    return r + now().toString(36);
+  })();
+  let stale = false;
+  function claimOwner() { try { localStorage.setItem(OWNER_KEY, myId); } catch (e) { /* ignore */ } }
+  G.isStale = function () {
+    if (stale) return true;
+    if (FC.V && FC.V.on) return false;
+    let o = null;
+    try { o = localStorage.getItem(OWNER_KEY); } catch (e) { return false; }
+    if (!o || o === myId) return false;
+    stale = true;
+    saveLocked = true;
+    emit('stale');
+    return true;
+  };
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('storage', (e) => { if (e.key === OWNER_KEY && e.newValue && e.newValue !== myId && S) G.isStale(); });
+  }
+
   G.save = function () {
-    if (saveLocked || !S || (FC.V && FC.V.on)) return;
+    if (saveLocked || !S || (FC.V && FC.V.on) || G.isStale()) return;
     try {
       S.savedAt = now();
       localStorage.setItem(D.SAVE_KEY, JSON.stringify(S));

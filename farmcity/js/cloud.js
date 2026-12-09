@@ -28,7 +28,7 @@
     bootWait: 6,    // วินาที: ตอนเปิดเกม รอเซฟจากคลาวด์ไม่เกินเท่านี้ แล้วเริ่มด้วยเซฟในเครื่องไปก่อน
     saveV: 4,       // รูปแบบเซฟ (S.v) ที่เกมรุ่นนี้อ่านได้
   });
-  const KEY = { auth: 'farmcity_auth_v1', link: 'farmcity_cloud_v1', backup: 'farmcity_save_backup', pending: 'farmcity_login_pending' };
+  const KEY = { auth: 'farmcity_auth_v1', link: 'farmcity_cloud_v1', backup: 'farmcity_save_backup', pending: 'farmcity_login_pending', staleNote: 'farmcity_stale_note' };
   C.KEY = KEY;
 
   // ---------------- ส่วนคิดล้วน ----------------
@@ -186,7 +186,7 @@
   // สลับ: เมืองสำรองกลับมาเล่น · เมืองตอนนี้ไปอยู่ในช่องสำรองแทน (กู้อีกครั้งเพื่อสลับกลับได้) · ล็อกอินอยู่ = เซฟขึ้นคลาวด์เองหลังรีเฟรช
   C.restoreBackup = function () {
     const b = jget(KEY.backup);
-    if (!b || typeof b.data !== 'string' || !C.backupInfo()) return false;
+    if (!b || typeof b.data !== 'string' || !C.backupInfo() || FC.G.isStale()) return false;
     try { FC.G.save(); } catch (e) { /* ignore */ } // เมืองตอนนี้อาจยังไม่เคยเซฟลงเครื่อง (เพิ่งกดเริ่มใหม่) เซฟก่อนสลับ
     const cur = ls.get(SAVE());
     setState('reload');
@@ -382,6 +382,12 @@
     flash.splice(0).forEach(([m, k]) => FC.UI.toastQ(m, k));
     if (lateRes) handleLate();
     else afterStart(plan || { kind: sess ? 'offline' : 'guest' });
+    try {
+      if (sessionStorage.getItem(KEY.staleNote)) {
+        sessionStorage.removeItem(KEY.staleNote);
+        note('โหลดเมืองล่าสุดจากคลาวด์แล้ว (เมืองในหน้าต่างนี้เป็นรุ่นเก่ากว่า) · เล่นทีละหน้าต่างนะ', 'warn');
+      }
+    } catch (e) { /* ignore */ }
     const S = FC.G.S;
     if (!S.seenCloud && (sess || (S.seenIntro && !C.disabled))) {
       if (!sess) FC.UI.toastQ('ใหม่! เข้าสู่ระบบด้วย Google ที่ปุ่มตั้งค่า (มุมล่างซ้าย) แล้วเล่นเมืองนี้ต่อได้ทุกเครื่อง');
@@ -434,7 +440,7 @@
   // ซ่อนหน้า (สลับแท็บ/แอป พับจอ): อัปโหลดทันทีเฉพาะเมื่อผู้เล่นทำอะไรไปตั้งแต่อัปโหลดครั้งก่อน
   // ถ้าแค่เวลาในเมืองเดิน ให้รอรอบปกติ (นาทีละครั้ง) → สลับไปมาถี่ ๆ ไม่ทำให้อัปโหลดถี่ (0.9.2)
   function onHide() {
-    if (!started || !sess || !sess.uid) return;
+    if (!started || !sess || !sess.uid || FC.G.isStale()) return;
     try { FC.G.save(); } catch (e) { /* ignore */ }
     const c = coreOf(ls.get(SAVE()));
     if (!c || c !== lastCore || Date.now() >= nextAt) sync({ keepalive: true });
@@ -442,6 +448,7 @@
   async function sync(opt) {
     opt = opt || {};
     if (!started || !sess || !sess.uid || busy || state === 'reload' || (FC.V && FC.V.on)) return;
+    if (FC.G.isStale()) return; // (0.25.1) มีหน้าต่างเกมที่เปิดทีหลังแล้ว หน้านี้ห้ามส่งเมืองเก่าขึ้นไป
     if (!opt.force && (state === 'conflict' || state === 'setup' || state === 'newer' || state === 'rejected')) return;
     try { FC.G.save(); } catch (e) { /* ignore */ }
     const str = ls.get(SAVE());
@@ -470,6 +477,8 @@
         setState('ok');
         if (opt.first) note('เมืองของคุณขึ้นคลาวด์แล้ว เล่นต่อเครื่องไหนก็ได้');
         if (opt.done) opt.done();
+      } else if (r.rejected === 'stale') {
+        await takeCloud();
       } else if (r.rejected) {
         rejectWhy = r.rejected;
         setState('rejected');
@@ -501,6 +510,20 @@
     if (g.row.ver && C.newerVer(g.row.ver, VER())) { setState('newer'); return { ok: false, conflict: true }; }
     openConflict(g.row, false);
     return { ok: false, conflict: true };
+  }
+
+  // (0.25.1) เซิร์ฟเวอร์บอกว่าเมืองในเครื่องนี้เป็นรุ่นเก่ากว่าบนคลาวด์ (นาฬิกาเมืองถอยหลัง ทั้งที่บอกว่าเล่นต่อจากรุ่นล่าสุด)
+  // = หน้าต่างเก่าที่ค้างไว้เขียนทับเซฟในเครื่อง → ใช้เมืองบนคลาวด์ (เก็บของในเครื่องสำรองไว้ 1 ชุด) แล้วรีเฟรช
+  async function takeCloud() {
+    const g = await getRow(true);
+    if (!g.ok || !g.row) { fails++; nextAt = Date.now() + 30000; setState('error'); return; }
+    backup('local-stale', ls.get(SAVE()));
+    setState('reload');
+    FC.G.lockSave();
+    ls.set(SAVE(), g.row.data);
+    setLink(g.row.rev, C.hash(g.row.data), g.row.data);
+    try { sessionStorage.setItem(KEY.staleNote, '1'); } catch (e) { /* ignore */ }
+    location.reload();
   }
 
   C.syncNow = (o) => sync(o || {});
@@ -693,7 +716,7 @@
   }
 
   // ---------------- เซฟไม่ผ่านการตรวจกันโกงของเซิร์ฟเวอร์ ----------------
-  const WHY = { coins: 'เงิน', xp: 'XP', level: 'เลเวล', barn: 'ความจุโกดัง', items: 'ของในโกดัง', market: 'ของในตลาด', pop: 'จำนวนชาวเมือง', time: 'เวลาในเกม', format: 'รูปแบบเซฟ' };
+  const WHY = { coins: 'เงิน', xp: 'XP', level: 'เลเวล', barn: 'ความจุโกดัง', items: 'ของในโกดัง', market: 'ของในตลาด', pop: 'จำนวนชาวเมือง', time: 'เวลาในเกม', format: 'รูปแบบเซฟ', stale: 'เวลาในเมือง' };
   function openRejected() {
     whenFree('cloudbad', () => { if (state === 'rejected') C.openRejected(); });
   }

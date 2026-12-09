@@ -587,13 +587,14 @@ img.mini2 { width: 28px; height: 28px; }
 .copt .btn { margin-top: 6px; width: 100%; }
 @media (max-width: 420px) { :where(html:not(.rot)) .cchoice { gap: 8px; } :where(html:not(.rot)) .copt { padding: 8px 6px; } :where(html:not(.rot)) .copt .cstats { font-size: 13px; } }
 /* หน้าคั่นก่อนเริ่มเกม: รอเซฟจากคลาวด์ / เลือกเมือง (สีเดียวกับหน้าโหลด) */
-#gate {
+#gate, #staleGate {
   position: fixed; inset: 0; z-index: 101; display: flex; align-items: center; justify-content: center;
   padding: calc(40px + var(--sat)) 14px calc(14px + var(--sab));
   background: radial-gradient(circle at 50% 40%, #6cc4f2, #2b88cf 70%); overflow-y: auto;
   transition: opacity .4s; color: var(--ink);
 }
 #gate.hide { opacity: 0; pointer-events: none; }
+#staleGate { z-index: 200; }
 #gate .load-box .btn { margin-top: 18px; visibility: hidden; }
 #gate .load-box .btn.show { visibility: visible; }
 .gate-card {
