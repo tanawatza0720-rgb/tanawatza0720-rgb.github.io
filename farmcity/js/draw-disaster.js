@@ -282,7 +282,8 @@
   R.bigLights.pump = (o, t, put) => { const c = P(o.x + 0.5, o.y + 0.8, 14); put('white', c[0], c[1], 22, 0.5); };
   R.bigLights.weather = (o, t, put) => {
     const w = P(o.x + 0.75, o.y + 0.45, 16); put('warm', w[0], w[1], 18, 0.5);
-    const d = P(o.x + 0.36, o.y + 0.42, 76); put('red', d[0], d[1], 8, 0.55 + 0.45 * Math.sin(t * 2.6 + o.id));
+    const d = R.asset('weather') ? P(o.x + 0.48, o.y + 0.4, 80) : P(o.x + 0.36, o.y + 0.42, 76); // (0.31) ยอดเสาวัดลมของสถานีอุตุฯ จาก Tripo
+    put('red', d[0], d[1], 8, 0.55 + 0.45 * Math.sin(t * 2.6 + o.id));
   };
   R.bigLights.reservoir = (o, t, put) => {
     const c = P(o.x + 1.56, o.y + 1.92, 14); put('white', c[0], c[1], 26, 0.55);

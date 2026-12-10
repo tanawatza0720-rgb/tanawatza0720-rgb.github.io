@@ -62,10 +62,11 @@
       const e = R.sprite(type, a0.box, a0.art);
       const a = anchor(o);
       R.blit(ctx, e, a[0], a[1]);
-      if (SIGN[type]) { const [gx, gy, h, s, size, col, maxW] = SIGN[type]; R.wallText(ctx, o.x + gx, o.y + gy, h, s, size, col, maxW); }
+      const sg = SIGN[type] && R.govSignAt ? R.govSignAt(type, e, SIGN[type]) : SIGN[type];
+      if (sg) { const [gx, gy, h, s, size, col, maxW] = sg; R.wallText(ctx, o.x + gx, o.y + gy, h, s, size, col, maxW); }
       if (type === 'turbine') blades(ctx, o, t);
       if (type === 'gasplant' && o.id) smoke(ctx, o, t);
-      if (type === 'hydro' && o.id) spill(ctx, o, t);
+      if (type === 'hydro' && o.id && !e.asset) spill(ctx, o, t); // (0.31) เขื่อนจาก Tripo มีทางน้ำล้นในภาพแล้ว
     };
     R.boundsFor[type] = (o) => {
       const e = R.asset(type), b = e ? [e.x0, e.y0, e.x0 + e.w, e.y0 + e.h] : a0.box;
@@ -95,9 +96,12 @@
   }
   // ควันขาวจากปล่องทั้งสอง
   const STACKS = [[1.25, 0.3], [1.8, 0.35]];
+  // (0.31) โรงไฟฟ้าก๊าซจาก Tripo: ปล่องสองต้นอยู่ที่ (0.77, 1.13) สูง 94px และ (1.17, 1.15) สูง 87px
+  const STACKS3 = [[0.767, 1.132, 94], [1.165, 1.15, 87]];
+  const stacks = () => (R.asset('gasplant') ? STACKS3 : STACKS.map(([x, z]) => [x, z, 118]));
   function smoke(ctx, o, t) {
-    STACKS.forEach(([x, z], s) => {
-      const top = P(o.x + x, o.y + z, 120);
+    stacks().forEach(([x, z, sh], s) => {
+      const top = P(o.x + x, o.y + z, sh + 2);
       for (let i = 0; i < 5; i++) {
         const ph = (t * 0.3 + i / 5 + s * 0.37 + (o.id % 5) * 0.11) % 1;
         ctx.globalAlpha = (1 - ph) * 0.45;
@@ -202,7 +206,7 @@
           const h = P(o.x + 0.5, o.y + 0.5, HUB + 6);
           put(red, h[0], h[1], 10, (0.5 + 0.5 * Math.sin(t * 3 + o.id)) * lights);
         } else if (o.type === 'gasplant') {
-          STACKS.forEach(([x, z]) => { const h = P(o.x + x, o.y + z, 118); put(red, h[0], h[1], 9, (0.6 + 0.4 * Math.sin(t * 2.4 + x * 5)) * lights); });
+          stacks().forEach(([x, z, sh]) => { const h = P(o.x + x, o.y + z, sh); put(red, h[0], h[1], 9, (0.6 + 0.4 * Math.sin(t * 2.4 + x * 5)) * lights); });
           const c = P(o.x + 0.66, o.y + 1.85, 16); put(white, c[0], c[1], 40, 0.6 * lights);
         } else if (o.type === 'hydro') {
           const c = P(o.x + 0.58, o.y + 1.82, 16); put(white, c[0], c[1], 34, 0.55 * lights);

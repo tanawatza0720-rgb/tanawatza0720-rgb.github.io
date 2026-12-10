@@ -53,7 +53,8 @@
     const e = R.sprite('clinic', [-56, -72, 72, 36], clinicArt);
     const a = iso(o.x + 0.5, o.y + 0.5);
     R.blit(ctx, e, a[0], a[1]);
-    wallText(ctx, o.x + 0.5, o.y + 0.825, 27, 'รพ.สต.', 6.2, '#2f7a49', 20);
+    const sg = R.govSignAt('clinic', e, [0.5, 0.825, 27, 'รพ.สต.', 6.2, '#2f7a49', 20]);
+    wallText(ctx, o.x + sg[0], o.y + sg[1], sg[2], sg[3], sg[4], sg[5], sg[6]);
   };
   R.boundsFor.clinic = (o) => { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); return [cx - 46, cy - 64, cx + 46, cy + 26]; };
 
@@ -72,7 +73,8 @@
     const e = R.sprite('hospital', [-104, -112, 146, 108], hospitalArt);
     const a = iso(o.x, o.y);
     R.blit(ctx, e, a[0], a[1]);
-    wallText(ctx, o.x + 0.87, o.y + 1.9, 35.3, 'โรงพยาบาล', 6.5, '#2f7f93', 36);
+    const sg = R.govSignAt('hospital', e, [0.87, 1.9, 35.3, 'โรงพยาบาล', 6.5, '#2f7f93', 36]);
+    wallText(ctx, o.x + sg[0], o.y + sg[1], sg[2], sg[3], sg[4], sg[5], sg[6]);
   };
   R.boundsFor.hospital = (o) => {
     const l = P(o.x, o.y + 2)[0], r = P(o.x + 2, o.y)[0];
@@ -348,6 +350,15 @@
   //  อาคารบริการใหม่ (0.11): ภาพ 3D + ป้ายชื่อ · ภาพ 2D สำรอง
   //    sign: [x, y, สูง, ข้อความ, ขนาดตัวอักษร, สี, กว้างสุด] (พิกัดช่องจากมุมอาคาร)
   // ---------------------------------------------------------
+  // (0.31) อาคารราชการจาก Tripo: ชื่อหน่วยงานเขียนบนป้ายหน้าอาคาร (studio govSign) แทนผนัง
+  //  2×2 ป้ายกว้าง x 0.12–0.84 ที่ z 1.88 สูง 6–15px · 1×1 ป้าย x −0.38–0.02 ที่ z 0.40 สูง 4–11px (จุดกลางช่อง = 0)
+  const GOV3 = new Set(['watertower', 'waterplant', 'policebox', 'police', 'trashbank', 'recycle', 'college', 'university', 'pump', 'weather', 'reservoir', 'agrilab', 'gasplant', 'hydro']); // clinic hospital: เพิ่มเมื่อมีโมเดลจาก Tripo (0.31.1)
+  R.govSignAt = function (type, e, sign) {
+    if (!sign) return null;
+    if (!e || !e.asset || !GOV3.has(type)) return sign;
+    const n = FC.G.size(type), [, , , str, size, col] = sign;
+    return n === 1 ? [0.32, 0.913, 7.5, str, Math.min(size, 5.2), col, 17] : [0.48, 1.893, 10.5, str, Math.min(size, 5.6), col, 31];
+  };
   const SVC = {
     watertower: { n: 1, box: [-56, -112, 92, 32], walls: ['#e9f3f7', '#c9dbe3', '#3f8fc0', 70], sign: [0.26, 0.965, 16.5, 'ประปา', 5.6, '#1f6fa8', 14], mark: ['drop', 86] },
     waterplant: { n: 2, box: [-104, -60, 106, 106], walls: ['#f6f5f1', '#d8dbdc', '#2f7fb5', 40], sign: [0.55, 0.945, 28.2, 'การประปา', 6.4, '#1f6fa8', 30] },
@@ -387,8 +398,9 @@
       const e = R.sprite(type, sv.box, art);
       const a = sv.n === 1 ? iso(o.x + 0.5, o.y + 0.5) : iso(o.x, o.y);
       R.blit(ctx, e, a[0], a[1]);
-      if (!sv.sign) return;
-      const [gx, gy, h, str, size, col, maxW] = sv.sign;
+      const sg = R.govSignAt(type, e, sv.sign);
+      if (!sg) return;
+      const [gx, gy, h, str, size, col, maxW] = sg;
       wallText(ctx, o.x + gx, o.y + gy, h, str, size, col, maxW);
     };
     R.boundsFor[type] = (o) => {
