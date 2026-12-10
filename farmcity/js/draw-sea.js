@@ -159,7 +159,31 @@
     c.globalAlpha = 1;
   }
   const BOAT_COL = ['#d9483c', '#3f7fc2', '#3e9a57'];
+  // (0.32.1) เรือจาก Tripo: ภาพละทิศ r = 0:+x 1:+y 2:−x 3:−y (studio/models.js HEAD)
+  const dirIdx = (h) => (h[0] > 0.5 ? 0 : h[1] > 0.5 ? 1 : h[0] < -0.5 ? 2 : 3);
+  // เรือสินค้า: ดาดฟ้าสูง (พิกเซล) · ช่วงดาดฟ้าตามแนวลำ (จากศูนย์กลาง บวก = หัวเรือ) · ตู้ต่อแถว · ยาวตู้ · ห่างข้าง · ปล่องควัน [ตามแนวลำ, สูง]
+  const SHIP3 = {
+    s: { deck: 19.9, a0: -0.3, a1: 1.07, n: 3, cl: 0.38, side: 0.18, fun: [-0.834, 58.5] },
+    b: { deck: 22.9, a0: -0.34, a1: 1.23, n: 4, cl: 0.36, side: 0.21, fun: [-0.959, 67.3] },
+  };
+  function drawBoat3(ctx, a3, b, t) {
+    const z = b.bob, h = b.h;
+    ctx.save();
+    ctx.translate(0, -z);
+    const w = P(b.gx, b.gy, 0);
+    ell(ctx, w[0], w[1] + z + 2, 20, 7, 0, 'rgba(15,65,120,.25)');
+    if (b.moving) wake(ctx, b.gx, b.gy, h, 0.62, t, b.k);
+    R.blit(ctx, a3, w[0], w[1]);
+    if (b.fishing) { // ตาข่ายจากยอดเสาหย่อนลงน้ำ
+      const m1 = P(b.gx + h[0] * 0.11, b.gy + h[1] * 0.11, 31), e = P(b.gx + b.n[0] * 0.45, b.gy + b.n[1] * 0.45, 0);
+      ctx.strokeStyle = 'rgba(60,90,70,.7)'; ctx.lineWidth = 1; line(ctx, m1, e);
+      circle(ctx, e[0], e[1], 2.2, 'rgba(255,255,255,.75)');
+    }
+    ctx.restore();
+  }
   function drawBoat(ctx, b, t) {
+    const a3 = R.asset('fishboat|' + dirIdx(b.h));
+    if (a3) return drawBoat3(ctx, a3, b, t);
     const z = b.bob, h = b.h, col = BOAT_COL[b.k % 3];
     ctx.save();
     ctx.translate(0, -z);
@@ -183,7 +207,50 @@
 
   const CONT = ['#d9483c', '#3f7fc2', '#3e9a57', '#f0a030', '#e8c440', '#8a5cc0'];
   // (0.27) เรือลำใหญ่ (เลเวล 14 ขึ้นไป): ยาวขึ้น กว้างขึ้น ตู้สินค้า 3 ชั้น ตัวเรือสีเขียวเข้ม
+  function drawShip3(ctx, a3, s, t) {
+    const big = !!s.big, z = s.bob, h = s.h, L = big ? 3.3 : 2.5, Wd = big ? 0.92 : 0.78, r = dirIdx(h), C3 = SHIP3[big ? 'b' : 's'];
+    ctx.save();
+    ctx.translate(0, -z);
+    const w = P(s.gx, s.gy, 0);
+    ell(ctx, w[0], w[1] + z + 4, big ? 92 : 70, big ? 28 : 22, 0, 'rgba(15,65,120,.25)');
+    if (s.moving) wake(ctx, s.gx, s.gy, h, L, t, 0);
+    R.blit(ctx, a3, w[0], w[1]);
+    // ตู้สินค้าบนดาดฟ้าตามที่ส่งขึ้นเรือแล้ว (เรียงลึกตื้น)
+    const n = [-h[1], h[0]], parts = [];
+    const nA = C3.n, nB = 2, nL = big ? 3 : 2, step = (C3.a1 - C3.a0) / nA;
+    const nC = Math.round(s.fill * nA * nB * nL);
+    let i = 0;
+    for (let layer = 0; layer < nL && i < nC; layer++)
+      for (let a = 0; a < nA && i < nC; a++)
+        for (let b = 0; b < nB && i < nC; b++, i++) {
+          const along = C3.a0 + (a + 0.5) * step, side = (b - 0.5) * 2 * C3.side;
+          parts.push({ gx: s.gx + h[0] * along + n[0] * side, gy: s.gy + h[1] * along + n[1] * side, z0: C3.deck + layer * 8, col: CONT[(i + s.id) % CONT.length] });
+        }
+    parts.sort((p, q) => (p.gx + p.gy) - (q.gx + q.gy) || p.z0 - q.z0);
+    parts.forEach((p) => box(ctx, p.gx, p.gy, h, C3.cl, 0.3, p.z0, p.z0 + 8, p.col, shade(p.col, 0.82), shade(p.col, 1.12)));
+    // ท้ายเรืออยู่ใกล้กล้อง (ทิศ −x, −y): วาดห้องบังคับเรือทับตู้อีกชั้น
+    const br = (r === 2 || r === 3) && R.asset('cargoship|' + (big ? 'b' : 's') + '|br|' + r);
+    if (br) R.blit(ctx, br, w[0], w[1]);
+    // ควันจากปล่อง
+    if (s.moving || s.docked) {
+      const ch2 = P(s.gx + h[0] * C3.fun[0], s.gy + h[1] * C3.fun[0], C3.fun[1]);
+      for (let k = 0; k < 3; k++) {
+        const ph = (t * 0.4 + k / 3) % 1;
+        ctx.globalAlpha = (1 - ph) * 0.4;
+        circle(ctx, ch2[0] + ph * 10, ch2[1] - ph * 22, 3 + ph * 6, '#e6e3dd');
+      }
+      ctx.globalAlpha = 1;
+    }
+    // ชื่อเรือข้างลำ
+    if (s.name) {
+      const q = P(s.gx + n[0] * Wd / 2, s.gy + n[1] * Wd / 2, 10);
+      text(ctx, s.name.replace(/^เรือ/, ''), q[0], q[1], '600 6.5px Mitr, sans-serif', '#ffffff', 60);
+    }
+    ctx.restore();
+  }
   function drawShip(ctx, s, t) {
+    const a3 = R.asset('cargoship|' + (s.big ? 'b' : 's') + '|' + dirIdx(s.h));
+    if (a3) return drawShip3(ctx, a3, s, t);
     const big = !!s.big, z = s.bob, h = s.h, L = big ? 3.3 : 2.5, Wd = big ? 0.92 : 0.78;
     const HULL = big ? ['#1f5b4a', '#17463a'] : ['#24466e', '#1b3656'];
     ctx.save();
@@ -397,11 +464,12 @@
     const e = R.sprite('port', [-110, -150, 160, 110], portArt);
     const a = iso(o.x, o.y);
     R.blit(ctx, e, a[0], a[1]);
-    const sg = P(o.x + 0.53, o.y + 1.0, 26);
+    // (0.32.1) ภาพ 3D จาก Tripo: ป้ายตั้งหน้าท่า (แบบอาคารราชการ)
+    const sg = e.asset ? P(o.x + 0.48, o.y + 1.893, 10.5) : P(o.x + 0.53, o.y + 1.0, 26);
     ctx.save();
     ctx.translate(sg[0], sg[1]);
     ctx.transform(1, 0.5, 0, 1, 0, 0);
-    text(ctx, 'ท่าเรือ', 0, 0, '600 7.5px Mitr, sans-serif', '#44515e', 30);
+    text(ctx, e.asset ? 'ท่าเรือสินค้า' : 'ท่าเรือ', 0, 0, `600 ${e.asset ? 5.6 : 7.5}px Mitr, sans-serif`, '#44515e', e.asset ? 31 : 30);
     ctx.restore();
     // มีเรือรอรับของ: ป้ายเรือเด้งเหนือท่า (เหมือนกระดานคำสั่งซื้อ)
     const G = FC.G, sh = o.id && G && G.S && G.S.port && G.S.port.ship;

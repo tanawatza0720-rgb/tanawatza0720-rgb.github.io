@@ -861,7 +861,8 @@
     if (a3) {
       const [bx, by] = iso(cx, cy);
       R.blit(ctx, a3, bx, by);
-      const m0 = P(cx, cy + 0.3, 12.7);
+      // (0.32.1) เรือประมงจาก Tripo: ยอดเสาสูง 71.8 ที่ cy + 0.246 (ธงห้อยจากยอดเสา)
+      const m0 = R.asset('fishboat|0') ? P(cx, cy + 0.246, 41.8) : P(cx, cy + 0.3, 12.7);
       ctx.beginPath(); ctx.moveTo(m0[0] + 1, m0[1] - 30);
       for (let i = 0; i <= 5; i++) ctx.lineTo(m0[0] + 1 + i * 2.4, m0[1] - 30 + Math.sin(t * 5 - i) * 1.2);
       for (let i = 5; i >= 0; i--) ctx.lineTo(m0[0] + 1 + i * 2.4, m0[1] - 24 + Math.sin(t * 5 - i) * 1.2);
