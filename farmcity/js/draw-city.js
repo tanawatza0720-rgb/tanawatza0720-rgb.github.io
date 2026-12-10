@@ -370,6 +370,11 @@
     university: { n: 2, box: [-104, -100, 146, 106], walls: ['#f7efdc', '#dcd3bf', '#3f8a7a', 54], sign: [1.0, 1.466, 46.5, 'มหาวิทยาลัย', 5.6, '#9a3f2c', 38] },
     airport: { n: 2, box: [-104, -46, 114, 106], walls: ['#eef2f6', '#d6dce2', '#9ec8e4', 34], sign: [0.76, 1.468, 31, 'สนามบิน', 6, '#2f5fa8', 27] },
     citytower: { n: 2, box: [-104, -206, 188, 106], walls: ['#f6f3ec', '#ddd8cc', '#5fb0e0', 200], sign: null },
+    // 0.28 รับมือภัยธรรมชาติ (ไอคอน ภาพภัย ไฟ อยู่ใน draw-disaster.js)
+    pump: { n: 1, box: [-54, -38, 66, 58], walls: ['#f6f8f9', '#e4e8ea', '#4f93cc', 30], sign: [0.5, 0.762, 25, 'สูบน้ำ', 5.4, '#1f6fa8', 20] },
+    weather: { n: 1, box: [-54, -80, 76, 58], walls: ['#fbfcfd', '#e9edf0', '#2f5fa8', 28], sign: [0.42, 0.72, 21, 'อุตุฯ', 5.6, '#2f5fa8', 20] },
+    reservoir: { n: 2, box: [-104, -18, 106, 108], walls: ['#d9d4c9', '#bdb6aa', '#4a9cc8', 12], sign: [1.56, 1.916, 24, 'อ่างเก็บน้ำ', 5.6, '#1f6fa8', 23] },
+    agrilab: { n: 2, box: [-104, -52, 108, 107], walls: ['#fbfcfd', '#e9edf0', '#3f9a5a', 42], sign: [0.6, 1.0, 34, 'ศูนย์วิจัยการเกษตร', 5.8, '#2f7a49', 37] },
   };
   Object.keys(SVC).forEach((type) => {
     const sv = SVC[type];

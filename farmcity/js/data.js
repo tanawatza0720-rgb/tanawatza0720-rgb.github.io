@@ -7,7 +7,7 @@ window.FC = window.FC || {};
 (function () {
   const D = {};
 
-  D.VERSION = '0.27.0';
+  D.VERSION = '0.28.0';
   D.SAVE_KEY = 'farmcity_save_v4';
   D.OLD_SAVE_KEY = 'farmcity_save_v3'; // เซฟจากเวอร์ชัน 0.4 (เกาะเล็ก) จะถูกย้ายมาเกาะใหม่ให้อัตโนมัติ
 
@@ -157,6 +157,11 @@ window.FC = window.FC || {};
     { id: 'amusement', cat: 'ชุมชน', name: 'สวนสนุก', desc: 'ชาวเมืองทั้งเมืองได้มาเที่ยว (+พักผ่อน) นักท่องเที่ยวจ่ายค่าเข้าทุกวัน · พนักงาน 8 คน · ค่าดูแล 5/วัน · ต้องติดถนน', basePrice: 8000, growth: 1, level: 17, max: 1 },
     { id: 'university', cat: 'บริการรัฐ', name: 'มหาวิทยาลัย', desc: 'คนทำงานทั้งเมืองเก่งขึ้น GDP ทั้งเมือง +10% · อาจารย์ 6 คน · ค่าดูแล 10/วัน · ต้องติดถนน', basePrice: 10000, growth: 1, level: 18, max: 1 },
     { id: 'airport', cat: 'เมือง', name: 'สนามบิน', desc: 'เครื่องบินพานักท่องเที่ยวมาเที่ยว ได้เงินทุกวัน (มีสวนสนุกด้วยได้เพิ่มเป็นสองเท่า) · พนักงาน 8 คน · ค่าดูแล 8/วัน · ต้องติดถนน', basePrice: 15000, growth: 1, level: 19, max: 1 },
+    // (0.28) รับมือภัยธรรมชาติ (D.disaster)
+    { id: 'pump', cat: 'รับมือภัย', name: 'สถานีสูบน้ำ', desc: 'น้ำท่วมไม่ถึงบ้านและแปลงในวงรอบ · ค่าดูแล 2/วัน · ต้องติดถนน', basePrice: 1500, growth: 1.4, level: 12 },
+    { id: 'weather', cat: 'รับมือภัย', name: 'สถานีอุตุนิยมวิทยา', desc: 'รู้ล่วงหน้า 2 วันว่าภัยอะไรจะมา · พายุทำความเสียหายแค่ครึ่งเดียว · เจ้าหน้าที่ 2 คน · ค่าดูแล 3/วัน · ต้องติดถนน', basePrice: 2500, growth: 1, level: 12, max: 1 },
+    { id: 'reservoir', cat: 'รับมือภัย', name: 'อ่างเก็บน้ำ', desc: 'หน้าแล้งยังมีน้ำใช้ ผลผลิตเสียหายน้อยมาก · ใช้ที่ 2×2 · เจ้าหน้าที่ 2 คน · ค่าดูแล 3/วัน · ต้องติดถนน', basePrice: 4000, growth: 1, level: 12, max: 1 },
+    { id: 'agrilab', cat: 'รับมือภัย', name: 'ศูนย์วิจัยการเกษตร', desc: 'รู้วิธีไล่ตั๊กแตน แปลงเสียหายน้อยมาก · ใช้ที่ 2×2 · นักวิจัย 4 คน · ค่าดูแล 4/วัน · ต้องติดถนน', basePrice: 3500, growth: 1, level: 12, max: 1 },
     { id: 'citytower', cat: 'เมือง', name: 'หอคอยประจำเมือง', desc: 'แลนด์มาร์กของเมือง ชาวเมืองทั้งเมืองภูมิใจ ความสุข +5 · ไกด์ 4 คน · ต้องติดถนน · มีได้แห่งเดียว', basePrice: 25000, growth: 1, level: 20, max: 1 },
     { id: 'priceboard', cat: 'เมือง', name: 'กระดานราคากลาง', desc: 'บอกราคาและแผนการปลูกของทุกคน ชาวนาไม่แห่ปลูกตามกัน ราคานิ่งขึ้น · ค่าดูแล 2/วัน', basePrice: 120, growth: 2, level: 3, max: 1 },
     { id: 'bench',   cat: 'ตกแต่ง', name: 'ม้านั่ง',          desc: 'ที่พักผ่อนของชาวเมือง (+สวย)',          basePrice: 20, growth: 1.1,  level: 1 },
@@ -171,7 +176,7 @@ window.FC = window.FC || {};
   // (0.23.1) ส่งแล้ว/ทิ้งแล้ว คนใหม่มาสั่งหลังสุ่ม 60–180 วินาที (เดิม 20 วินาทีตายตัว) กันปั๊มเงินจากคำสั่งซื้อ
   D.orders = { slots: 3, refillMin: 60, refillMax: 180, coinBonus: 1.5, xpBonus: 0.5 };
   D.treeRemoveCost = 10;
-  D.removeCost = { fishery: 0, port: 0, tree: 10, bush: 5, rock: 15, flowers: 0, bench: 0, hedge: 0, plot: 0, priceboard: 0, coop: 0, mill: 0, clinic: 0, hospital: 0, watertower: 0, waterplant: 0, policebox: 0, police: 0, firestation: 0, trashbank: 0, recycle: 0, trash: 3, school: 0, college: 0, playground: 0, park: 0, temple: 0, football: 0, textile: 0, field: 0, house: 0, well: 0, pen: 0, turbine: 0, solar: 0, gasplant: 0, hydro: 0, mall: 0, stadium: 0, amusement: 0, university: 0, airport: 0, citytower: 0 };
+  D.removeCost = { fishery: 0, port: 0, tree: 10, bush: 5, rock: 15, flowers: 0, bench: 0, hedge: 0, plot: 0, priceboard: 0, coop: 0, mill: 0, clinic: 0, hospital: 0, watertower: 0, waterplant: 0, policebox: 0, police: 0, firestation: 0, trashbank: 0, recycle: 0, trash: 3, school: 0, college: 0, playground: 0, park: 0, temple: 0, football: 0, textile: 0, field: 0, house: 0, well: 0, pen: 0, turbine: 0, solar: 0, gasplant: 0, hydro: 0, mall: 0, stadium: 0, amusement: 0, university: 0, airport: 0, citytower: 0, pump: 0, weather: 0, reservoir: 0, agrilab: 0 };
   // (0.14) house: 0 = รื้อได้ฟรีเฉพาะบ้านร้าง · บ้านที่มีคนอยู่ ที่นาที่มีเจ้าของ โรงสี โรงทอผ้า ต้องเวนคืน (D.expro)
 
   // ---------- ชาวนา (ชาวเมืองปลูกเอง) ----------
@@ -214,6 +219,10 @@ window.FC = window.FC || {};
     university: { slots: 6, name: 'อาจารย์มหาวิทยาลัย', place: 'มหาวิทยาลัย' },
     airport: { slots: 8, name: 'พนักงานสนามบิน', place: 'สนามบิน' },
     citytower: { slots: 4, name: 'ไกด์นำเที่ยว', place: 'หอคอยประจำเมือง' },
+    // (0.28) รับมือภัย
+    weather: { slots: 2, name: 'นักอุตุนิยมวิทยา', place: 'สถานีอุตุนิยมวิทยา' },
+    reservoir: { slots: 2, name: 'เจ้าหน้าที่อ่างเก็บน้ำ', place: 'อ่างเก็บน้ำ' },
+    agrilab: { slots: 4, name: 'นักวิจัยการเกษตร', place: 'ศูนย์วิจัยการเกษตร' },
     office: { slots: 6, name: 'พนักงานออฟฟิศ', place: 'อาคารสำนักงาน' }, // (0.26) นักลงทุนสร้างในโซนพาณิชย์ (D.office)
   };
   // (0.25) ท่าเรือสินค้า: เรือแวะมาขอซื้อผลผลิตจากโกดังของรัฐ ส่งทีละน้อยได้ (ได้เงินทันที) ส่งครบได้โบนัส
@@ -286,6 +295,11 @@ window.FC = window.FC || {};
     university:  { radius: 99, upkeep: 10 },
     airport:     { radius: 99, upkeep: 8 },
     citytower:   { radius: 99, upkeep: 0 },
+    // (0.28) รับมือภัย
+    pump:        { radius: 9, upkeep: 2 },
+    weather:     { radius: 99, upkeep: 3 },
+    reservoir:   { radius: 99, upkeep: 3 },
+    agrilab:     { radius: 99, upkeep: 4 },
   };
   // (0.22.2) กระดานประกาศ (ปุ่ม "ประกาศ" ใต้ปุ่มอันดับ): อัปเดตเกม/กิจกรรม ใหม่สุดไว้บนสุด · id ไม่ซ้ำ (ใช้ทำจุดแดง "ยังไม่ได้อ่าน")
   //   ตัวอย่าง: { id: '2026-12-10-fest', date: '10 ธ.ค.', title: 'งานลอยกระทง', body: 'วันที่ ... มีกิจกรรม ...' }
@@ -449,6 +463,31 @@ window.FC = window.FC || {};
   };
   // (0.27) เมืองใหญ่ เลเวล 12–20: นักท่องเที่ยว (สวนสนุก สนามบิน) · มหาวิทยาลัย · หอคอยประจำเมือง
   //   นักท่องเที่ยวต่อวัน (เหรียญ + GDP บริการ) = ความสุข/100 × (base + ชาวเมือง × perPop) × (มีสวนสนุก 1 + มีสนามบิน 1)
+  // (0.28) ภัยธรรมชาติ ซ่อมบำรุง ประกันภัย (เลเวล 12 ขึ้นไป) — game.js ส่วน "ภัยธรรมชาติ (0.28)"
+  //   ภัยมาทุก gap วัน (สุ่ม) เตือนล่วงหน้า warn วัน · ไม่มีใครตาย แค่ของเสียหาย/คนป่วย · ความเสียหายโตตามขนาดเมือง (มีของมากก็เสียมาก)
+  //   เตรียมรับมือ (จ่ายเงินตอนได้รับคำเตือน) ความเสียหายเหลือ prepCut · ซื้อประกัน ค่าซ่อมจากภัยลดครึ่ง
+  D.disaster = {
+    level: 12,
+    first: 3,            // ถึงเลเวลแล้ว ภัยแรกมาในกี่วัน
+    gap: [7, 10],        // ภัยครั้งถัดไปห่างกี่วัน (สุ่มในช่วงนี้)
+    warn: 1, warnWeather: 2, // เตือนล่วงหน้ากี่วัน (มีสถานีอุตุฯ)
+    prepCut: 0.35,       // เตรียมรับมือแล้ว ความเสียหายเหลือเท่านี้
+    prep: { flood: [40, 10], storm: [40, 6], drought: [40, 3], locust: [40, 10], smog: [40, 2] }, // ค่าเตรียมรับมือ = [ฐาน, ต่อหน่วย] หน่วย: บ้านในเขตน้ำท่วม / บ้าน / ชาวเมือง / แปลง / ชาวเมือง
+    kinds: {
+      flood:   { name: 'น้ำท่วม', days: 1, pond: 3, sea: 2, house: 0.6, field: 0.9, svc: 0.4 },     // ช่องที่ห่างบึง ≤ pond / ทะเล ≤ sea ช่อง
+      storm:   { name: 'พายุ', days: 1, house: 0.15, power: 0.5, cut: 0.5 },                          // cut = มีสถานีอุตุฯ เสียหายเหลือเท่านี้
+      drought: { name: 'ภัยแล้ง', days: 3, yield: 0.5, water: 0.6, resYield: 0.9, resWater: 0.95 }, // ผลผลิต/น้ำเหลือเท่านี้ · มีอ่างเก็บน้ำ
+      locust:  { name: 'ตั๊กแตนบุก', days: 1, field: 0.45, cut: 0.25 },                               // cut = มีศูนย์วิจัยการเกษตร
+      smog:    { name: 'ฝุ่น PM2.5', days: 2, sick: 0.06, green: 0.35 },                              // โอกาสป่วยเพิ่ม · บ้านใกล้สวน/ต้นไม้ เหลือเท่านี้
+    },
+    noFlood: ['pump', 'port', 'fishery', 'reservoir', 'hydro', 'waterplant', 'turbine'], // อาคารที่สร้างไว้ริมน้ำอยู่แล้ว น้ำท่วมไม่พัง
+    repair: { house: 30, perLvl: 20, shop: 60, condo: 220, plant: 0.12 }, // ค่าซ่อมบ้าน = house (ตึกแถว shop) + perLvl × เลเวลบ้าน · อาคารรัฐ = ราคาฐาน × plant
+    selfFix: 7,          // บ้านที่ไม่ได้ซ่อม ชาวบ้านซ่อมเองเสร็จในกี่วัน (อาคารรัฐไม่ซ่อมเอง)
+    homeScore: 1.2,      // บ้านเสียหาย 10% ของเมือง → คะแนนที่อยู่อาศัย −12
+    // อาคารทรุดโทรม: อาคารรัฐทุกแบบ (D.services) สึกวันละ perDay ถึง 100 = ทรุดโทรม (ค่าดูแล ×upkeep วงดูแล ×radius โรงไฟฟ้าผลิต ×power)
+    wear: { perDay: 1.5, start: 50, max: 150, warnAt: 80, cost: 0.15, upkeep: 2, radius: 0.6, power: 0.5 }, // ค่าซ่อมบำรุง = ราคาฐาน × cost × สึก/100
+    insure: { base: 10, perHome: 0.4, perSvc: 1, cut: 0.5 }, // เบี้ยประกันต่อวัน · ค่าซ่อมจากภัยเหลือเท่านี้
+  };
   D.bigcity = {
     tourBase: 40, tourPerPop: 0.4,
     uniBoost: 0.1,    // มหาวิทยาลัย: GDP ทั้งเมือง +10%

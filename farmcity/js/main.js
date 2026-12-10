@@ -240,6 +240,7 @@
       : moving && hover && D.services[moving.type] ? { type: moving.type, x: hover[0], y: hover[1], bad: !moveOk }
       : sel && D.services[sel.type] && sel.x !== undefined ? { type: sel.type, x: sel.x, y: sel.y, bad: false } : null;
     if (ringOf) R.coverRing(ctx, ringOf.type, ringOf.x, ringOf.y, t, ringOf.bad);
+    if (R.drawDisasterGround) R.drawDisasterGround(ctx, t, view); // (0.28) น้ำท่วม ดินแห้งแตก
 
     const alert = G.readyOrders() > 0;
     const list = [];
@@ -322,8 +323,10 @@
     // รถดับเพลิงฉีดน้ำใส่บ้านที่ไฟไหม้ (วาดทับทุกอย่าง)
     cars.forEach((car) => { if (car.state === 'spray') { const h = G.byId(car.h); if (h && h.fire) R.drawSpray(ctx, car, h, t); } });
     // (0.16) กลางคืน: ฟ้ามืดลง แล้วเปิดไฟบ้าน ไฟถนน ไฟโรงไฟฟ้า (ลูกโป่งคำพูด/ป้ายไฟไหม้วาดทีหลังจึงยังสว่าง)
+    if (R.drawWeather) R.drawWeather(ctx, t, view); // (0.28) ฝน พายุ ฝุ่น แดดแรง ตั๊กแตน
     if (R.drawNight) R.drawNight(ctx, t, view, lamps);
     G.burning().forEach((h) => R.drawFireAlert(ctx, h, t));
+    if (R.drawDamageMarks) R.drawDamageMarks(ctx, t, view); // (0.28) ป้ายซ่อม
 
     // หัวใจลอยเหนือบ้านเมื่อชาวเมืองมีความสุข
     if (t > nextHeart) {

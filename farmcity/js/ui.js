@@ -54,6 +54,7 @@
     $('btnSettings').onclick = () => { UI.closeBubble(); UI.openSettings(); };
     $('btnRank').onclick = () => { UI.closeBubble(); UI.openRank(); };
     $('btnNews').onclick = () => { UI.closeBubble(); UI.openNews(); };
+    if ($('disPill')) $('disPill').onclick = () => { UI.closeBubble(); UI.openDisaster(); }; // (0.28) ป้ายเตือนภัย
     UI.aiChanged();
     $('panelClose').onclick = () => UI.closePanel();
     $('overlay').addEventListener('pointerdown', (e) => { if (e.target.id === 'overlay') UI.closePanel(); });
@@ -77,6 +78,7 @@
       if (r.econ && r.econ.upkeep) UI.toastQ(`ค่าดูแลกระดานราคากลาง/สหกรณ์ -${r.econ.upkeep} เหรียญ`);
       if (r.svc) UI.toastQ(`ค่าดูแลอาคารบริการของรัฐ -${r.svc} เหรียญ`);
       if (r.tour) UI.toastQ(`นักท่องเที่ยวมาเที่ยวเมืองเรา จ่ายค่าเที่ยว +${fmt(r.tour)} เหรียญ`); // (0.27)
+      if (r.ins) UI.toastQ(`เบี้ยประกันภัยเมือง -${fmt(r.ins)} เหรียญ`); // (0.28)
       r.events.forEach((ev) => UI.toastQ(ev.text, ev.k === 'leave' ? 'warn' : ''));
       if (r.protest) UI.toastQ('ชาวเมืองประท้วงหน้าศาลาว่าการ! แตะศาลาว่าการเพื่อดูว่าเขาไม่พอใจเรื่องอะไร', 'warn');
       if (r.cloth && r.cloth.want - r.cloth.sold >= 2) UI.toastQ(`เมื่อวานมีคนไปซื้อเสื้อผ้า ${r.cloth.want} คน ได้แค่ ${r.cloth.sold} คน`, 'warn');
@@ -135,6 +137,7 @@
       if (d.level >= D.power.level) queueIntro('power');
       if (d.level >= D.office.level) queueIntro('office');
       if (d.level >= BIG_LV) queueIntro('bigcity'); // (0.27)
+      if (d.level >= D.disaster.level) queueIntro('disaster'); // (0.28)
     });
     G.on('clothbuy', (d) => { FC.T.say(d.cid, pick(['ได้เสื้อตัวใหม่แล้ว สวยไหม', 'ชุดใหม่ใส่สบายจัง', 'ได้เสื้อผ้าใหม่แล้ว!']), 2.8); });
     let lastNoCloth = -1;
@@ -369,6 +372,115 @@
       UI.bigRoad().map(([lv, ic, t, d]) => irow(ic, `${t} (เลเวล ${lv})${G.S.level >= lv ? ' ✓' : ''}`, d)).join(''),
     go: ['ไปร้านค้า', () => UI.openShop()],
   };
+  // ---------- 0.28 ภัยธรรมชาติ ซ่อมบำรุง ประกันภัย ----------
+  const DIS = {
+    flood: { what: 'บ้าน แปลง และอาคารที่อยู่ใกล้บึง/ทะเลเสียหาย', prep: 'วางกระสอบทรายกันน้ำ', fix: 'pump' },
+    storm: { what: 'หลังคาบ้านปลิว กังหันลม/โซลาร์ฟาร์มพัง เรือสินค้าเข้าท่าไม่ได้ 1 วัน', prep: 'เสริมหลังคาบ้านทุกหลัง', fix: 'weather' },
+    drought: { what: '3 วัน ผลผลิตเหลือครึ่งเดียว น้ำประปาไม่พอใช้', prep: 'ขุดบ่อ ส่งรถแจกน้ำ', fix: 'reservoir' },
+    locust: { what: 'ตั๊กแตนกินพืชในแปลงเกือบครึ่ง ทั้งแปลงของรัฐและชาวนา', prep: 'ฉีดยาไล่ตั๊กแตน', fix: 'agrilab' },
+    smog: { what: '2 วัน ชาวเมืองป่วยง่าย (บ้านใกล้สวน/ต้นไม้ป่วยน้อยกว่า)', prep: 'แจกหน้ากากอนามัย', fix: 'park' },
+  };
+  UI.disInfo = DIS;
+  const disWhen = (left) => (left <= 1 ? 'พรุ่งนี้' : 'อีก ' + left + ' วัน');
+  INTRO.disaster = {
+    title: 'ภัยธรรมชาติ',
+    body: () => `<p class="hint boxed">เมืองใหญ่แล้ว ต้องรับมือภัยธรรมชาติ · มาราวทุก ${D.disaster.gap[0]}–${D.disaster.gap[1]} วัน เตือนล่วงหน้า · ไม่มีใครเสียชีวิต แต่ของเสียหายต้องจ่ายค่าซ่อม</p>` +
+      Object.keys(DIS).map((k) => irow('dis_' + k, D.disaster.kinds[k].name, DIS[k].what + ' · กันได้ด้วย' + (k === 'smog' ? 'สวนและต้นไม้' : G.shopItem(DIS[k].fix).name))).join('') +
+      irow('fix', 'อาคารรัฐทรุดโทรม', `ใช้ไปนาน ๆ ต้องซ่อมบำรุง ไม่ซ่อมค่าดูแลเพิ่ม ${D.disaster.wear.upkeep} เท่าและทำงานแย่ลง`) +
+      irow('shield', 'ประกันภัยเมือง', 'จ่ายเบี้ยทุกวัน เกิดภัยแล้วค่าซ่อมลดครึ่งหนึ่ง') +
+      '<p class="hint">ได้รับคำเตือนแล้วแตะป้ายเตือนภัยมุมซ้ายบน จ่ายเงินเตรียมรับมือได้ ความเสียหายลดลงมาก</p>',
+    go: ['ดูการรับมือภัย', () => UI.openDisaster()],
+  };
+  // ป้ายเตือนภัยใต้แถบเมือง: ภัยที่กำลังเกิด / จะมา / ของที่ต้องซ่อม
+  let pillKey = '';
+  UI.disPill = function () {
+    const el = $('disPill');
+    if (!el) return;
+    const S = G.S;
+    let k = '', txt = '', cls = '';
+    if (G.disOn() && !(FC.V && FC.V.on)) {
+      const now = G.disNow(), come = G.disComing();
+      if (now) { k = 'dis_' + now.k; txt = G.disName(now.k) + '!'; cls = 'now'; }
+      else if (come) { k = 'dis_' + come.k; txt = G.disName(come.k) + ' ' + disWhen(come.left); cls = 'soon'; }
+      else {
+        const n = S.objects.filter((o) => o.dmg).length + G.wornList().length;
+        if (n) { k = 'fix'; txt = 'ซ่อม ' + n; cls = 'fix'; }
+      }
+    }
+    const key = k + '|' + txt + '|' + cls;
+    if (key === pillKey) return;
+    pillKey = key;
+    el.className = 'pill' + (k ? ' ' + cls : ' hidden');
+    if (k) { el.querySelector('img').src = icon(k); el.querySelector('span').textContent = txt; }
+  };
+  UI.openDisaster = function () { FC.A.click(); openPanel('disaster', 'รับมือภัยธรรมชาติ', renderDisaster, true); };
+  function renderDisaster(body) {
+    const S = G.S, DZ = D.disaster;
+    if (!G.disOn()) { body.innerHTML = `<p class="hint boxed">ภัยธรรมชาติเริ่มที่เลเวล ${DZ.level}</p>`; return; }
+    const now = G.disNow(), come = G.disComing(), ds = G.disState();
+    let h = '';
+    if (now) h += irow('dis_' + now.k, G.disName(now.k) + ' กำลังเกิด!', DIS[now.k].what + (now.until > S.town.day ? ` · ถึงวันที่ ${now.until}` : ' · วันนี้วันเดียว'));
+    else if (come) {
+      const cost = G.disPrepCost(come.k);
+      h += irow('dis_' + come.k, `${disWhen(come.left)} ${G.disName(come.k)}จะมา`, DIS[come.k].what);
+      h += come.prep ? `<p class="hint boxed">เตรียมรับมือแล้ว (${DIS[come.k].prep}) ความเสียหายเหลือราว ${Math.round(DZ.prepCut * 100)}%</p>`
+        : `<div class="center"><button class="btn green big" id="disPrep" ${S.coins < cost ? 'disabled' : ''}>${DIS[come.k].prep} · ${fmt(cost)} เหรียญ</button><p class="hint">จ่ายตอนนี้ ความเสียหายเหลือราว ${Math.round(DZ.prepCut * 100)}%</p></div>`;
+    } else h += `<p class="hint boxed">ตอนนี้ฟ้าใส ยังไม่มีภัย · ภัยธรรมชาติมาราวทุก ${DZ.gap[0]}–${DZ.gap[1]} วัน จะเตือนล่วงหน้า ${G.disWarnDays()} วัน${G.services('weather').length ? '' : ' (มีสถานีอุตุนิยมวิทยา เตือนล่วงหน้า ' + DZ.warnWeather + ' วัน)'}</p>`;
+    // ของเสียหาย
+    const dm = G.damaged(), homes = dm.filter((o) => o.type === 'house' || o.type === 'condo').length, svc = dm.length - homes, dc = G.repairAllCost('dmg');
+    h += '<div class="sub">ซ่อมของที่เสียหาย</div>';
+    h += dm.length ? `<div class="card row"><img class="big" src="${icon('fix')}" alt=""><div class="grow1"><b>${[homes ? 'บ้าน ' + homes + ' หลัง' : '', svc ? 'อาคารรัฐ ' + svc + ' แห่ง' : ''].filter(Boolean).join(' · ')} เสียหาย</b><small>อาคารรัฐที่เสียหายไม่ทำงานจนกว่าจะซ่อม · บ้านที่ไม่ซ่อม ชาวบ้านซ่อมเองใน ${DZ.selfFix} วัน แต่ระหว่างนั้นไม่มีความสุข</small></div><button class="btn green" id="disFixDmg" ${S.coins < Math.min(...dm.map(G.fixCost)) ? 'disabled' : ''}>ซ่อมหมด ${fmt(dc)}</button></div>`
+      : '<p class="hint">ไม่มีของเสียหาย</p>';
+    // ทรุดโทรม
+    const wl = G.wornList(true), worn = wl.filter(G.worn).length, wc = G.repairAllCost('wear');
+    h += '<div class="sub">ซ่อมบำรุงอาคารรัฐ</div>';
+    h += wl.length ? `<div class="card row"><img class="big" src="${icon('fix')}" alt=""><div class="grow1"><b>${worn ? 'ทรุดโทรม ' + worn + ' แห่ง' : ''}${worn && wl.length > worn ? ' · ' : ''}${wl.length > worn ? 'ใกล้ทรุดโทรม ' + (wl.length - worn) + ' แห่ง' : ''}</b><small>ทรุดโทรมแล้วค่าดูแลเพิ่ม ${DZ.wear.upkeep} เท่า วงดูแลแคบลง โรงไฟฟ้าผลิตได้ครึ่งเดียว · แตะอาคารเพื่อซ่อมทีละหลังได้</small></div><button class="btn green" id="disFixWear" ${S.coins < Math.min(...wl.map(G.fixCost)) ? 'disabled' : ''}>ซ่อมหมด ${fmt(wc)}</button></div>`
+      : `<p class="hint">อาคารรัฐยังอยู่ในสภาพดี (สึกหรอวันละ ${DZ.wear.perDay}% ถึง 100% = ทรุดโทรม)</p>`;
+    // ประกัน
+    h += '<div class="sub">ประกันภัยเมือง</div>' +
+      `<div class="card row"><img class="big" src="${icon('shield')}" alt=""><div class="grow1"><b>${ds.ins ? 'มีประกันแล้ว' : 'ยังไม่มีประกัน'}</b><small>เบี้ยวันละ ${fmt(G.insPremium())} เหรียญ (ตามขนาดเมือง) · เกิดภัยแล้วค่าซ่อมลดครึ่งหนึ่ง (ไม่รวมซ่อมบำรุง)</small></div><button class="btn ${ds.ins ? 'ghost' : 'yellow'}" id="disIns">${ds.ins ? 'ยกเลิก' : 'ซื้อประกัน'}</button></div>`;
+    // อาคารป้องกัน
+    h += '<div class="sub">สร้างไว้ป้องกันภัย (ร้านค้า → รับมือภัย)</div>' + ['pump', 'weather', 'reservoir', 'agrilab'].map((id) => {
+      const it = G.shopItem(id), n = G.S.objects.filter((o) => o.type === id).length;
+      return irow(id, it.name + (n ? ' ✓' + (n > 1 ? ' ' + n + ' แห่ง' : '') : ''), it.desc.split(' · ')[0]);
+    }).join('') + irow('park', 'สวนสาธารณะ ต้นไม้ใกล้บ้าน', 'ฝุ่น PM2.5 คนป่วยน้อยลง');
+    // ภัยที่ผ่านมา + เงินที่ใช้ไปทั้งหมด (เตรียมรับมือ ซ่อม ซ่อมบำรุง เบี้ยประกัน)
+    if (ds.spent) h += `<p class="hint boxed" id="disSpent">ใช้เงินรับมือภัยไปแล้วทั้งหมด <b>${fmt(ds.spent)}</b> เหรียญ (เตรียมรับมือ ซ่อม ซ่อมบำรุง เบี้ยประกัน)</p>`;
+    if (ds.hist.length) h += '<div class="sub">ภัยที่ผ่านมา</div><div class="card"><small>' + ds.hist.slice(-5).reverse().map((e) => {
+      const bits = [e.houses ? 'บ้านเสียหาย ' + e.houses : '', e.svc ? 'อาคาร ' + e.svc : '', e.crops ? 'แปลง ' + e.crops : ''].filter(Boolean).join(' · ');
+      return `วันที่ ${e.day} ${G.disName(e.k)}${bits ? ' · ' + bits : ''}${e.prep ? ' (เตรียมรับมือ)' : ''}`;
+    }).join('<br>') + '</small></div>';
+    body.innerHTML = h;
+    const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+    on('disPrep', () => { const r = G.disPrep(); if (r.ok) { FC.A.coin(); UI.toast(`เตรียมรับมือแล้ว -${fmt(r.cost)} เหรียญ`); } else { FC.A.err(); UI.toast(r.msg, 'warn'); } renderDisaster(body); });
+    const fixAll = (what) => { const r = G.repairAll(what); if (r.n) { FC.A.coin(); UI.toast(`ซ่อมแล้ว ${r.n} แห่ง -${fmt(r.cost)} เหรียญ${r.left ? ' · เหรียญไม่พอซ่อมอีก ' + r.left + ' แห่ง' : ''}`); } else { FC.A.err(); UI.toast('เหรียญไม่พอ', 'warn'); } renderDisaster(body); };
+    on('disFixDmg', () => fixAll('dmg'));
+    on('disFixWear', () => fixAll('wear'));
+    on('disIns', () => { FC.A.click(); G.setInsurance(!ds.ins); UI.toast(G.disState().ins ? `ซื้อประกันภัยเมืองแล้ว จ่ายเบี้ยทุกวันตอนจบวัน` : 'ยกเลิกประกันแล้ว'); renderDisaster(body); });
+  }
+  // แจ้งเตือน
+  G.on('diswarn', (d) => {
+    UI.toastQ(`ประกาศเตือนภัย: ${disWhen(d.left)}${G.disName(d.k)}จะมา! ${DIS[d.k].what} · แตะป้ายเตือนภัยมุมซ้ายบน เตรียมรับมือได้`, 'warn');
+    queueIntro('disaster');
+    UI.disPill();
+  });
+  G.on('disaster', (r) => {
+    const parts = [];
+    if (r.houses) parts.push('บ้านเสียหาย ' + r.houses + ' หลัง');
+    if (r.svc) parts.push('อาคารรัฐเสียหาย ' + r.svc + ' แห่ง');
+    if (r.plants) parts.push('กังหันลม/โซลาร์พัง ' + r.plants + ' แห่ง');
+    if (r.fields) parts.push('แปลงของรัฐเสียหาย ' + r.fields + ' แปลง');
+    let msg = G.disName(r.k) + 'มาแล้ว! ' + (parts.length ? parts.join(' · ') : r.k === 'drought' ? 'ผลผลิตน้อยลง น้ำไม่พอใช้ 3 วัน' : r.k === 'smog' ? 'ระวังป่วยกัน 2 วัน' : 'โชคดี ไม่มีอะไรเสียหายมาก');
+    if (r.prep) msg += ' (เตรียมรับมือไว้ เสียหายน้อยลง)';
+    if (r.ins && r.cost) msg += ' · ประกันช่วยจ่ายค่าซ่อมครึ่งหนึ่ง';
+    if (r.cost) msg += ' · แตะป้ายมุมซ้ายบนเพื่อซ่อม';
+    UI.toastQ(msg, parts.length ? 'warn' : '');
+    if (FC.A.err && parts.length) FC.A.err();
+    UI.disPill();
+  });
+  G.on('displots', (d) => UI.toastQ(`${G.disName(d.k)}ทำแปลงของชาวนาเสียหาย ${d.n} แปลง`, 'warn'));
+  G.on('disend', (d) => UI.toastQ(`${G.disName(d.k)}ผ่านไปแล้ว`));
+  G.on('selffix', (d) => UI.toastQ(`ชาวบ้านซ่อมบ้านที่เสียหายเองเสร็จแล้ว ${d.n} หลัง`));
   // ---------- 0.25 ท่าเรือ ----------
   INTRO.fishery = {
     title: 'ท่าเรือประมง',
@@ -435,7 +547,8 @@
       ['live', S.level >= D.zones.live.level], ['com', S.level >= D.zones.com.level], ['condo', S.level >= D.condo.level], ['power', S.level >= D.power.level],
       ['fishery', S.level >= G.shopItem('fishery').level], ['port', S.level >= G.shopItem('port').level], // (0.25) ท่าเรือ
       ['office', S.level >= D.office.level], // (0.26) อาคารสำนักงาน
-      ['bigcity', S.level >= BIG_LV]]; // (0.27) เมืองใหญ่ เลเวล 12–20
+      ['bigcity', S.level >= BIG_LV], // (0.27) เมืองใหญ่ เลเวล 12–20
+      ['disaster', S.level >= D.disaster.level]]; // (0.28) ภัยธรรมชาติ
     const k = list.find(([key, on]) => on && !seen[key]);
     if (k) queueIntro(k[0]);
   }
@@ -548,7 +661,11 @@
       lines += ` · ดูแลคนป่วยอยู่ ${care} คน`;
     }
     if (D.jobs[o.type]) lines += `<br>${D.jobs[o.type].name} ${G.workersAt(o).length}/${D.jobs[o.type].slots} คน`;
-    lines += sv.upkeep ? ` · ค่าดูแล ${sv.upkeep} เหรียญ/วัน` : ' · ไม่มีค่าดูแล';
+    lines += sv.upkeep ? ` · ค่าดูแล ${sv.upkeep * (G.worn(o) ? D.disaster.wear.upkeep : 1)} เหรียญ/วัน` : ' · ไม่มีค่าดูแล';
+    // (0.28) เสียหายจากภัย · ทรุดโทรม
+    if (o.dmg) lines = `<b class="sicktxt">เสียหายจาก${G.disName(o.dmg.k)} ไม่ทำงานจนกว่าจะซ่อม</b><br>` + lines;
+    if (G.disOn()) lines += G.worn(o) ? `<br><b class="sicktxt">ทรุดโทรมแล้ว</b> ค่าดูแล ${D.disaster.wear.upkeep} เท่า${sv.radius < 99 ? ' วงดูแลแคบลง' : ''}${D.power.out[o.type] ? ' ผลิตไฟได้ครึ่งเดียว' : ''} · ซ่อมบำรุงได้`
+      : `<br>สึกหรอ ${G.wearOf(o)}%${G.wearOf(o) >= D.disaster.wear.warnAt ? ' ใกล้ทรุดโทรม ซ่อมบำรุงได้' : ''}`;
     const bb = R.bounds(o);
     showBubble({ kind: 'obj', o, ax: c[0], ay: bb ? bb[1] + 8 : c[1] - (n > 1 ? 118 : 70) },
       `<div class="tip"><img src="${icon(o.type)}" alt=""><div class="tipbody"><b>${it ? it.name : o.type}</b><small>${lines}</small>${actsHtml(o)}</div></div>`);
@@ -564,6 +681,7 @@
   UI.nameOf = nameOf;
   function actsHtml(o) {
     let h = '';
+    if (G.needsFix && G.needsFix(o) && G.fixCost(o)) h += `<button class="btn green sm" data-act="fix">ซ่อม ${fmt(G.fixCost(o))}</button>`; // (0.28)
     if (G.movable(o)) h += '<button class="btn ghost sm" data-act="move">ย้าย</button>';
     if (G.demolishable(o)) h += '<button class="btn ghost sm" data-act="rm">รื้อ</button>';
     if (o.type === 'house' && o.abandoned && !o.b) h += '<button class="btn ghost sm" data-act="rm">รื้อทิ้ง</button>';
@@ -576,11 +694,17 @@
       let armed = false;
       b.onclick = () => {
         if (a === 'move') { FC.A.click(); UI.startMoving(o); }
+        else if (a === 'fix') { fixOne(o); } // (0.28) ซ่อม
         else if (a === 'expro') { FC.A.click(); UI.closeBubble(); UI.openExpro(o); }
         else if (!armed) { armed = true; b.textContent = 'แตะอีกครั้งเพื่อรื้อ' + (rmWarn || ' (ไม่ได้เงินคืน)'); }
         else demolish(o);
       };
     });
+  }
+  function fixOne(o) {
+    const r = G.repair(o);
+    if (r.ok) { FC.A.coin(); FC.M.poof(o, ['#ffffff', '#ffd84a', '#9fd3ec']); UI.closeBubble(); UI.toast(`ซ่อม${o.type === 'house' || o.type === 'condo' ? 'บ้าน' : nameOf(o)}เสร็จแล้ว -${fmt(r.cost)} เหรียญ`); }
+    else { FC.A.err(); UI.toast(r.msg || 'ซ่อมไม่ได้', 'warn'); }
   }
   function demolish(o) {
     const nm = o.type === 'house' ? 'ซากบ้าน' : nameOf(o);
@@ -1043,6 +1167,7 @@
       const near = G.S.objects.filter((h) => G.isHome(h) && !h.b && Math.hypot(h.x - o.x, h.y - o.y) <= D.shops.radius).length;
       status = (G.shopOpen(o) ? `${G.shopName(o)}เปิดอยู่ · คนขายของ ${ws.length}/${D.jobs.shop.slots} คน${ws.length ? ' (' + ws.map((p) => p.name).join(' ') + ')' : ''} · บ้านใกล้ร้าน ${near} หลังพอใจ` : `จะเปิด${G.shopName(o)}เมื่อสร้างเสร็จ`) + '<br>' + status;
     }
+    if (o.dmg) status = `<b class="sicktxt">เสียหายจาก${G.disName(o.dmg.k)}</b> ค่าซ่อม ${fmt(o.dmg.cost)} เหรียญ · ไม่ซ่อม ชาวบ้านซ่อมเองในอีก ${Math.max(1, D.disaster.selfFix - (G.S.town.day - o.dmg.day))} วัน (ระหว่างนั้นไม่มีความสุข)<br>` + status; // (0.28)
     const title = o.shop ? (o.abandoned ? (o.burnt ? 'ซากตึกแถวไฟไหม้' : 'ตึกแถวร้าง') : 'ตึกแถว · ' + G.shopName(o))
       : o.abandoned ? (o.burnt ? 'ซากบ้านไฟไหม้' : 'บ้านร้าง') : 'บ้านของ' + (people[0] ? people[0].name : 'ชาวเมือง');
     showBubble({ kind: 'house', o, ax: c[0], ay: c[1] - (o.shop ? (o.lvl === 3 ? 92 : 74) : o.lvl === 3 ? 74 : 56) },
@@ -1510,7 +1635,7 @@
     const S = G.S;
     // ผังเมือง: วาดโซนแล้วชาวเมืองสร้างเอง (ไม่เสียเงิน)
     // (0.17.4) แถบหมวดด้านบน แตะแล้วเลื่อนไปหมวดนั้นทันที ไม่ต้องเลื่อนหาไกล
-    const cats = ['ฟาร์ม', 'เมือง', 'ท่าเรือ', 'บริการรัฐ', 'ชุมชน', 'ตกแต่ง'].filter((c) => D.shop.some((it) => it.cat === c)); // (0.25) +ท่าเรือ
+    const cats = ['ฟาร์ม', 'เมือง', 'ท่าเรือ', 'บริการรัฐ', 'รับมือภัย', 'ชุมชน', 'ตกแต่ง'].filter((c) => D.shop.some((it) => it.cat === c)); // (0.25) +ท่าเรือ
     let h = '<div class="jump">' + ['ผังเมือง'].concat(cats, ['เร็ว ๆ นี้']).map((c, i) => `<button class="${i ? '' : 'on'}" data-jump="${i}">${c}</button>`).join('') + '</div>';
     h += '<div class="sub" data-sec="0">ผังเมือง <small class="soft">วาดโซน แล้วชาวเมืองมาสร้างเอง (ไม่เสียเงิน)</small></div><div class="list">';
     // (0.26) บอกตั้งแต่ก่อนถึงเลเวลว่าคอนโด/อาคารสำนักงาน นักลงทุนสร้างให้เอง (ผู้เล่นซื้อเองไม่ได้)
@@ -2304,6 +2429,7 @@
       lastSlow = t;
       if (panel && panel.kind === 'orders') updateCountdowns();
       if (panel && panel.kind === 'port') updatePortCountdown(); // (0.25)
+      UI.disPill(); // (0.28)
     }
   };
 })();

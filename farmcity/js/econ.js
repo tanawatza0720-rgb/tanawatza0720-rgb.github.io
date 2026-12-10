@@ -543,7 +543,7 @@
     const harvest = [];
     S.objects.forEach((p) => {
       if (p.type !== 'plot' || !p.owner || !p.crop) return;
-      const y = E.yieldOf(D, p.crop, ctx.coop) * (p.mul || 1);
+      const y = E.yieldOf(D, p.crop, ctx.coop) * (p.mul || 1) * (ctx.yieldMult === undefined ? 1 : ctx.yieldMult); // (0.28) ภัยแล้ง
       const n = Math.floor(y) + (rng(S) < y - Math.floor(y) ? 1 : 0);
       if (n > 0) e.stock[p.crop][p.owner] = (e.stock[p.crop][p.owner] || 0) + n;
       harvest.push({ id: p.id, crop: p.crop, n });

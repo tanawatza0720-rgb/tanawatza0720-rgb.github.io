@@ -82,6 +82,17 @@ canvas#fx { position: fixed; inset: 0; pointer-events: none; z-index: 70; }
   height: 40px; padding: 0 12px 0 4px; gap: 4px; font-size: 16px; font-weight: 600;
 }
 #town img { width: 30px; height: 30px; }
+/* (0.28) ป้ายเตือนภัยธรรมชาติ ใต้แถบเมือง (ภัยกำลังเกิด = แดงสั่น · จะมา = ส้ม · ของต้องซ่อม = ปกติ) */
+#disPill { position: fixed; z-index: 47; cursor: pointer; font-family: inherit; color: var(--ink);
+  top: calc(114px + var(--sat)); left: calc(14px + var(--sal));
+  height: 36px; padding: 0 12px 0 4px; gap: 4px; font-size: 14px; font-weight: 600; }
+#disPill img { width: 28px; height: 28px; }
+#disPill.now { background: #fff0ec; border-color: var(--red); box-shadow: 0 4px 0 var(--red-d); animation: wiggle 1.6s infinite; }
+#disPill.soon { background: #fff7e0; border-color: #e3a13a; box-shadow: 0 4px 0 #b97c1e; }
+#disPill:active { transform: translateY(3px); }
+body:has(#overlay:not(.hidden)) #disPill { visibility: hidden; }
+body.visiting #disPill { display: none !important; }
+@media (max-width: 520px) { :where(html:not(.rot)) #disPill { top: calc(104px + var(--sat)); height: 34px; font-size: 13px; } :where(html:not(.rot)) #disPill img { width: 26px; height: 26px; } }
 /* (0.20) ปุ่มอันดับ GDP ใต้แถบเหรียญ (ฝั่งขวา ตรงข้ามแถบเมือง) */
 #btnRank { position: fixed; z-index: 47; cursor: pointer; font-family: inherit; color: var(--ink);
   top: calc(66px + var(--sat)); right: calc(14px + var(--sar));

@@ -105,6 +105,7 @@
     if (!h) return out;
     const on = (k) => !G.factorOn || G.factorOn(k);
     const cov = (...types) => types.some((t) => D.services[t] && G.coveredBy(t, h.x, h.y));
+    if (h.dmg && G.disName) out.push('บ้านเสียหายจาก' + G.disName(h.dmg.k) + ' รอซ่อมอยู่'); // (0.28)
     if (G.isSick && G.isSick(c)) out.push('กำลังป่วย');
     if (c.kid) { if (on('edu') && !cov('school')) out.push('ไม่มีโรงเรียนใกล้บ้าน'); }
     else if (G.hasJob && !G.hasJob(c)) out.push('ยังไม่มีงานทำ');

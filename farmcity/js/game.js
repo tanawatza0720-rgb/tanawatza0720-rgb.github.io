@@ -24,7 +24,7 @@
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2, office: 2, mall: 2, stadium: 2, amusement: 2, university: 2, airport: 2, citytower: 2 };
+  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2, office: 2, mall: 2, stadium: 2, amusement: 2, university: 2, airport: 2, citytower: 2, reservoir: 2, agrilab: 2 };
   G.size = (type) => SIZES[type] || 1;
   G.isPath = (x, y) => pathSet.has(x + ',' + y);
   G.inMap = (x, y) => x >= 0 && y >= 0 && x < D.MAP_W && y < D.MAP_H;
@@ -656,14 +656,14 @@
   G.harvest = function (f) {
     if (G.fieldInfo(f).state !== 'ready') return { ok: false };
     if (G.barnUsed() + D.YIELD > S.barnCap) return { ok: false, msg: 'โกดังเต็มแล้ว! เอาของไปวางขายที่ตลาด หรือขยายโกดังก่อนนะ' };
-    const crop = f.crop;
-    S.items[crop] = G.count(crop) + D.YIELD;
+    const crop = f.crop, qty = Math.max(1, Math.round(D.YIELD * G.disYield())); // (0.28) ภัยแล้ง ผลผลิตน้อยลง
+    S.items[crop] = G.count(crop) + qty;
     f.crop = null;
     f.at = 0;
     S.stats.harvested++;
-    gdpAdd('farm', D.YIELD * E.P0(D, crop), true); // (0.19) นับเข้า GDP · เก็บเกี่ยวไม่ได้ XP แล้ว (XP มาจาก GDP ทุกเช้า)
-    emit('harvest', { f, crop, qty: D.YIELD, xp: 0 });
-    return { ok: true, crop, qty: D.YIELD, xp: 0 };
+    gdpAdd('farm', qty * E.P0(D, crop), true); // (0.19) นับเข้า GDP · เก็บเกี่ยวไม่ได้ XP แล้ว (XP มาจาก GDP ทุกเช้า)
+    emit('harvest', { f, crop, qty, xp: 0 });
+    return { ok: true, crop, qty, xp: 0 };
   };
 
   // ---------------- ของที่เก็บได้ (ป๊อบอัพให้แตะเก็บ) ----------------
@@ -1253,11 +1253,13 @@
       }
       updateClusters();
       trashMorning();  // เก็บขยะ/กองขยะใหม่ (ก่อนดูว่าใครป่วย เมืองสกปรกป่วยง่าย)
+      disasterMorning(); // (0.28) ภัยธรรมชาติ ทรุดโทรม (ก่อนดูว่าใครป่วย ฝุ่น PM2.5 ป่วยง่าย)
       healthMorning(); // ใครป่วยวันนี้ (ก่อนชาวนาตัดสินใจปลูก)
       safetyMorning(); // ขโมย + ไฟไหม้ของวันนี้
       familyMorning(); // เด็กเกิด เด็กโต ไปโรงเรียน แยกบ้าน งานวัด
     }
     const r = E.startDay(S, D, econCtx());
+    if (r) disPlots(); // (0.28) แปลงชาวนาที่เพิ่งปลูกโดนน้ำท่วม/ตั๊กแตน
     if (r) {
       assignJobs(); // คนที่ยังว่างงานไปสมัครงานที่ยังมีตำแหน่งว่าง
       // โรงทอผ้าก่อน (ชาวเมืองต้องมีเสื้อผ้า) แล้วค่อยโรงสี ไม่ให้โรงสีจองที่ในโซนอุตสาหกรรมไปหมด
@@ -1341,10 +1343,11 @@
     : k === 'clothing' ? G.clothOn() : k === 'power' ? G.powerOn() : true);
   // อาคารบริการที่สร้างเสร็จแล้ว และระยะดูแลบ้าน/ช่องที่ (x, y)
   const center = (o) => { const n = G.size(o.type); return [o.x + n / 2, o.y + n / 2]; };
-  G.services = (type) => S.objects.filter((o) => o.type === type && !building(o));
+  G.services = (type) => S.objects.filter((o) => o.type === type && !building(o) && !o.dmg); // (0.28) เสียหายจากภัย = ไม่ทำงานจนกว่าจะซ่อม
   G.covers = function (o, x, y) {
-    const r = D.services[o.type].radius;
+    let r = D.services[o.type].radius;
     if (r >= 99) return true;
+    if ((o.wear || 0) >= 100) r *= D.disaster.wear.radius; // (0.28) ทรุดโทรม วงดูแลแคบลง
     const [cx, cy] = center(o);
     return Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r;
   };
@@ -1365,7 +1368,7 @@
   };
   G.serviceUpkeep = function () {
     let n = 0;
-    Object.keys(D.services).forEach((k) => { n += G.services(k).length * D.services[k].upkeep; });
+    Object.keys(D.services).forEach((k) => { G.services(k).forEach((o) => { n += D.services[k].upkeep * ((o.wear || 0) >= 100 ? D.disaster.wear.upkeep : 1); }); }); // (0.28) ทรุดโทรม ค่าดูแลเพิ่ม
     if (T().osm) n += HC.osmCost;
     if (T().apor) n += D.safety.aporCost;
     return n;
@@ -1376,7 +1379,8 @@
   // =============================================================
   const PW = D.power;
   G.powerOn = () => S.level >= PW.level;
-  G.plants = (all) => S.objects.filter((o) => PW.out[o.type] && (all || !building(o)));
+  G.plants = (all) => S.objects.filter((o) => PW.out[o.type] && (all || (!building(o) && !o.dmg))); // (0.28) โรงไฟฟ้าที่เสียหายไม่ผลิต
+  G.plantOut = (o) => PW.out[o.type] * ((o.wear || 0) >= 100 ? D.disaster.wear.power : 1); // (0.28) ทรุดโทรม ผลิตครึ่งเดียว
   function useOf(o, lived) {
     if (o.type === 'house') return lived.has(o.id) ? (o.shop ? PW.use.shop : PW.use.house) : 0;
     if (o.type === 'condo') return lived.has(o.id) ? PW.use.condo : 0;
@@ -1388,7 +1392,7 @@
     const key = S.objects.length + ':' + S.nextId + ':' + S.citizens.length + ':' + Math.floor(T().clock / 3);
     if (pwCache && pwKey === key && pwCache.S === S) return pwCache;
     pwKey = key;
-    const plants = G.plants(), made = plants.reduce((a, o) => a + PW.out[o.type], 0);
+    const plants = G.plants(), made = plants.reduce((a, o) => a + G.plantOut(o), 0);
     const lived = new Set(G.residents().map((c) => c.home));
     const pc = plants.map(center);
     const users = [];
@@ -1489,6 +1493,7 @@
     const smoky = new Set(G.smokyHouses().map((h) => h.id));
     const sickNow = res.filter(G.isSick);
     const dirt = D.clean.dirty * (1 - G.cleanScore() / 100); // เมืองสกปรก ป่วยง่าย
+    const smog = !!(G.disNow() && G.disNow().k === 'smog');
     const newly = [];
     res.forEach((c) => {
       if (G.isSick(c)) return;
@@ -1497,6 +1502,7 @@
       p += HC.water * (1 - water / 100);
       if (smoky.has(c.home)) p += HC.smoke;
       p += dirt;
+      if (smog) p += G.disSick(G.byId(c.home)); // (0.28) ฝุ่น PM2.5
       const near = sickNow.filter((o) => o.home === c.home || (c.work && o.work === c.work)).length;
       p += HC.contagion * Math.min(2, near);
       const care = G.careOf(c);
@@ -1742,7 +1748,9 @@
   G.housingScore = function () {
     if (!G.factorOn('housing')) return 100;
     const expro = G.exproRecent().reduce((a, e) => a + (D.expro.penalty[e.k] || 0), 0); // (0.14) โดนเวนคืน/ถูกกดราคา ไม่สบายใจ
-    return Math.max(0, 100 - (G.familyOn() ? FA.waitScore * G.waitingHome().length : 0) - expro);
+    const homes = S.objects.filter((o) => G.isHome(o) && !o.b), hurt = homes.filter((o) => o.dmg).length; // (0.28) บ้านเสียหายจากภัย
+    const dis = homes.length ? Math.min(60, Math.round((100 * D.disaster.homeScore * hurt) / homes.length)) : 0;
+    return Math.max(0, 100 - (G.familyOn() ? FA.waitScore * G.waitingHome().length : 0) - expro - dis);
   };
   G.leisureOf = (h) => D.leisure.some((k) => G.coveredBy(k, h.x, h.y));
   G.leisureScore = function () {
@@ -2364,7 +2372,7 @@
     const piped = res.filter((c) => { const h = homes.get(c.home); return h && G.tapWater(h); }).length;
     const wells = S.objects.filter((o) => o.type === 'well').length;
     const served = piped + Math.min(Math.max(0, pop - piped), wells * TC.wellServes);
-    return Math.min(100, Math.round((served / Math.max(1, pop)) * 100));
+    return Math.min(100, Math.round((served / Math.max(1, pop)) * 100 * G.disWater())); // (0.28) ภัยแล้ง น้ำไม่พอ
   };
   // ค่าความสุขที่กำลังจะเป็น (ดูสดได้ระหว่างวัน)
   G.factors = function () {
@@ -2468,6 +2476,263 @@
     return Math.round((H / 100) * (BC.tourBase + BC.tourPerPop * G.pop()) * ps.reduce((a, o) => a + staffed(o), 0));
   };
   G.towerBonus = () => (G.services('citytower').length ? BC.towerBonus : 0);
+
+  // =============================================================
+  //  ภัยธรรมชาติ + ซ่อมบำรุง + ประกันภัย (0.28) — เลเวล 12 ขึ้นไป (D.disaster)
+  //  S.dis = { next: วันที่ภัยครั้งหน้ามา, kind: ภัยที่จะมา, warned: เตือนแล้ว, prep: เตรียมรับมือแล้ว,
+  //            act: { k, day, until, sev } ภัยที่กำลังเกิด | null, ins: ซื้อประกัน, last: ภัยครั้งก่อน, hist: [...], wearDay, wearInit }
+  //  ของเสียหาย: o.dmg = { k, day, cost } (บ้าน คอนโด อาคารรัฐ) → อาคารรัฐที่เสียหายไม่ทำงานจนกว่าจะซ่อม · พืชในแปลงที่เสียหายหายทันที
+  //  ทรุดโทรม: o.wear (อาคารรัฐ) เพิ่มวันละ D.disaster.wear.perDay · ≥ 100 = ทรุดโทรม · ไม่มีใครตาย
+  // =============================================================
+  const DZ = D.disaster, DK = DZ.kinds;
+  function disS() {
+    if (!S.dis) S.dis = { next: 0, kind: null, warned: false, prep: false, act: null, ins: false, last: null, hist: [] };
+    return S.dis;
+  }
+  G.disOn = () => S.level >= DZ.level;
+  G.disState = () => disS();
+  G.disNow = () => { const d = disS(); return d.act && T().day <= d.act.until ? d.act : null; };
+  G.disComing = () => { const d = disS(); return d.warned && d.kind && T().day < d.next ? { k: d.kind, day: d.next, left: d.next - T().day, prep: d.prep } : null; };
+  G.disWarnDays = () => (G.services('weather').length ? DZ.warnWeather : DZ.warn);
+  G.disName = (k) => (DK[k] ? DK[k].name : '');
+  const nearGreen = (h) => G.coveredBy('park', h.x, h.y) || S.objects.some((o) => o.type === 'tree' && Math.abs(o.x - h.x) <= 2 && Math.abs(o.y - h.y) <= 2);
+  // ช่องที่น้ำท่วมถึง (ใกล้บึง/ทะเล และไม่อยู่ในวงสถานีสูบน้ำ) · คิดใหม่วันละครั้ง
+  let fzCache = null, fzKey = '';
+  G.floodZone = function () {
+    const key = T().day + ':' + S.objects.length + ':' + S.nextId;
+    if (fzCache && fzKey === key && fzCache.S === S) return fzCache.set;
+    const K = DK.flood, set = new Set(), pumps = G.services('pump');
+    for (let y = 0; y < D.MAP_H; y++) for (let x = 0; x < D.MAP_W; x++) {
+      if (!G.isLand(x, y) || G.isPond(x, y)) continue;
+      if (!G.nearPond(x, y, 1, K.pond) && !G.nearSea(x, y, 1, K.sea)) continue;
+      if (pumps.some((o) => G.covers(o, x, y))) continue;
+      set.add(x + ',' + y);
+    }
+    fzCache = { S, set }; fzKey = key;
+    return set;
+  };
+  const inZone = (o, zone) => { const n = G.size(o.type); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (zone.has((o.x + i) + ',' + (o.y + j))) return true; return false; };
+  // ค่าซ่อม
+  function dmgCost(o, ins) {
+    const R = DZ.repair;
+    let c;
+    if (o.type === 'condo') c = R.condo;
+    else if (o.type === 'house') c = (o.shop ? R.shop : R.house) + R.perLvl * (o.lvl || 1);
+    else { const it = G.shopItem(o.type); c = (it ? it.basePrice : 200) * R.plant; }
+    return Math.max(5, Math.round(c * (ins ? DZ.insure.cut : 1)));
+  }
+  function wearCost(o) {
+    if (!(o.wear > 0) || !D.services[o.type]) return 0;
+    const it = G.shopItem(o.type);
+    return Math.max(5, Math.round((it ? it.basePrice : 200) * DZ.wear.cost * Math.min(100, o.wear) / 100));
+  }
+  G.worn = (o) => !!o && (o.wear || 0) >= 100;
+  G.wearOf = (o) => Math.min(100, Math.round(o && o.wear || 0));
+  G.fixCost = (o) => (o && o.dmg ? o.dmg.cost : 0) + (o ? wearCost(o) : 0);
+  G.needsFix = (o) => !!o && (!!o.dmg || (D.services[o.type] && (o.wear || 0) >= DZ.wear.warnAt));
+  G.damaged = () => S.objects.filter((o) => o.dmg);
+  G.wornList = (warn) => S.objects.filter((o) => D.services[o.type] && !building(o) && (o.wear || 0) >= (warn ? DZ.wear.warnAt : 100));
+  // ซ่อม (ความเสียหายจากภัย + ซ่อมบำรุงในครั้งเดียว)
+  G.repair = function (o) {
+    const cost = G.fixCost(o);
+    if (!cost) return { ok: false, msg: 'ยังไม่ต้องซ่อม' };
+    if (S.coins < cost) return { ok: false, msg: 'เหรียญไม่พอ ค่าซ่อม ' + cost + ' เหรียญ' };
+    S.coins -= cost;
+    disS().spent = (disS().spent || 0) + cost; // เงินที่ใช้รับมือภัย/ซ่อมบำรุงทั้งหมด (ดูในหน้ารับมือภัย)
+    const was = o.dmg ? o.dmg.k : null;
+    delete o.dmg;
+    if (D.services[o.type]) o.wear = 0;
+    S.stats.repairs = (S.stats.repairs || 0) + 1;
+    G.powerReset();
+    dirty = true;
+    emit('repair', { o, cost, k: was });
+    return { ok: true, cost };
+  };
+  // ซ่อมทั้งหมดเท่าที่เงินพอ: what = 'dmg' (เสียหายจากภัย) | 'wear' (ทรุดโทรม ตั้งแต่ warnAt) | 'all'
+  G.repairAll = function (what) {
+    const list = S.objects.filter((o) => (what !== 'wear' && o.dmg) || (what !== 'dmg' && D.services[o.type] && !building(o) && (o.wear || 0) >= DZ.wear.warnAt));
+    list.sort((a, b) => (D.services[b.type] ? 1 : 0) - (D.services[a.type] ? 1 : 0) || G.fixCost(a) - G.fixCost(b)); // อาคารรัฐก่อน (ไม่ซ่อมเอง) ถูกก่อน
+    let n = 0, cost = 0, left = 0;
+    list.forEach((o) => { const c = G.fixCost(o); if (c && S.coins >= c && G.repair(o).ok) { n++; cost += c; } else if (c) left++; });
+    return { n, cost, left, total: list.length };
+  };
+  G.repairAllCost = (what) => S.objects.reduce((a, o) => a + ((what !== 'wear' && o.dmg) || (what !== 'dmg' && D.services[o.type] && !building(o) && (o.wear || 0) >= DZ.wear.warnAt) ? G.fixCost(o) : 0), 0);
+  // ประกันภัยเมือง
+  G.insPremium = function () {
+    const I = DZ.insure;
+    const homes = S.objects.filter((o) => G.isHome(o) && !o.b).length;
+    const svc = S.objects.filter((o) => D.services[o.type] && !building(o)).length;
+    return Math.round(I.base + I.perHome * homes + I.perSvc * svc);
+  };
+  G.setInsurance = function (on) {
+    if (!G.disOn()) return false;
+    disS().ins = !!on;
+    dirty = true;
+    emit('policy', { ins: !!on });
+    return true;
+  };
+  // ผลของภัยที่กำลังเกิด
+  G.disYield = function () { // ผลผลิตเหลือกี่เท่า (ภัยแล้ง)
+    const a = G.disNow();
+    if (!a || a.k !== 'drought') return 1;
+    const y = G.services('reservoir').length ? DK.drought.resYield : DK.drought.yield;
+    return 1 - (1 - y) * (a.sev || 1);
+  };
+  G.disWater = function () { // น้ำใช้เหลือกี่เท่า (ภัยแล้ง)
+    const a = G.disNow();
+    if (!a || a.k !== 'drought') return 1;
+    const w = G.services('reservoir').length ? DK.drought.resWater : DK.drought.water;
+    return 1 - (1 - w) * (a.sev || 1);
+  };
+  G.disSick = function (h) { // โอกาสป่วยเพิ่ม (ฝุ่น PM2.5)
+    const a = G.disNow();
+    if (!a || a.k !== 'smog') return 0;
+    return DK.smog.sick * (a.sev || 1) * (h && nearGreen(h) ? DK.smog.green : 1);
+  };
+  // เตรียมรับมือ (จ่ายตอนได้รับคำเตือน)
+  G.disPrepCost = function (k) {
+    k = k || disS().kind;
+    const P = DZ.prep[k];
+    if (!P) return 0;
+    let n = 0;
+    if (k === 'flood') { const z = G.floodZone(); n = S.objects.filter((o) => G.isHome(o) && !o.b && inZone(o, z)).length; }
+    else if (k === 'storm') n = S.objects.filter((o) => G.isHome(o) && !o.b).length;
+    else if (k === 'locust') n = S.objects.filter((o) => o.type === 'field' || o.type === 'plot').length;
+    else n = G.pop();
+    return Math.round(P[0] + P[1] * n);
+  };
+  G.disPrep = function () {
+    const c = G.disComing();
+    if (!c) return { ok: false, msg: 'ยังไม่มีภัยที่จะมา' };
+    if (c.prep) return { ok: false, msg: 'เตรียมรับมือไว้แล้ว' };
+    const cost = G.disPrepCost(c.k);
+    if (S.coins < cost) return { ok: false, msg: 'เหรียญไม่พอ ต้องใช้ ' + cost + ' เหรียญ' };
+    S.coins -= cost;
+    disS().prep = true;
+    disS().spent = (disS().spent || 0) + cost;
+    dirty = true;
+    emit('disprep', { k: c.k, cost });
+    return { ok: true, cost };
+  };
+  // ภัยครั้งถัดไป: สุ่มตามน้ำหนัก ไม่ซ้ำครั้งก่อน
+  function pickKind(last) {
+    const homes = S.objects.filter((o) => G.isHome(o) && !o.b);
+    const z = G.floodZone();
+    const w = {
+      flood: homes.some((o) => inZone(o, z)) ? 1 : 0.25,
+      storm: 1,
+      drought: 1,
+      locust: S.objects.some((o) => o.type === 'field' || o.type === 'plot') ? 1 : 0,
+      smog: 0.6 + (S.objects.some((o) => o.type === 'mill' || o.type === 'gasplant' || o.type === 'textile') ? 0.4 : 0),
+    };
+    if (last && w[last]) w[last] *= 0.15;
+    const ks = Object.keys(w).filter((k) => w[k] > 0);
+    let r = Math.random() * ks.reduce((a, k) => a + w[k], 0);
+    for (const k of ks) { r -= w[k]; if (r <= 0) return k; }
+    return ks[ks.length - 1];
+  }
+  const gapDays = () => DZ.gap[0] + Math.floor(Math.random() * (DZ.gap[1] - DZ.gap[0] + 1));
+  // ภัยมาถึง: ทำความเสียหายตามชนิด
+  function strike(k) {
+    const d = disS(), K = DK[k], day = T().day, sev = d.prep ? DZ.prepCut : 1, ins = d.ins;
+    const r = { k, day, prep: d.prep, ins, houses: 0, svc: 0, plants: 0, fields: 0, plots: 0 };
+    let plotP = 0;
+    const hit = (o) => { o.dmg = { k, day, cost: dmgCost(o, ins) }; };
+    const okHome = (o) => G.isHome(o) && !o.b && !o.dmg && !o.fire;
+    const okSvc = (o) => D.services[o.type] && !building(o) && !o.dmg;
+    if (k === 'flood') {
+      const z = G.floodZone();
+      S.objects.forEach((o) => {
+        if (!inZone(o, z)) return;
+        if (okHome(o)) { if (Math.random() < K.house * sev) { hit(o); r.houses++; } }
+        else if (o.type === 'field' && o.crop) { if (Math.random() < K.field * sev) { o.crop = null; o.at = 0; r.fields++; } }
+        else if (okSvc(o) && !DZ.noFlood.includes(o.type)) { if (Math.random() < K.svc * sev) { hit(o); r.svc++; } }
+      });
+      plotP = K.field * sev; // แปลงของชาวนา: ปลูกทีหลัง (E.startDay) ค่อยเสียหาย → disPlots
+    } else if (k === 'storm') {
+      const cut = G.services('weather').length ? K.cut : 1;
+      S.objects.forEach((o) => {
+        if (okHome(o)) { if (Math.random() < K.house * sev * cut) { hit(o); r.houses++; } }
+        else if ((o.type === 'turbine' || o.type === 'solar') && okSvc(o)) { if (Math.random() < K.power * sev * cut) { hit(o); r.plants++; } }
+      });
+      // เรือสินค้าเข้าท่าไม่ได้ 1 วัน (เรือที่จอดอยู่รอนานขึ้น)
+      const ps = S.port;
+      if (ps) {
+        if (ps.ship && !ps.ship.done) ps.ship.until += D.DAY_LEN;
+        else if (ps.next) ps.next = Math.max(ps.next, T().clock + D.DAY_LEN);
+      }
+    } else if (k === 'locust') {
+      const cut = G.services('agrilab').length ? K.cut : 1;
+      S.objects.forEach((o) => {
+        if (o.type === 'field' && o.crop) { if (Math.random() < K.field * sev * cut) { o.crop = null; o.at = 0; r.fields++; } }
+      });
+      plotP = K.field * sev * cut;
+    }
+    // ภัยแล้ง ฝุ่น: มีผลระหว่างวันที่เกิด (G.disYield G.disWater G.disSick)
+    d.act = { k, day, until: day + K.days - 1, sev };
+    if (plotP) d.act.plotP = plotP;
+    d.last = k;
+    r.cost = S.objects.reduce((a, o) => a + (o.dmg && o.dmg.day === day ? o.dmg.cost : 0), 0);
+    d.hist.push({ k, day, houses: r.houses, svc: r.svc + r.plants, crops: r.fields + r.plots, prep: d.prep ? 1 : 0, ins: ins ? 1 : 0 });
+    if (d.hist.length > 12) d.hist.splice(0, d.hist.length - 12);
+    d.prep = false;
+    d.warned = false;
+    G.powerReset();
+    assignJobs();
+    emit('disaster', r);
+    return r;
+  }
+  G.disStrikeNow = (k) => strike(k || disS().kind || 'storm'); // ใช้ทดสอบ
+  // แปลงของชาวนาที่ปลูกเช้านี้ (หลัง E.startDay) เสียหายจากน้ำท่วม/ตั๊กแตน · ครั้งเดียวต่อภัย
+  function disPlots() {
+    const a = G.disNow();
+    if (!a || !a.plotP || a.plotsDone) return 0;
+    a.plotsDone = 1;
+    const z = a.k === 'flood' ? G.floodZone() : null;
+    let n = 0;
+    S.objects.forEach((o) => {
+      if (o.type !== 'plot' || !o.crop || (z && !inZone(o, z))) return;
+      if (Math.random() < a.plotP) { o.crop = null; o.lost = a.day; n++; }
+    });
+    const h = disS().hist[disS().hist.length - 1];
+    if (h && h.day === a.day) h.crops += n;
+    if (n) emit('displots', { k: a.k, n });
+    return n;
+  }
+  G.disPlots = disPlots;
+  // ทุกเช้า (econStart ก่อนดูว่าใครป่วย): ทรุดโทรม · ชาวบ้านซ่อมบ้านเอง · เตือนภัย · ภัยมาถึง
+  function disasterMorning() {
+    if (!G.disOn()) return;
+    const d = disS(), day = T().day;
+    if (d.day === day) return;
+    d.day = day;
+    // ทรุดโทรม (ครั้งแรกสุ่มความเก่าของอาคารเดิม ไม่ให้พังพร้อมกันหมด · อาคารที่สร้างทีหลังเริ่มที่ 0)
+    S.objects.forEach((o) => {
+      if (!D.services[o.type] || building(o)) return;
+      if (o.wear === undefined) o.wear = d.wearInit ? 0 : Math.floor(Math.random() * DZ.wear.start);
+      else o.wear = Math.min(DZ.wear.max, o.wear + DZ.wear.perDay);
+    });
+    d.wearInit = 1;
+    // บ้านที่ไม่ได้ซ่อม ชาวบ้านซ่อมเองเสร็จ
+    let self = 0;
+    S.objects.forEach((o) => { if (o.dmg && G.isHome(o) && day - o.dmg.day >= DZ.selfFix) { delete o.dmg; self++; } });
+    if (self) emit('selffix', { n: self });
+    // ภัยที่จบแล้ว
+    if (d.act && day > d.act.until) { const k = d.act.k; d.act = null; emit('disend', { k }); }
+    if (!d.next) { d.next = day + DZ.first; d.kind = pickKind(d.last); }
+    if (day >= d.next) {
+      strike(d.kind || pickKind(d.last));
+      d.next = day + gapDays();
+      d.kind = pickKind(d.last);
+      return;
+    }
+    if (!d.warned && day >= d.next - G.disWarnDays()) {
+      d.warned = true;
+      emit('diswarn', { k: d.kind, left: d.next - day, cost: G.disPrepCost(d.kind) });
+    }
+  }
+  G.disasterMorning = disasterMorning;
+
   function gdpXp(v, g) {
     if (!(v > 0)) return 0;
     const mult = Math.max(GD.minMult, Math.min(GD.maxMult, 1 + GD.growthK * g));
@@ -2514,7 +2779,7 @@
     const t = T();
     const count = (type) => S.objects.filter((o) => o.type === type).length;
     const fishers = G.residents().filter((c) => c.job === 'fishery' && c.work && !G.isSick(c)).map((c) => ({ cid: c.id, at: c.work })); // (0.25)
-    const er = E.endDay(S, D, { coop: G.has('coop'), upkeep: { priceboard: count('priceboard'), coop: count('coop') }, fishers });
+    const er = E.endDay(S, D, { coop: G.has('coop'), upkeep: { priceboard: count('priceboard'), coop: count('coop') }, fishers, yieldMult: G.disYield() }); // (0.28) ภัยแล้ง
     if (er.harvest.length) emit('farmharvest', er.harvest);
     er.tour = G.tourism(); // (0.27) นักท่องเที่ยวจ่ายค่าเที่ยว เงินเข้าเมืองทันที
     if (er.tour) S.coins += er.tour;
@@ -2530,6 +2795,8 @@
     const tax = protest ? 0 : G.taxFrom(gdp.v, gdp.mine); // (0.19) ภาษี = สัดส่วนของ GDP (เดิมต่อหัวคนทำงาน)
     const svc = G.serviceUpkeep();
     if (svc) S.coins = Math.max(0, S.coins - svc); // ค่าดูแลอาคารบริการของรัฐ + อสม.
+    const ins = G.disOn() && disS().ins ? G.insPremium() : 0; // (0.28) เบี้ยประกันภัยเมือง
+    if (ins) { S.coins = Math.max(0, S.coins - ins); disS().spent = (disS().spent || 0) + ins; }
     t.taxDue = (t.taxDue || 0) + tax; // ภาษีรออยู่ที่ศาลาว่าการ ให้ผู้เล่นแตะเก็บ
     const events = [];
 
@@ -2575,7 +2842,7 @@
       }
     }
     if (t.H >= TC.upgradeAt && Math.random() < 0.6) {
-      const cand = S.objects.filter((o) => o.type === 'house' && !o.b && !o.abandoned && o.lvl < 3);
+      const cand = S.objects.filter((o) => o.type === 'house' && !o.b && !o.abandoned && !o.dmg && o.lvl < 3);
       if (cand.length) {
         const h = pick(cand);
         h.lvl++;
@@ -2624,7 +2891,7 @@
     const cd = G.buildCondo(G.waitingHome().length + (nospace ? 2 : 0));
     if (cd) events.push({ k: 'condo', text: `นักลงทุนเห็นว่าที่อยู่ไม่พอ เลยมาสร้างคอนโดในโซนที่อยู่อาศัย อยู่ได้ ${CD.cap} คน`, o: cd.id });
 
-    t.report = { day: t.day, sold: t.sold, demand: t.buys.length, tax, workers, sick: js.sick, svc, H: t.H, protest, events, f, econ: er, gdp, tour: er.tour || 0 };
+    t.report = { day: t.day, sold: t.sold, demand: t.buys.length, tax, workers, sick: js.sick, svc, H: t.H, protest, events, f, econ: er, gdp, tour: er.tour || 0, ins };
     if (G.clothOn()) t.report.cloth = { sold: t.clothSold || 0, want: (t.cbuys || []).length, stock: G.clothStock() };
     t.day++;
     t.time = 0;

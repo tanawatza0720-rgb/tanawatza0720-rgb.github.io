@@ -520,6 +520,7 @@
     hall: 'officer', coop: 'officer', market: 'vendor', shop: 'shop', mill: 'worker', textile: 'worker', waterplant: 'worker',
     gasplant: 'power', hydro: 'power', trashbank: 'sanit', recycle: 'sanit', fishery: 'fisher', port: 'dock', office: 'office',
     mall: 'mall', stadium: 'sport', amusement: 'fun', university: 'teacher', airport: 'pilot', citytower: 'guide', // (0.27)
+    weather: 'officer', reservoir: 'worker', agrilab: 'officer', // (0.28) รับมือภัย
   };
   // ชุดของคนนี้ (null = ชุดลำลองเดิม) · โรงพยาบาลมีทั้งหมอและพยาบาล สลับตามคน
   R.lookOf = function (c) {
