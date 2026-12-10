@@ -296,6 +296,8 @@
     const e = R.sprite('hall', [-110, -170, 150, 110], hallArt);
     const a = iso(o.x, o.y);
     R.blit(ctx, e, a[0], a[1]);
+    // (0.30.1) ภาพ 3D ศาลาว่าการแบบไทยจาก Tripo: นาฬิกาวาดอยู่ในภาพแล้ว เหลือธงโบกบนเสายอดหอ (เสาสูงถึง 116px ที่ x 1.011 y 0.992)
+    if (e.asset) { flagWave(ctx, P(o.x + 1.011, o.y + 0.992, 98.5), t); return; }
     const { x0, y0, x1, y1, wallH, rh } = HALL;
     const cx = o.x + (x0 + x1) / 2, cy = o.y + (y0 + y1) / 2, s = 0.22, tt = wallH + rh + 18;
     const clk = P(cx, cy + s, tt - 11);
@@ -304,13 +306,16 @@
     ctx.strokeStyle = '#3d2a18'; ctx.lineCap = 'round';
     ctx.lineWidth = 1.6; line(ctx, clk, [clk[0] + Math.cos(ah) * 3.4, clk[1] + Math.sin(ah) * 3.4]);
     ctx.lineWidth = 1; line(ctx, clk, [clk[0] + Math.cos(am) * 5, clk[1] + Math.sin(am) * 5]);
-    const tap = P(cx, cy, tt + 17);
+    flagWave(ctx, P(cx, cy, tt + 17), t);
+  };
+  // ธงเหลืองโบกบนยอดเสา (tap = จุดอ้างอิงใต้ธง 18px)
+  function flagWave(ctx, tap, t) {
     ctx.beginPath();
     ctx.moveTo(tap[0], tap[1] - 18);
     for (let i = 0; i <= 6; i++) ctx.lineTo(tap[0] + i * 2.5, tap[1] - 18 + Math.sin(t * 5 - i * 0.8) * 1.4);
     for (let i = 6; i >= 0; i--) ctx.lineTo(tap[0] + i * 2.5, tap[1] - 11 + Math.sin(t * 5 - i * 0.8) * 1.4);
     ctx.closePath(); ctx.fillStyle = '#ffd23f'; ctx.fill();
-  };
+  }
   R.boundsFor.hall = (o) => {
     const l = P(o.x, o.y + 2)[0], r = P(o.x + 2, o.y)[0];
     const top = P(o.x + 1, o.y + 1, 48 + 32 + 18 + 40)[1];
