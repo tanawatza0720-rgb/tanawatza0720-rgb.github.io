@@ -213,6 +213,10 @@
         box(ctx, p.gx, p.gy, h, 0.3, 0.5, 30, 36, '#f6f4ee', '#dcd8cc', '#c94a3c');
         const q = P(p.gx + h[0] * 0.21 + 0.02, p.gy + h[1] * 0.21 + 0.02, 24);
         ctx.fillStyle = '#4a6f96'; ctx.fillRect(q[0] - 6, q[1] - 2, 12, 3);
+        // (0.29) หน้าต่างกลมข้างห้องบังคับเรือ · ห่วงชูชีพ · เสาเรดาร์หมุน
+        for (let k = 0; k < 3; k++) { const w2 = P(p.gx + n[0] * 0.31 + h[0] * (k - 1) * 0.12, p.gy + n[1] * 0.31 + h[1] * (k - 1) * 0.12, 19); circle(ctx, w2[0], w2[1], 1.7, '#3d5f84'); circle(ctx, w2[0] - 0.5, w2[1] - 0.5, 0.6, '#cfe6ff'); }
+        { const lr = P(p.gx + n[0] * 0.31 + h[0] * 0.17, p.gy + n[1] * 0.31 + h[1] * 0.17, 25); circle(ctx, lr[0], lr[1], 2.6, '#f06a2a'); circle(ctx, lr[0], lr[1], 1.2, '#f6f4ee'); }
+        { const m0 = P(p.gx + h[0] * 0.08, p.gy + h[1] * 0.08, 36), m1 = P(p.gx + h[0] * 0.08, p.gy + h[1] * 0.08, 44); ctx.strokeStyle = '#6b7078'; ctx.lineWidth = 1.2; line(ctx, m0, m1); const ra = t * 2.2 + s.id; ctx.lineWidth = 1.6; line(ctx, [m1[0] - Math.cos(ra) * 4, m1[1] - Math.sin(ra) * 1.2], [m1[0] + Math.cos(ra) * 4, m1[1] + Math.sin(ra) * 1.2]); }
         const ch = P(p.gx - h[0] * 0.05, p.gy - h[1] * 0.05, 36), ch2 = P(p.gx - h[0] * 0.05, p.gy - h[1] * 0.05, 46);
         ctx.strokeStyle = '#3a3a44'; ctx.lineWidth = 5; line(ctx, ch, ch2);
         if (s.moving || s.docked) {

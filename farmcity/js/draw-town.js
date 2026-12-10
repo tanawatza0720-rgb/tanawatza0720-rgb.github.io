@@ -574,7 +574,13 @@
     ctx.fillStyle = (O && O.pants) || '#5b4636';
     rrect(ctx, px - 4 * s, by - 7 * s + step * 1.3 * s, 3 * s, 7 * s, 1.4 * s); ctx.fill();
     rrect(ctx, px + 1 * s, by - 7 * s - step * 1.3 * s, 3 * s, 7 * s, 1.4 * s); ctx.fill();
+    // (0.29) รองเท้า · แสงเงาบนเสื้อ · คอเสื้อ
+    ell(ctx, px - 2.4 * s, by + step * 1.3 * s - 0.2 * s, 2.1 * s, 1.1 * s, 0, '#3b2a20');
+    ell(ctx, px + 2.6 * s, by - step * 1.3 * s - 0.2 * s, 2.1 * s, 1.1 * s, 0, '#3b2a20');
     rrect(ctx, px - 5.5 * s, by - 17 * s, 11 * s, 11.5 * s, 4.5 * s); ctx.fillStyle = (O && O.shirt) || v.shirt; ctx.fill();
+    rrect(ctx, px + 1.6 * s, by - 16.4 * s, 3.4 * s, 10.3 * s, 3 * s); ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fill();
+    rrect(ctx, px - 4.9 * s, by - 16.2 * s, 2.1 * s, 7.5 * s, 1.6 * s); ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fill();
+    ell(ctx, px, by - 16.7 * s, 2.6 * s, 1.1 * s, 0, 'rgba(255,255,255,.32)');
     if (O) {
       if (O.coat) { // เสื้อกาวน์เปิดหน้า เห็นเสื้อฟ้าข้างใน + หูฟังคล้องคอ
         ctx.fillStyle = '#9cc4ea'; ctx.fillRect(px - 1.3 * s, by - 16.5 * s, 2.6 * s, 9 * s);
@@ -627,11 +633,14 @@
     if (f.style === 'bun') circle(ctx, hx, hy - 8.5 * s, 3.3 * s, f.hair);
     circle(ctx, hx, hy, 7 * s, f.skin);
     ctx.beginPath(); ctx.arc(hx, hy - 0.3, 7.4 * s, Math.PI * 1.04, Math.PI * 1.96); ctx.closePath(); ctx.fillStyle = f.hair; ctx.fill();
+    ell(ctx, hx - 2.6 * s, hy - 5.2 * s, 2.4 * s, 0.9 * s, -0.35, 'rgba(255,255,255,.22)'); // (0.29) ผมเงา
     if (f.style === 'spiky') for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(hx + k * 3.5 * s - 2.5 * s, hy - 5 * s); ctx.lineTo(hx + k * 3.5 * s, hy - 9.5 * s); ctx.lineTo(hx + k * 3.5 * s + 2.5 * s, hy - 5 * s); ctx.fill(); }
     if (f.clip) circle(ctx, hx + 5 * s, hy - 4 * s, 1.6 * s, f.clip);
     const ex = (v.dir || 0) * 0.8;
     circle(ctx, hx - 2.4 * s + ex, hy + 0.9 * s, 1 * s, '#3a2a20');
     circle(ctx, hx + 2.4 * s + ex, hy + 0.9 * s, 1 * s, '#3a2a20');
+    circle(ctx, hx - 2.1 * s + ex, hy + 0.5 * s, 0.36 * s, '#ffffff'); // (0.29) ประกายตา
+    circle(ctx, hx + 2.7 * s + ex, hy + 0.5 * s, 0.36 * s, '#ffffff');
     ell(ctx, hx - 4.2 * s + ex, hy + 3 * s, 1.5 * s, 0.9 * s, 0, 'rgba(255,110,110,.5)');
     ell(ctx, hx + 4.2 * s + ex, hy + 3 * s, 1.5 * s, 0.9 * s, 0, 'rgba(255,110,110,.5)');
     if (f.glasses) {
@@ -642,6 +651,9 @@
     if (v.state === 'protest' || v.mood === 'sad') {
       ctx.strokeStyle = '#7a3a2a'; ctx.lineWidth = 0.9;
       ctx.beginPath(); ctx.arc(hx + ex, hy + 5 * s, 1.8 * s, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+    } else { // (0.29) ยิ้มเล็ก ๆ
+      ctx.strokeStyle = '#8a4a3a'; ctx.lineWidth = 0.7;
+      ctx.beginPath(); ctx.arc(hx + ex, hy + 2.6 * s, 1.3 * s, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
     }
     if (O && O.hat) drawHat(ctx, O.hat, hx, hy, s);
     if (farmer) {

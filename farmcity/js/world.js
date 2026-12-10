@@ -339,6 +339,25 @@
       } else if (r > 0.83) {
         const p = P(x + 0.5, y + 0.5);
         stone(c, p[0], p[1], 0.55, true);
+      } else if (r > 0.8) { // (0.29) เห็ดเล็ก ๆ 2–3 ดอก
+        const p = P(x + 0.25 + hash(y + 2, x) * 0.5, y + 0.25 + hash(x + 9, y) * 0.5);
+        const n = 2 + Math.floor(hash(x + 4, y + 4) * 2), red = hash(y, x + 7) < 0.5;
+        for (let k = 0; k < n; k++) {
+          const mx = p[0] + (k - (n - 1) / 2) * 5.5, my = p[1] + (k % 2) * 2, s = 1 - k * 0.18;
+          c.fillStyle = '#f4ead2'; c.fillRect(mx - 0.9 * s, my - 3.6 * s, 1.8 * s, 3.6 * s);
+          c.beginPath(); c.ellipse(mx, my - 3.6 * s, 3.2 * s, 2.3 * s, 0, Math.PI, TAU); c.closePath();
+          c.fillStyle = red ? '#e0483c' : '#c98b4b'; c.fill();
+          if (red) { circle(c, mx - 1.1 * s, my - 4.6 * s, 0.55 * s, '#fff'); circle(c, mx + 1.2 * s, my - 4.1 * s, 0.45 * s, '#fff'); }
+        }
+      } else if (r > 0.74) { // (0.29) กอหญ้าโคลเวอร์ใบสามแฉก
+        const p = P(x + 0.2 + hash(x + 1, y + 8) * 0.6, y + 0.2 + hash(y + 3, x + 2) * 0.6);
+        for (let k = 0; k < 5; k++) {
+          const lx = p[0] + (hash(k, x + y) - 0.5) * 12, ly = p[1] + (hash(x + y, k) - 0.5) * 6;
+          for (let q = 0; q < 3; q++) { const a = (q / 3) * TAU - Math.PI / 2; circle(c, lx + Math.cos(a) * 1.3, ly + Math.sin(a) * 0.9, 1.25, q % 2 ? '#5fae2a' : '#6cbc33'); }
+        }
+      } else if (r < 0.06) { // (0.29) หินก้อนเล็ก 3 ก้อน
+        const p = P(x + 0.3 + hash(x, y + 1) * 0.4, y + 0.3 + hash(x + 1, y) * 0.4);
+        for (let k = 0; k < 3; k++) stone(c, p[0] + (k - 1) * 5, p[1] + (k % 2) * 2.4, 0.26 + hash(k, x) * 0.12, true);
       }
     });
     c.lineWidth = 1.3;
@@ -364,11 +383,19 @@
     const tiles = S.paths.slice();
     if (S.pier && S.pier.length) tiles.push(S.pier[0]);
     const set = new Set(tiles.map((p) => p[0] + ',' + p[1]));
-    const segs = new Path2D();
+    const segs = new Path2D(), ruts = new Path2D();
+    const plaza = (x, y) => FC.G.isPlaza && FC.G.isPlaza(x, y);
     tiles.forEach(([x, y]) => {
       const cx = x + 0.5, cy = y + 0.5;
-      if (set.has(x + 1 + ',' + y)) { segs.moveTo(cx, cy); segs.lineTo(cx + 1, cy); }
-      if (set.has(x + ',' + (y + 1))) { segs.moveTo(cx, cy); segs.lineTo(cx, cy + 1); }
+      if (set.has(x + 1 + ',' + y)) {
+        segs.moveTo(cx, cy); segs.lineTo(cx + 1, cy);
+        // (0.29) รอยล้อเกวียน/รถสองเส้นตามถนนดิน
+        if (!plaza(x, y) && !plaza(x + 1, y)) [-0.17, 0.17].forEach((d) => { ruts.moveTo(cx + 0.12, cy + d); ruts.lineTo(cx + 0.88, cy + d); });
+      }
+      if (set.has(x + ',' + (y + 1))) {
+        segs.moveTo(cx, cy); segs.lineTo(cx, cy + 1);
+        if (!plaza(x, y) && !plaza(x, y + 1)) [-0.17, 0.17].forEach((d) => { ruts.moveTo(cx + d, cy + 0.12); ruts.lineTo(cx + d, cy + 0.88); });
+      }
       segs.moveTo(cx - 0.001, cy); segs.lineTo(cx, cy);
     });
     const pa = new Path2D(), pb = new Path2D();
@@ -395,7 +422,7 @@
         }
       }
     });
-    return { segs, pa, pb, mortar, stonesP, hi, sh };
+    return { segs, ruts, pa, pb, mortar, stonesP, hi, sh };
   }
   W.drawRoads = function (ctx) {
     if (!roads) roads = buildRoads();
@@ -407,6 +434,10 @@
     ctx.strokeStyle = '#985029'; ctx.lineWidth = 0.86; ctx.stroke(roads.segs);
     ctx.strokeStyle = '#c56d3b'; ctx.lineWidth = 0.75; ctx.stroke(roads.segs);
     ctx.strokeStyle = 'rgba(222,146,95,.55)'; ctx.lineWidth = 0.36; ctx.stroke(roads.segs);
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = 'rgba(120,52,20,.32)'; ctx.lineWidth = 0.075; ctx.stroke(roads.ruts);
+    ctx.save(); ctx.translate(0.025, 0.025); ctx.strokeStyle = 'rgba(240,170,120,.35)'; ctx.lineWidth = 0.03; ctx.stroke(roads.ruts); ctx.restore();
+    ctx.lineCap = 'round';
     ctx.fillStyle = '#9d9583'; ctx.fill(roads.mortar);
     ctx.fillStyle = 'rgba(70,60,45,.35)'; ctx.fill(roads.sh);
     const cols = ['#ddd8cc', '#cfc8b9', '#e8e3d9'];
