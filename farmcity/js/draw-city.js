@@ -352,7 +352,7 @@
   // ---------------------------------------------------------
   // (0.31) อาคารราชการจาก Tripo: ชื่อหน่วยงานเขียนบนป้ายหน้าอาคาร (studio govSign) แทนผนัง
   //  2×2 ป้ายกว้าง x 0.12–0.84 ที่ z 1.88 สูง 6–15px · 1×1 ป้าย x −0.38–0.02 ที่ z 0.40 สูง 4–11px (จุดกลางช่อง = 0)
-  const GOV3 = new Set(['watertower', 'waterplant', 'policebox', 'police', 'trashbank', 'recycle', 'college', 'university', 'pump', 'weather', 'reservoir', 'agrilab', 'gasplant', 'hydro']); // clinic hospital: เพิ่มเมื่อมีโมเดลจาก Tripo (0.31.1)
+  const GOV3 = new Set(['watertower', 'waterplant', 'policebox', 'police', 'trashbank', 'recycle', 'college', 'university', 'pump', 'weather', 'reservoir', 'agrilab', 'gasplant', 'hydro', 'clinic', 'hospital']); // (0.31.1) เพิ่ม clinic hospital
   R.govSignAt = function (type, e, sign) {
     if (!sign) return null;
     if (!e || !e.asset || !GOV3.has(type)) return sign;
