@@ -170,11 +170,12 @@
     const a = iso(o.x, o.y);
     R.blit(ctx, e, a[0], a[1]);
     // ป้ายชื่อเหนือประตู (เขียนเอียงตามผนังด้าน +y)
-    const sg = P(o.x + 0.86, o.y + COOP.y1 + 0.035, 38.5);
+    // (0.32) ภาพ 3D จาก Tripo: ป้ายตั้งหน้าอาคาร (แบบอาคารราชการ)
+    const sg = e.asset ? P(o.x + 0.48, o.y + 1.893, 10.5) : P(o.x + 0.86, o.y + COOP.y1 + 0.035, 38.5);
     ctx.save();
     ctx.translate(sg[0], sg[1]);
     ctx.transform(1, 0.5, 0, 1, 0, 0);
-    text(ctx, 'สหกรณ์', 0, 0, '600 7.5px Mitr, sans-serif', '#2f7a49', 28);
+    text(ctx, 'สหกรณ์', 0, 0, `600 ${e.asset ? 5.6 : 7.5}px Mitr, sans-serif`, '#2f7a49', e.asset ? 31 : 28);
     ctx.restore();
   };
   R.boundsFor.coop = (o) => {

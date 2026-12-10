@@ -352,9 +352,12 @@
   // ---------------------------------------------------------
   // (0.31) อาคารราชการจาก Tripo: ชื่อหน่วยงานเขียนบนป้ายหน้าอาคาร (studio govSign) แทนผนัง
   //  2×2 ป้ายกว้าง x 0.12–0.84 ที่ z 1.88 สูง 6–15px · 1×1 ป้าย x −0.38–0.02 ที่ z 0.40 สูง 4–11px (จุดกลางช่อง = 0)
-  const GOV3 = new Set(['watertower', 'waterplant', 'policebox', 'police', 'trashbank', 'recycle', 'college', 'university', 'pump', 'weather', 'reservoir', 'agrilab', 'gasplant', 'hydro', 'clinic', 'hospital']); // (0.31.1) เพิ่ม clinic hospital
+  const GOV3 = new Set(['watertower', 'waterplant', 'policebox', 'police', 'trashbank', 'recycle', 'college', 'university', 'pump', 'weather', 'reservoir', 'agrilab', 'gasplant', 'hydro', 'clinic', 'hospital', 'mall', 'stadium', 'amusement', 'airport']); // (0.31.1) clinic hospital · (0.32) ห้าง สนามกีฬา สวนสนุก สนามบิน
+  // (0.32) ของที่ผู้เล่นสร้างเองที่เป็นโมเดลจาก Tripo: ย้ายป้ายไปตามรูปใหม่ (ใช้ตอนโหลดภาพ 3D ได้เท่านั้น)
+  const SIGN3 = { temple: [1.42, 1.955, 4.6, 'วัด', 6.4, '#a8322a', 16] };
   R.govSignAt = function (type, e, sign) {
     if (!sign) return null;
+    if (e && e.asset && SIGN3[type]) return SIGN3[type];
     if (!e || !e.asset || !GOV3.has(type)) return sign;
     const n = FC.G.size(type), [, , , str, size, col] = sign;
     return n === 1 ? [0.32, 0.913, 7.5, str, Math.min(size, 5.2), col, 17] : [0.48, 1.893, 10.5, str, Math.min(size, 5.6), col, 31];

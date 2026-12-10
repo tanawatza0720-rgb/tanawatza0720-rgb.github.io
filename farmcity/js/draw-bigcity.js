@@ -155,6 +155,44 @@
     },
   };
 
+  // (0.32) ตำแหน่งไฟสำหรับโมเดลจาก Tripo (ใช้เมื่อโหลดภาพ 3D ได้) · วัดจากจุดยอดของโมเดลด้วย tools/probe (คู่มือหัวข้อ 9 "(0.32)")
+  const LIGHTS3 = {
+    mall: (o, t, put) => {
+      const s = P(o.x + 0.48, o.y + 1.89, 12); put('white', s[0], s[1], 26, 0.55);
+      const d = P(o.x + 0.7, o.y + 1.62, 10); put('warm', d[0], d[1], 34, 0.65);
+      const g = P(o.x + 0.86, o.y + 0.78, 84); put('white', g[0], g[1], 22, 0.35);
+    },
+    stadium: (o, t, put) => {
+      [[0.31, 0.29], [0.31, 1.49], [1.73, 0.25], [1.73, 1.5]].forEach(([x, y]) => { const q = P(o.x + x, o.y + y, 49); put('white', q[0], q[1], 22, 0.85); });
+      const f = P(o.x + 1, o.y + 0.9, 6); put('white', f[0], f[1], 44, 0.4);
+    },
+    amusement: (o, t, put) => {
+      // ไฟรอบชิงช้าสวรรค์ (วงล้อตั้งตามแนวแกน x ศูนย์กลาง x 0.635 ลึก 0.42 สูง 41 รัศมี 0.36)
+      for (let k = 0; k < 10; k++) {
+        const th = (k / 10) * TAU, q = P(o.x + 0.635 + 0.36 * Math.cos(th), o.y + 0.42, 41 + 0.36 * 58.8 * Math.sin(th));
+        put(k % 2 ? 'warm' : 'red', q[0], q[1], 9, 0.5 + 0.5 * Math.sin(t * 4 - k));
+      }
+      const m = P(o.x + 1.35, o.y + 0.45, 24); put('warm', m[0], m[1], 28, 0.7);
+      const g = P(o.x + 0.48, o.y + 1.89, 12); put('white', g[0], g[1], 22, 0.55);
+    },
+    airport: (o, t, put) => {
+      const tw = P(o.x + 1.35, o.y + 0.87, 40); put('blue', tw[0], tw[1], 22, 0.7);
+      const tip = P(o.x + 1.31, o.y + 0.865, 50); put('red', tip[0], tip[1], 9, blink(t, o));
+      const g = P(o.x + 0.9, o.y + 1.62, 10); put('white', g[0], g[1], 40, 0.55);
+      for (let k = 0; k < 6; k++) { const q = P(o.x + 0.2 + k * 0.32, o.y + 0.1, 5); put(k % 2 ? 'blue' : 'white', q[0], q[1], 6, 0.6 + 0.4 * Math.sin(t * 5 - k)); }
+    },
+    citytower: (o, t, put) => {
+      const deck = P(o.x + 0.999, o.y + 0.971, 168); put('white', deck[0], deck[1], 34, 0.65);
+      const tip = P(o.x + 0.999, o.y + 0.971, 236); put('red', tip[0], tip[1], 10, blink(t, o, 2.4));
+      const b = P(o.x + 1.0, o.y + 1.42, 12); put('blue', b[0], b[1], 40, 0.5);
+      [60, 95, 130].forEach((h, k) => { const q = P(o.x + 0.999, o.y + 1.2, h); put('warm', q[0], q[1], 12, 0.35 + 0.2 * Math.sin(t * 2 + k)); });
+    },
+  };
+  Object.keys(LIGHTS3).forEach((k) => {
+    const old = R.bigLights[k];
+    R.bigLights[k] = (o, t, put) => (R.asset(k) ? LIGHTS3[k] : old)(o, t, put);
+  });
+
   // ---------------------------------------------------------
   //  เครื่องบิน (0.27): สนามบินมีเที่ยวบินขึ้นและลงสลับกันทุก D.bigcity.planeEvery วินาที (นาฬิกาเมือง)
   //    ขาออก: วิ่งบนทางวิ่ง (ด้านหลังของสนามบิน ไปทาง +x) แล้วไต่ระดับบินออกไป

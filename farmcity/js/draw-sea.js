@@ -340,11 +340,12 @@
     const e = R.sprite('fishery', [-110, -110, 150, 110], fisheryArt);
     const a = iso(o.x, o.y);
     R.blit(ctx, e, a[0], a[1]);
-    const sg = P(o.x + 0.62, o.y + 1.02, 25);
+    // (0.32) ภาพ 3D จาก Tripo: ป้ายตั้งหน้าท่า (แบบอาคารราชการ)
+    const sg = e.asset ? P(o.x + 0.48, o.y + 1.893, 10.5) : P(o.x + 0.62, o.y + 1.02, 25);
     ctx.save();
     ctx.translate(sg[0], sg[1]);
     ctx.transform(1, 0.5, 0, 1, 0, 0);
-    text(ctx, 'แพปลา', 0, 0, '600 7.5px Mitr, sans-serif', '#2d5f95', 30);
+    text(ctx, 'แพปลา', 0, 0, `600 ${e.asset ? 5.6 : 7.5}px Mitr, sans-serif`, '#2d5f95', e.asset ? 31 : 30);
     ctx.restore();
   };
   R.boundsFor.fishery = (o) => {

@@ -344,15 +344,13 @@
   // ของในลัง (วาดสด ใช้คู่กับภาพตลาด 3D)
   function drawMarketGoods(ctx, o, stock) {
     const slots = crateSlots(stock);
-    const x0 = 0.08, y1 = 1.92, x1 = 1.92;
-    const crates = [];
-    for (let i = 0; i < 4; i++) crates.push([x0 + 0.33 + i * 0.38, y1 - 0.16, i]);
-    for (let j = 0; j < 2; j++) crates.push([x1 - 0.16, y1 - 0.62 - j * 0.4, 4 + j]);
+    // (0.32) วางบนแผงของตลาดแบบใหม่ (โมเดลจาก Tripo: แผง 4 กลุ่ม สูงราว 18 พิกเซล) แถวหน้า 4 ช่อง + ด้านขวา 2 ช่อง
+    const crates = [[0.4, 1.68, 0], [0.74, 1.68, 1], [1.26, 1.68, 2], [1.6, 1.68, 3], [1.68, 1.2, 4], [1.68, 0.62, 5]];
     crates.sort((a, b) => a[0] + a[1] - (b[0] + b[1]));
     crates.forEach(([gx, gy, slot]) => {
       const fill = slots[slot];
       if (!fill) return;
-      const tp = P(o.x + gx, o.y + gy, 14);
+      const tp = P(o.x + gx, o.y + gy, 18);
       const n = fill[1];
       for (let k = 0; k < n; k++) {
         ctx.save(); ctx.translate(tp[0] - 8 + (k - (n - 1) / 2) * 4, tp[1] - 13 - (k % 2) * 2); R.drawIcon(ctx, fill[0], 16); ctx.restore();
@@ -423,8 +421,11 @@
       R.blit(ctx, a3, a[0], a[1]);
       drawMarketGoods(ctx, o, stock);
       R.blit(ctx, top3, a[0], a[1]);
-      const sg = P(o.x + 1.92, o.y + 1, 57);
-      text(ctx, 'ตลาด', sg[0], sg[1], '600 9px Mitr, sans-serif', '#c4453b', 34);
+      // (0.32) ป้ายขาวหน้าจั่ว (โมเดลจาก Tripo) เขียนเอียงตามผนังด้าน +y
+      const sg = P(o.x + 1.0, o.y + 1.845, 53.5);
+      ctx.save(); ctx.translate(sg[0], sg[1]); ctx.transform(1, 0.5, 0, 1, 0, 0);
+      text(ctx, 'ตลาด', 0, 0, '600 7px Mitr, sans-serif', '#c4453b', 30);
+      ctx.restore();
     } else {
       const e = R.sprite('market|' + sig, [-110, -110, 150, 110], (c) => marketArt(c, Object.keys(stock), stock));
       R.blit(ctx, e, a[0], a[1]);
