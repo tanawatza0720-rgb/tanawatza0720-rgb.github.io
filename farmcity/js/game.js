@@ -24,7 +24,7 @@
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2, office: 2 };
+  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2, office: 2, mall: 2, stadium: 2, amusement: 2, university: 2, airport: 2, citytower: 2 };
   G.size = (type) => SIZES[type] || 1;
   G.isPath = (x, y) => pathSet.has(x + ',' + y);
   G.inMap = (x, y) => x >= 0 && y >= 0 && x < D.MAP_W && y < D.MAP_H;
@@ -74,6 +74,7 @@
       coins: D.start.coins,
       xp: 0,
       level: 1,
+      xp27: 1, // (0.27) เมืองใหม่ไม่ต้องตัด XP
       items: Object.assign({}, D.start.items),
       barnCap: D.barn.startCap,
       barnUps: 0,
@@ -357,6 +358,7 @@
       G.paintZone('farm', D.layout.farmZone.filter(([x, y]) => G.objAt(x, y) ? G.objAt(x, y).type !== 'plot' : true));
     }
     G.grantFarmland();
+    if (!(FC.V && FC.V.on)) xpCarry();
     clothInit();
     if (!S.town.buys.length && S.town.time === 0) scheduleBuys();
     econStart();
@@ -364,6 +366,16 @@
     dirty = true;
     if (S.migrated) { delete S.migrated; G.save(); }
   };
+
+  // (0.27) เลเวลต่อถึง 20: เซฟที่ตันเลเวล 12 สะสม XP ไว้เกิน ให้เก็บได้เกือบถึงเลเวล 13 (ไม่กระโดดข้ามหลายเลเวล) · ทำครั้งเดียวต่อเซฟ
+  function xpCarry() {
+    if (S.xp27) return;
+    S.xp27 = 1;
+    const cap = D.levelXp[13] - D.xpCarry;
+    if (S.level <= 12 && S.xp > cap) { S.xp = Math.max(D.levelXp[S.level], cap); S.level = Math.min(S.level, 12); }
+    dirty = true;
+  }
+  G.xpCarry = xpCarry; // ใช้ทดสอบ
 
   G.reset = function () {
     if ((FC.V && FC.V.on) || G.isStale()) return; // (0.24) ระหว่างดูเมืองเพื่อน · (0.25.1) หน้าเก่าที่ถูกหน้าใหม่แทนแล้ว
@@ -1138,7 +1150,7 @@
       const newShop = D.shop.filter((s) => s.level === S.level);
       const newZones = Object.keys(D.zones).filter((k) => D.zones[k].level === S.level);
       const newAnimals = (D.animalIds || []).filter((a) => D.animals[a].level === S.level && D.animals[a].level > D.zones.live.level);
-      emit('levelup', { level: S.level, crops: newCrops, shop: newShop, zones: newZones, animals: newAnimals, condo: S.level === D.condo.level, office: S.level === D.office.level });
+      emit('levelup', { level: S.level, crops: newCrops, shop: newShop, zones: newZones, animals: newAnimals, condo: S.level === D.condo.level, office: S.level === D.office.level, bigship: S.level === D.port.big.level, bigoffice: S.level === D.office.bigLevel });
       if (S.level >= D.farm.unlockLevel) G.grantFarmland();
     }
   };
@@ -1269,7 +1281,15 @@
   const building = (o) => !!o.b && o.b > T().clock;
   // (0.15) ตำแหน่งงานของที่นี่: อาคารตาม D.jobs · ตึกแถวที่เปิดร้านอยู่ = งานขายของ (D.jobs.shop)
   G.shopOpen = (o) => !!o && o.type === 'house' && !!o.shop && !o.abandoned && (!building(o) || !!o.open);
-  G.jobOf = (o) => (o.type === 'house' ? (G.shopOpen(o) ? D.jobs.shop : null) : D.jobs[o.type] || null);
+  // (0.27) เลเวล 16 ขึ้นไป อาคารสำนักงานต่อเติมสูงขึ้น จ้างได้มากขึ้น
+  let bigOffice = null;
+  G.officeSlots = () => (S.level >= D.office.bigLevel ? D.office.bigSlots : D.jobs.office.slots);
+  G.officeBig = () => S.level >= D.office.bigLevel;
+  G.jobOf = (o) => {
+    if (o.type === 'house') return G.shopOpen(o) ? D.jobs.shop : null;
+    if (o.type === 'office' && G.officeBig()) return bigOffice || (bigOffice = Object.assign({}, D.jobs.office, { slots: D.office.bigSlots }));
+    return D.jobs[o.type] || null;
+  };
   G.jobKey = (o) => (o.type === 'house' ? 'shop' : o.type);
   G.workplaces = () => S.objects.filter((o) => G.jobOf(o) && (o.type === 'house' || !building(o)));
   G.workersAt = (o) => S.citizens.filter((c) => c.work === o.id);
@@ -2149,7 +2169,7 @@
   G.officeWanted = function () {
     if (!G.officeOn()) return false;
     const all = G.offices(true);
-    return !all.some(building) && !all.some((o) => G.workersAt(o).length < D.jobs.office.slots) && G.freeJobless() >= OF.minJobless;
+    return !all.some(building) && !all.some((o) => G.workersAt(o).length < G.officeSlots()) && G.freeJobless() >= OF.minJobless;
   };
   //   คืน { o } เมื่อสร้าง · { nospace } เมื่ออยากสร้างแต่ไม่มีที่ (บอกผู้เล่นไม่เกินทุก D.office.askEvery วัน) · null ถ้าไม่ต้องสร้าง
   G.buildOffice = function () {
@@ -2372,7 +2392,9 @@
     if (G.festivalToday()) target = Math.min(100, target + D.community.festivalBonus); // งานวัด ชาวเมืองมีความสุข
     const shopsBonus = G.shopsBonus(); // (0.15) มีร้านในตึกแถวใกล้บ้าน
     if (shopsBonus) target = Math.min(100, target + shopsBonus);
-    return Object.assign(v, { cpi: ec.cpi, target, shops: G.shopsScore(), shopsBonus });
+    const towerBonus = G.towerBonus(); // (0.27) หอคอยประจำเมือง ชาวเมืองภูมิใจ
+    if (towerBonus) target = Math.min(100, target + towerBonus);
+    return Object.assign(v, { cpi: ec.cpi, target, shops: G.shopsScore(), shopsBonus, towerBonus });
   };
   // เรื่องที่ชาวเมืองไม่พอใจที่สุด
   G.worstFactor = function (f) {
@@ -2423,7 +2445,29 @@
     const w = gdpWorkers();
     gdpAdd('svc', w.svc);
     gdpAdd('ind', w.power);
+    if (er.tour) gdpAdd('svc', er.tour); // (0.27) นักท่องเที่ยว
+    // (0.27) มหาวิทยาลัย: คนทำงานเก่งขึ้น GDP ทั้งเมือง +10%
+    const um = G.uniMult();
+    if (um > 1) { const g = gdpS(); GKEYS.forEach((k) => { g.cur[k] = (g.cur[k] || 0) * um; }); g.mine *= um; }
   }
+  // (0.27) เมืองใหญ่ เลเวล 12–20
+  const BC = D.bigcity;
+  // ทำงานได้เต็มที่เมื่อมีพนักงานครบ (ไม่มีพนักงานเลยได้ครึ่งเดียว)
+  function staffed(o) {
+    const j = G.jobOf(o);
+    if (!j || !j.slots) return 1;
+    return 0.5 + 0.5 * Math.min(1, G.workersAt(o).filter((c) => !G.isSick(c)).length / j.slots);
+  }
+  G.staffed = staffed;
+  G.uniMult = () => { const u = G.services('university')[0]; return u ? 1 + BC.uniBoost * staffed(u) : 1; };
+  // นักท่องเที่ยว (เหรียญต่อวัน): สวนสนุก + สนามบิน ยิ่งเมืองใหญ่ ยิ่งชาวเมืองมีความสุข ยิ่งมาเยอะ
+  G.tourism = function () {
+    const ps = ['amusement', 'airport'].map((k) => G.services(k)[0]).filter(Boolean);
+    if (!ps.length) return 0;
+    const H = Math.max(0, Math.min(100, T().H || 0));
+    return Math.round((H / 100) * (BC.tourBase + BC.tourPerPop * G.pop()) * ps.reduce((a, o) => a + staffed(o), 0));
+  };
+  G.towerBonus = () => (G.services('citytower').length ? BC.towerBonus : 0);
   function gdpXp(v, g) {
     if (!(v > 0)) return 0;
     const mult = Math.max(GD.minMult, Math.min(GD.maxMult, 1 + GD.growthK * g));
@@ -2472,6 +2516,8 @@
     const fishers = G.residents().filter((c) => c.job === 'fishery' && c.work && !G.isSick(c)).map((c) => ({ cid: c.id, at: c.work })); // (0.25)
     const er = E.endDay(S, D, { coop: G.has('coop'), upkeep: { priceboard: count('priceboard'), coop: count('coop') }, fishers });
     if (er.harvest.length) emit('farmharvest', er.harvest);
+    er.tour = G.tourism(); // (0.27) นักท่องเที่ยวจ่ายค่าเที่ยว เงินเข้าเมืองทันที
+    if (er.tour) S.coins += er.tour;
     gdpEndDay(er);
     const gdp = gdpClose();
     const f = G.factors();
@@ -2578,7 +2624,7 @@
     const cd = G.buildCondo(G.waitingHome().length + (nospace ? 2 : 0));
     if (cd) events.push({ k: 'condo', text: `นักลงทุนเห็นว่าที่อยู่ไม่พอ เลยมาสร้างคอนโดในโซนที่อยู่อาศัย อยู่ได้ ${CD.cap} คน`, o: cd.id });
 
-    t.report = { day: t.day, sold: t.sold, demand: t.buys.length, tax, workers, sick: js.sick, svc, H: t.H, protest, events, f, econ: er, gdp };
+    t.report = { day: t.day, sold: t.sold, demand: t.buys.length, tax, workers, sick: js.sick, svc, H: t.H, protest, events, f, econ: er, gdp, tour: er.tour || 0 };
     if (G.clothOn()) t.report.cloth = { sold: t.clothSold || 0, want: (t.cbuys || []).length, stock: G.clothStock() };
     t.day++;
     t.time = 0;
@@ -2639,15 +2685,16 @@
   function makeShip() {
     const ps = portS(), t = T();
     const crops = D.cropIds.filter((c) => G.unlocked(c));
-    const nLines = Math.min(crops.length, crops.length >= 4 && Math.random() < 0.55 ? 3 : 2);
+    const big = S.level >= PT.big.level; // (0.27) เรือลำใหญ่
+    const nLines = Math.min(crops.length, crops.length >= 4 && (big || Math.random() < 0.55) ? 3 : 2);
     const pool = crops.slice(), chosen = [];
     while (chosen.length < nLines && pool.length) {
-      const w = pool.map((c) => 1 + Math.sqrt(D.crops[c].price));
+      const w = pool.map((c) => (1 + Math.sqrt(D.crops[c].price)) * (c === 'coffee' ? 1.6 : 1)); // (0.27) เรือชอบกาแฟ
       let r = Math.random() * w.reduce((a, b) => a + b, 0), i = 0;
       while (r > w[i]) { r -= w[i]; i++; }
       chosen.push(pool.splice(Math.min(i, pool.length - 1), 1)[0]);
     }
-    const V = PT.value0 + PT.perLevel * S.level;
+    const V = (PT.value0 + PT.perLevel * S.level) * (big ? PT.big.value : 1);
     const cap = Math.max(PT.minQty, Math.round((S.barnCap || D.barn.startCap) * PT.barnShare));
     const want = chosen.map((id) => ({ id, qty: Math.max(PT.minQty, Math.min(cap, Math.round(V / chosen.length / D.crops[id].price))), got: 0 }));
     const value = want.reduce((a, w) => a + w.qty * G.exportPrice(w.id), 0);
@@ -2655,12 +2702,12 @@
     return {
       id: ps.n + 1, name: 'เรือ' + pick(PT.names), from: pick(PT.from),
       arrive: t.clock, until: t.clock + PT.stay * D.DAY_LEN,
-      want, paid: 0, bonus: Math.round(value * PT.bonus), xp: Math.max(5, Math.round(base * PT.xpPer)), done: false,
+      want, paid: 0, bonus: Math.round(value * PT.bonus * (big ? PT.big.bonus : 1)), xp: Math.max(5, Math.round(base * PT.xpPer)), done: false, big: big || undefined,
     };
   }
   function shipGone(sh, full) {
     const ps = portS(), t = T();
-    ps.gone = { at: t.clock, full: full ? 1 : sh.want.reduce((a, w) => a + w.got, 0) / Math.max(1, sh.want.reduce((a, w) => a + w.qty, 0)) };
+    ps.gone = { at: t.clock, full: full ? 1 : sh.want.reduce((a, w) => a + w.got, 0) / Math.max(1, sh.want.reduce((a, w) => a + w.qty, 0)), big: sh.big ? 1 : 0 };
     ps.ship = null;
     ps.next = t.clock + PT.gap * D.DAY_LEN;
   }

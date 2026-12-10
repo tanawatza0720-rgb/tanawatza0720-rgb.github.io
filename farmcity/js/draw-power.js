@@ -214,13 +214,16 @@
         // (0.26) อาคารสำนักงาน: ไฟห้องทำงานบางชั้นยังเปิด + ไฟแดงบนเสาอากาศ
         if (o.b) return;
         const lit = grid.on.has(o.id) || !on;
-        for (let f = 0; f < 7; f++) {
+        const nF = G.officeBig && G.officeBig() ? 11 : 7; // (0.27) ออฟฟิศต่อเติม
+        for (let f = 0; f < nF; f++) {
           if ((f + o.id) % 3 === 1) continue;
           const w = P(o.x + 0.95, o.y + 1.5, 32 + f * 15); put(white, w[0], w[1], 18, (lit ? 0.42 : 0.08) * lights);
           const v = P(o.x + 1.66, o.y + 0.85, 32 + f * 15); put(white, v[0], v[1], 14, (lit ? 0.32 : 0.06) * lights);
         }
-        const tip = P(o.x + 0.6, o.y + 0.58, 172); put(red, tip[0], tip[1], 9, (0.55 + 0.45 * Math.sin(t * 3 + o.id)) * lights);
+        const tip = P(o.x + 0.6, o.y + 0.58, nF > 7 ? 232 : 172); put(red, tip[0], tip[1], 9, (0.55 + 0.45 * Math.sin(t * 3 + o.id)) * lights);
         const c = P(o.x + 0.93, o.y + 1.75, 12); put(warm, c[0], c[1], 30, (lit ? 0.6 : 0.2) * lights);
+      } else if (R.bigLights && R.bigLights[o.type]) {
+        R.bigLights[o.type](o, t, (kind, x, y, r, a) => put({ warm, white, red, blue }[kind], x, y, r, a * lights)); // (0.27) draw-bigcity.js
       } else if (o.type === 'mill' || o.type === 'textile') {
         if (o.b) return;
         const c = P(o.x + 0.8, o.y + 1.6, 18);

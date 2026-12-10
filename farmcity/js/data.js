@@ -7,7 +7,7 @@ window.FC = window.FC || {};
 (function () {
   const D = {};
 
-  D.VERSION = '0.26.0';
+  D.VERSION = '0.27.0';
   D.SAVE_KEY = 'farmcity_save_v4';
   D.OLD_SAVE_KEY = 'farmcity_save_v3'; // เซฟจากเวอร์ชัน 0.4 (เกาะเล็ก) จะถูกย้ายมาเกาะใหม่ให้อัตโนมัติ
 
@@ -54,6 +54,7 @@ window.FC = window.FC || {};
     sugarcane: { name: 'อ้อย',       time: 300, price: 40, xp: 4, level: 7 },
     // (0.13) ฝ้าย: ไม่ใช่อาหาร ชาวเมืองไม่กิน ขายให้โรงทอผ้าไปทอเป็นเสื้อผ้า (ขายในโกดัง/ส่งคำสั่งซื้อได้ตามปกติ)
     cotton:    { name: 'ฝ้าย',       time: 240, price: 30, xp: 4, level: 8, food: false },
+    coffee:    { name: 'กาแฟ',       time: 360, price: 52, xp: 5, level: 13 }, // (0.27) ราคาดี เรือสินค้าชอบ ชาวเมืองซื้อไปชงดื่ม
   };
   D.cropIds = Object.keys(D.crops);
   D.foodIds = D.cropIds.filter((c) => D.crops[c].food !== false); // พืชที่ชาวเมืองซื้อกิน
@@ -81,7 +82,9 @@ window.FC = window.FC || {};
   D.YIELD = 2;
   D.FREE_CROP = 'wheat';
 
-  D.levelXp = [0, 0, 12, 35, 70, 120, 190, 280, 400, 550, 750, 1000, 1300];
+  // (0.27) ต่อถึงเลเวล 20: เลเวลหลังเลเวล 12 ใช้ XP เพิ่มทีละ 350 → 700 (บอทได้ราว 13 XP/วัน ≈ 21 ชั่วโมงจากเลเวล 12 ถึง 20) · แก้ต้องแก้ lvlxp ใน supabase/farmcity_saves.sql ด้วย
+  D.levelXp = [0, 0, 12, 35, 70, 120, 190, 280, 400, 550, 750, 1000, 1300, 1650, 2050, 2500, 3000, 3550, 4150, 4800, 5500];
+  D.xpCarry = 30; // (0.27) เซฟเก่าที่ตันเลเวล 12 แล้ว XP สะสมเกินไว้: เก็บได้ถึง (XP เลเวล 13 − ค่านี้) ไม่กระโดดข้ามหลายเลเวล
   D.MAX_LEVEL = D.levelXp.length - 1;
 
   // ---------- เมือง ----------
@@ -148,23 +151,27 @@ window.FC = window.FC || {};
     { id: 'park', cat: 'ชุมชน', name: 'สวนสาธารณะ', desc: 'ที่เดินเล่นพักผ่อนของบ้านในวงรอบ (+พักผ่อน +สวย) · ค่าดูแล 1/วัน · ต้องติดถนน', basePrice: 300, growth: 1.6, level: 5 },
     { id: 'temple', cat: 'ชุมชน', name: 'วัด', desc: 'ที่ทำบุญของชาวเมือง บ้านในวงรอบได้พักผ่อนจิตใจ (+พักผ่อน) · ทุก 7 วันมีงานวัด ชาวเมืองมีความสุขเพิ่ม · ต้องติดถนน', basePrice: 500, growth: 2, level: 5, max: 1 },
     { id: 'football', cat: 'ชุมชน', name: 'สนามฟุตบอล', desc: 'บ้านในวงรอบได้เตะบอลตอนเย็น (+พักผ่อน) · ค่าดูแล 1/วัน · ต้องติดถนน', basePrice: 350, growth: 1.6, level: 6 },
+    // (0.27) เมืองใหญ่ เลเวล 12–20 (D.bigcity)
+    { id: 'mall', cat: 'ชุมชน', name: 'ห้างสรรพสินค้า', desc: 'ที่เดินเล่นช้อปปิ้งของบ้านในวงรอบ (+พักผ่อน) · พนักงาน 8 คน · ต้องติดถนน', basePrice: 3000, growth: 1.6, level: 12 },
+    { id: 'stadium', cat: 'ชุมชน', name: 'สนามกีฬา', desc: 'แข่งกีฬาให้ชาวเมืองดู วงกว้างมาก (+พักผ่อน) · พนักงาน 6 คน · ค่าดูแล 3/วัน · ต้องติดถนน', basePrice: 4500, growth: 1.8, level: 15 },
+    { id: 'amusement', cat: 'ชุมชน', name: 'สวนสนุก', desc: 'ชาวเมืองทั้งเมืองได้มาเที่ยว (+พักผ่อน) นักท่องเที่ยวจ่ายค่าเข้าทุกวัน · พนักงาน 8 คน · ค่าดูแล 5/วัน · ต้องติดถนน', basePrice: 8000, growth: 1, level: 17, max: 1 },
+    { id: 'university', cat: 'บริการรัฐ', name: 'มหาวิทยาลัย', desc: 'คนทำงานทั้งเมืองเก่งขึ้น GDP ทั้งเมือง +10% · อาจารย์ 6 คน · ค่าดูแล 10/วัน · ต้องติดถนน', basePrice: 10000, growth: 1, level: 18, max: 1 },
+    { id: 'airport', cat: 'เมือง', name: 'สนามบิน', desc: 'เครื่องบินพานักท่องเที่ยวมาเที่ยว ได้เงินทุกวัน (มีสวนสนุกด้วยได้เพิ่มเป็นสองเท่า) · พนักงาน 8 คน · ค่าดูแล 8/วัน · ต้องติดถนน', basePrice: 15000, growth: 1, level: 19, max: 1 },
+    { id: 'citytower', cat: 'เมือง', name: 'หอคอยประจำเมือง', desc: 'แลนด์มาร์กของเมือง ชาวเมืองทั้งเมืองภูมิใจ ความสุข +5 · ไกด์ 4 คน · ต้องติดถนน · มีได้แห่งเดียว', basePrice: 25000, growth: 1, level: 20, max: 1 },
     { id: 'priceboard', cat: 'เมือง', name: 'กระดานราคากลาง', desc: 'บอกราคาและแผนการปลูกของทุกคน ชาวนาไม่แห่ปลูกตามกัน ราคานิ่งขึ้น · ค่าดูแล 2/วัน', basePrice: 120, growth: 2, level: 3, max: 1 },
     { id: 'bench',   cat: 'ตกแต่ง', name: 'ม้านั่ง',          desc: 'ที่พักผ่อนของชาวเมือง (+สวย)',          basePrice: 20, growth: 1.1,  level: 1 },
     { id: 'tree',    cat: 'ตกแต่ง', name: 'ต้นไม้ผล',         desc: 'ร่มรื่น มีผลไม้ (+สวย)',              basePrice: 25, growth: 1.1,  level: 1 },
     { id: 'hedge',   cat: 'ตกแต่ง', name: 'พุ่มไม้ตัดแต่ง',     desc: 'วางต่อกันเป็นแนวรั้วต้นไม้ (+สวย)',      basePrice: 12, growth: 1.05, level: 1 },
     { id: 'flowers', cat: 'ตกแต่ง', name: 'แปลงดอกไม้',      desc: 'สีสันสดใส (+สวยมาก)',               basePrice: 15, growth: 1.1,  level: 2 },
   ];
-  D.comingSoon = [
-    { name: 'เล้าไก่',     level: 4 },
-    { name: 'โรงขนมปัง',  level: 9 },
-  ];
+  D.comingSoon = []; // (0.27) ของเก่าในรายการนี้มีแล้ว/ยกเลิก · ของที่จะมา ดู UI.bigRoad()
 
   D.barn = { startCap: 50, step: 25, basePrice: 100, growth: 1.6 };
   // (0.19) xpBonus เดิม 1.5 · เงินคิดจากราคาตลาดตอนสั่ง (G.wholesale)
   // (0.23.1) ส่งแล้ว/ทิ้งแล้ว คนใหม่มาสั่งหลังสุ่ม 60–180 วินาที (เดิม 20 วินาทีตายตัว) กันปั๊มเงินจากคำสั่งซื้อ
   D.orders = { slots: 3, refillMin: 60, refillMax: 180, coinBonus: 1.5, xpBonus: 0.5 };
   D.treeRemoveCost = 10;
-  D.removeCost = { fishery: 0, port: 0, tree: 10, bush: 5, rock: 15, flowers: 0, bench: 0, hedge: 0, plot: 0, priceboard: 0, coop: 0, mill: 0, clinic: 0, hospital: 0, watertower: 0, waterplant: 0, policebox: 0, police: 0, firestation: 0, trashbank: 0, recycle: 0, trash: 3, school: 0, college: 0, playground: 0, park: 0, temple: 0, football: 0, textile: 0, field: 0, house: 0, well: 0, pen: 0, turbine: 0, solar: 0, gasplant: 0, hydro: 0 };
+  D.removeCost = { fishery: 0, port: 0, tree: 10, bush: 5, rock: 15, flowers: 0, bench: 0, hedge: 0, plot: 0, priceboard: 0, coop: 0, mill: 0, clinic: 0, hospital: 0, watertower: 0, waterplant: 0, policebox: 0, police: 0, firestation: 0, trashbank: 0, recycle: 0, trash: 3, school: 0, college: 0, playground: 0, park: 0, temple: 0, football: 0, textile: 0, field: 0, house: 0, well: 0, pen: 0, turbine: 0, solar: 0, gasplant: 0, hydro: 0, mall: 0, stadium: 0, amusement: 0, university: 0, airport: 0, citytower: 0 };
   // (0.14) house: 0 = รื้อได้ฟรีเฉพาะบ้านร้าง · บ้านที่มีคนอยู่ ที่นาที่มีเจ้าของ โรงสี โรงทอผ้า ต้องเวนคืน (D.expro)
 
   // ---------- ชาวนา (ชาวเมืองปลูกเอง) ----------
@@ -200,6 +207,13 @@ window.FC = window.FC || {};
     hydro: { slots: 2, name: 'พนักงานโรงไฟฟ้า', place: 'โรงไฟฟ้าพลังน้ำ' },
     fishery: { slots: 3, name: 'ชาวประมง', place: 'ท่าเรือประมง' }, // (0.25) จับปลาขายเอง (GDP นับจากของที่จับได้)
     port: { slots: 4, name: 'คนงานท่าเรือ', place: 'ท่าเรือสินค้า' },
+    // (0.27) เมืองใหญ่
+    mall: { slots: 8, name: 'พนักงานห้าง', place: 'ห้างสรรพสินค้า' },
+    stadium: { slots: 6, name: 'พนักงานสนามกีฬา', place: 'สนามกีฬา' },
+    amusement: { slots: 8, name: 'พนักงานสวนสนุก', place: 'สวนสนุก' },
+    university: { slots: 6, name: 'อาจารย์มหาวิทยาลัย', place: 'มหาวิทยาลัย' },
+    airport: { slots: 8, name: 'พนักงานสนามบิน', place: 'สนามบิน' },
+    citytower: { slots: 4, name: 'ไกด์นำเที่ยว', place: 'หอคอยประจำเมือง' },
     office: { slots: 6, name: 'พนักงานออฟฟิศ', place: 'อาคารสำนักงาน' }, // (0.26) นักลงทุนสร้างในโซนพาณิชย์ (D.office)
   };
   // (0.25) ท่าเรือสินค้า: เรือแวะมาขอซื้อผลผลิตจากโกดังของรัฐ ส่งทีละน้อยได้ (ได้เงินทันที) ส่งครบได้โบนัส
@@ -218,6 +232,8 @@ window.FC = window.FC || {};
     minQty: 4,
     barnShare: 0.4,     // ต่อรายการขอไม่เกินกี่ส่วนของโกดัง (ส่งทีละน้อยได้อยู่แล้ว)
     // (0.26) รถบรรทุกขนของจากโกดังไปท่าเรือ (ภาพอย่างเดียว เงินเข้าทันทีตอนกดส่งเหมือนเดิม) · ตู้บนเรือเต็มตอนรถไปถึง
+    // (0.27) เรือลำใหญ่ตั้งแต่เลเวล 14: สั่งของมูลค่า ×value โบนัส ×bonus ขอของ 3 อย่าง (ถ้ามีพืชพอ) · ภาพเรือใหญ่ขึ้น
+    big: { level: 14, value: 1.6, bonus: 1.3 },
     truck: { per: 12, max: 3, speed: 3.5, gap: 0.9, unload: 1.6, onRoad: 6 }, // ชิ้นต่อคัน · คันต่อครั้ง · ช่อง/วินาที · ออกห่างกันกี่วินาที · ขนลงกี่วินาที · มีบนถนนพร้อมกันได้กี่คัน
     names: ['ดาวทะเล', 'มุกอันดามัน', 'นาวาทอง', 'สายรุ้ง', 'คลื่นเงิน', 'ฟ้าคราม', 'ใบเตย', 'ปลาวาฬ', 'ทองสมุทร', 'นกนางนวล'],
     from: ['เกาะใหญ่ทางใต้', 'เมืองท่าทางเหนือ', 'หมู่เกาะตะวันออก', 'เมืองริมอ่าว', 'เกาะมะพร้าว', 'เมืองหลวงฝั่งตะวันตก'],
@@ -263,11 +279,18 @@ window.FC = window.FC || {};
     // (0.25) ท่าเรือ (ไม่มีวงดูแล · ใช้ระบบอาคารบริการเรื่องติดถนน ค่าดูแล ย้าย/รื้อ)
     fishery:     { radius: 99, upkeep: 2 },
     port:        { radius: 99, upkeep: 5 },
+    // (0.27) เมืองใหญ่
+    mall:        { radius: 10, upkeep: 0 },
+    stadium:     { radius: 14, upkeep: 3 },
+    amusement:   { radius: 99, upkeep: 5 },
+    university:  { radius: 99, upkeep: 10 },
+    airport:     { radius: 99, upkeep: 8 },
+    citytower:   { radius: 99, upkeep: 0 },
   };
   // (0.22.2) กระดานประกาศ (ปุ่ม "ประกาศ" ใต้ปุ่มอันดับ): อัปเดตเกม/กิจกรรม ใหม่สุดไว้บนสุด · id ไม่ซ้ำ (ใช้ทำจุดแดง "ยังไม่ได้อ่าน")
   //   ตัวอย่าง: { id: '2026-12-10-fest', date: '10 ธ.ค.', title: 'งานลอยกระทง', body: 'วันที่ ... มีกิจกรรม ...' }
   D.board = [];
-  D.leisure = ['playground', 'park', 'temple', 'football']; // ที่พักผ่อน (นับรวมกันในหัวข้อ "พักผ่อน")
+  D.leisure = ['playground', 'park', 'temple', 'football', 'mall', 'stadium', 'amusement']; // ที่พักผ่อน (นับรวมกันในหัวข้อ "พักผ่อน") · (0.27) ห้าง สนามกีฬา สวนสนุก
 
   // ---------- ครอบครัว (0.12): มีลูก ลูกโตขึ้น อยากมีบ้านของตัวเอง ----------
   D.family = {
@@ -421,6 +444,16 @@ window.FC = window.FC || {};
     buildDays: 1,
     gap: 2,          // สร้างหลังใหม่ห่างกันอย่างน้อยกี่วัน
     askEvery: 5,     // อยากสร้างแต่ไม่มีที่ 2×2: บอกผู้เล่นไม่เกินทุกกี่วัน
+    bigLevel: 16,    // (0.27) เลเวลนี้ขึ้นไป อาคารสำนักงานต่อเติมสูงขึ้น จ้างได้ bigSlots คน
+    bigSlots: 10,
+  };
+  // (0.27) เมืองใหญ่ เลเวล 12–20: นักท่องเที่ยว (สวนสนุก สนามบิน) · มหาวิทยาลัย · หอคอยประจำเมือง
+  //   นักท่องเที่ยวต่อวัน (เหรียญ + GDP บริการ) = ความสุข/100 × (base + ชาวเมือง × perPop) × (มีสวนสนุก 1 + มีสนามบิน 1)
+  D.bigcity = {
+    tourBase: 40, tourPerPop: 0.4,
+    uniBoost: 0.1,    // มหาวิทยาลัย: GDP ทั้งเมือง +10%
+    towerBonus: 5,    // หอคอยประจำเมือง: ความสุข +5 (บวกเพิ่มจากคะแนนรวม ไม่เกิน 100)
+    planeEvery: 40,   // สนามบิน: เครื่องบินขึ้นหรือลงทุกกี่วินาที (ภาพ)
   };
   D.treeRemoveXp = 0; // (0.19) เดิม 2 · เลเวลมาจาก GDP แล้ว ถางป่าไม่ได้ XP
 

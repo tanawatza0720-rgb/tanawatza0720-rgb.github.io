@@ -182,27 +182,30 @@
   }
 
   const CONT = ['#d9483c', '#3f7fc2', '#3e9a57', '#f0a030', '#e8c440', '#8a5cc0'];
+  // (0.27) เรือลำใหญ่ (เลเวล 14 ขึ้นไป): ยาวขึ้น กว้างขึ้น ตู้สินค้า 3 ชั้น ตัวเรือสีเขียวเข้ม
   function drawShip(ctx, s, t) {
-    const z = s.bob, h = s.h, L = 2.5, Wd = 0.78;
+    const big = !!s.big, z = s.bob, h = s.h, L = big ? 3.3 : 2.5, Wd = big ? 0.92 : 0.78;
+    const HULL = big ? ['#1f5b4a', '#17463a'] : ['#24466e', '#1b3656'];
     ctx.save();
     ctx.translate(0, -z);
     const w = P(s.gx, s.gy, 0);
-    ell(ctx, w[0], w[1] + z + 4, 70, 22, 0, 'rgba(15,65,120,.25)');
+    ell(ctx, w[0], w[1] + z + 4, big ? 92 : 70, big ? 28 : 22, 0, 'rgba(15,65,120,.25)');
     if (s.moving) wake(ctx, s.gx, s.gy, h, L, t, 0);
     box(ctx, s.gx, s.gy, h, L, Wd, 0, 4, '#b3362c', '#932a22');
-    box(ctx, s.gx, s.gy, h, L, Wd, 4, 12, '#24466e', '#1b3656', '#c9c2b2');
-    bow(ctx, s.gx, s.gy, h, L, Wd, 12, '#24466e');
+    box(ctx, s.gx, s.gy, h, L, Wd, 4, 12, HULL[0], HULL[1], '#c9c2b2');
+    bow(ctx, s.gx, s.gy, h, L, Wd, 12, HULL[0]);
     // ของบนเรือ: ตู้สินค้าตามที่ส่งขึ้นเรือแล้ว + ห้องบังคับเรือท้ายเรือ (เรียงลึกตื้น)
     const n = [-h[1], h[0]], parts = [];
-    const nC = Math.round(s.fill * 12);
+    const nA = big ? 4 : 3, nB = big ? 2 : 2, nL = big ? 3 : 2;
+    const nC = Math.round(s.fill * nA * nB * nL);
     let i = 0;
-    for (let layer = 0; layer < 2 && i < nC; layer++)
-      for (let a = 0; a < 3 && i < nC; a++)
-        for (let b = 0; b < 2 && i < nC; b++, i++) {
-          const along = 0.35 + a * 0.42, side = (b - 0.5) * 0.36;
+    for (let layer = 0; layer < nL && i < nC; layer++)
+      for (let a = 0; a < nA && i < nC; a++)
+        for (let b = 0; b < nB && i < nC; b++, i++) {
+          const along = (big ? 0.12 : 0.35) + a * 0.42, side = (b - 0.5) * (big ? 0.42 : 0.36);
           parts.push({ gx: s.gx + h[0] * along + n[0] * side, gy: s.gy + h[1] * along + n[1] * side, z0: 12 + layer * 8, col: CONT[(i + s.id) % CONT.length], c: true });
         }
-    parts.push({ gx: s.gx - h[0] * 0.82, gy: s.gy - h[1] * 0.82, z0: 12, bridge: true });
+    parts.push({ gx: s.gx - h[0] * (big ? 1.18 : 0.82), gy: s.gy - h[1] * (big ? 1.18 : 0.82), z0: 12, bridge: true });
     parts.sort((p, q) => (p.gx + p.gy) - (q.gx + q.gy) || p.z0 - q.z0);
     parts.forEach((p) => {
       if (p.bridge) {
@@ -276,10 +279,10 @@
         const gx = from[0] + (at[0] - from[0]) * u, gy = from[1] + (at[1] - from[1]) * u;
         const tot = sh.want.reduce((a, w) => a + w.qty, 0), got = sh.want.reduce((a, w) => a + w.got, 0);
         const onTruck = FC.T && FC.T.cargoPending ? FC.T.cargoPending(sh.id) : 0; // (0.26) ของที่รถบรรทุกยังขนมาไม่ถึง ยังไม่ขึ้นตู้บนเรือ
-        add(gx, gy, { id: sh.id, name: sh.name, fill: tot ? Math.max(0, got - onTruck) / tot : 0, moving: u < 1, docked: u >= 1, h: head(g.inSide) });
+        add(gx, gy, { id: sh.id, name: sh.name, big: sh.big, fill: tot ? Math.max(0, got - onTruck) / tot : 0, moving: u < 1, docked: u >= 1, h: head(g.inSide) });
       } else if (ps && ps.gone && clock - ps.gone.at < P2.sail) {
         const u = smooth01(clock - ps.gone.at, 0, P2.sail), to = far(-g.inSide);
-        add(at[0] + (to[0] - at[0]) * u, at[1] + (to[1] - at[1]) * u, { id: 0, fill: ps.gone.full, moving: true, h: head(g.inSide) });
+        add(at[0] + (to[0] - at[0]) * u, at[1] + (to[1] - at[1]) * u, { id: 0, big: ps.gone.big, fill: ps.gone.full, moving: true, h: head(g.inSide) });
       }
     }
     return out;

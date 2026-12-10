@@ -363,6 +363,13 @@
     park: { n: 2, box: [-104, -12, 104, 106], walls: ['#7fc84f', '#6cb840', '#93d65e', 2], sign: null },
     playground: { n: 1, box: [-56, -68, 56, 32], walls: ['#f6e2a8', '#e9cf8e', '#ef5b4c', 10], sign: null },
     football: { n: 2, box: [-104, -12, 104, 106], walls: ['#6cc848', '#5fb83c', '#6cc848', 2], sign: null },
+    // 0.27 เมืองใหญ่ เลเวล 12–20 (ไอคอน เครื่องบิน ไฟกลางคืน อยู่ใน draw-bigcity.js)
+    mall: { n: 2, box: [-104, -66, 134, 106], walls: ['#f6efe2', '#ddd5c6', '#e2473a', 56], sign: [0.95, 1.366, 48, 'ห้างสรรพสินค้า', 6.2, '#c0392b', 44] },
+    stadium: { n: 2, box: [-104, -64, 128, 106], walls: ['#eef1f3', '#d4d9dd', '#5fb83c', 28], sign: [1.0, 1.956, 16, 'สนามกีฬา', 5.6, '#2f5fa8', 25] },
+    amusement: { n: 2, box: [-104, -72, 106, 106], walls: ['#f3e8d3', '#e2d5bc', '#ff8fb8', 30], sign: [0.6, 1.896, 27, 'สวนสนุก', 6, '#c0392b', 27] },
+    university: { n: 2, box: [-104, -100, 146, 106], walls: ['#f7efdc', '#dcd3bf', '#3f8a7a', 54], sign: [1.0, 1.466, 46.5, 'มหาวิทยาลัย', 5.6, '#9a3f2c', 38] },
+    airport: { n: 2, box: [-104, -46, 114, 106], walls: ['#eef2f6', '#d6dce2', '#9ec8e4', 34], sign: [0.76, 1.468, 31, 'สนามบิน', 6, '#2f5fa8', 27] },
+    citytower: { n: 2, box: [-104, -206, 188, 106], walls: ['#f6f3ec', '#ddd8cc', '#5fb0e0', 200], sign: null },
   };
   Object.keys(SVC).forEach((type) => {
     const sv = SVC[type];

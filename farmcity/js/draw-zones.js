@@ -288,12 +288,13 @@
   //  อาคารสำนักงาน (0.26) 2×2: ภาพ 3D office|สี · ป้าย "ออฟฟิศ" ที่ขอบกันสาดหน้าตึก
   // =========================================================
   const OFFICE_COL = [{ glass: '#5a9fd6', acc: '#2f5fa8', sign: '#2f5fa8' }, { glass: '#4fb3a6', acc: '#d9822b', sign: '#b4621c' }];
-  function officeArt(c, pal) {
-    const C = OFFICE_COL[pal % 2], top = 129;
+  // (0.27) เลเวล 16 ขึ้นไป ต่อเติมเป็น 11 ชั้น (officebig|สี)
+  function officeArt(c, pal, big) {
+    const C = OFFICE_COL[pal % 2], nF = big ? 11 : 7, top = 24 + nF * 15;
     R.softPoly(c, [P(0.2, 0.2), P(1.9, 0.3), P(1.9, 1.8), P(0.2, 1.7)], 0.3);
     R.walls(c, 0.26, 0.26, 1.6, 1.44, 0, top, '#eef2f6', '#d9dee4');
     R.top(c, 0.26, 0.26, 1.6, 1.44, top, '#c4bfb5');
-    for (let f = 0; f < 7; f++) {
+    for (let f = 0; f < nF; f++) {
       const h0 = 27 + f * 15, h1 = h0 + 9.5;
       fillPoly(c, [P(0.31, 1.44, h0), P(1.55, 1.44, h0), P(1.55, 1.44, h1), P(0.31, 1.44, h1)], C.glass);
       fillPoly(c, [P(1.6, 0.31, h0), P(1.6, 1.39, h0), P(1.6, 1.39, h1), P(1.6, 0.31, h1)], R.shade ? R.shade(C.glass, 0.85) : C.glass);
@@ -301,8 +302,9 @@
     fillPoly(c, [P(0.5, 1.7, 17), P(1.36, 1.7, 17), P(1.36, 1.7, 23), P(0.5, 1.7, 23)], C.acc);
   }
   R.draw.office = function (ctx, o) {
-    const G = FC.G, clock = G.S.town.clock, pal = (o.v || 0) % 2;
-    const e = R.sprite('office|' + pal, [-104, -178, 170, 106], (c) => officeArt(c, pal));
+    const G = FC.G, clock = G.S.town.clock, pal = (o.v || 0) % 2, big = G.officeBig && G.officeBig();
+    const e = big ? R.sprite('officebig|' + pal, [-104, -238, 230, 106], (c) => officeArt(c, pal, true))
+      : R.sprite('office|' + pal, [-104, -178, 170, 106], (c) => officeArt(c, pal));
     const a = iso(o.x, o.y);
     if (o.b && o.b > clock) {
       ctx.globalAlpha = 0.45;
@@ -316,7 +318,7 @@
   };
   R.boundsFor.office = (o) => {
     const l = P(o.x, o.y + 2)[0], r = P(o.x + 2, o.y)[0];
-    return [l + 8, P(o.x + 0.6, o.y + 0.6, 172)[1], r, P(o.x + 2, o.y + 2)[1]];
+    return [l + 8, P(o.x + 0.6, o.y + 0.6, FC.G.officeBig && FC.G.officeBig() ? 232 : 172)[1], r, P(o.x + 2, o.y + 2)[1]];
   };
 
   // =========================================================

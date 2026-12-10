@@ -76,6 +76,7 @@
       UI.toastQ(g ? `เริ่มวันที่ ${r.day + 1} · GDP เมื่อวาน ${fmt(g.v)} (${gdpPct(g.g)}) ได้ +${g.xp} XP · ${tax}` : `เริ่มวันที่ ${r.day + 1} · ${tax}`);
       if (r.econ && r.econ.upkeep) UI.toastQ(`ค่าดูแลกระดานราคากลาง/สหกรณ์ -${r.econ.upkeep} เหรียญ`);
       if (r.svc) UI.toastQ(`ค่าดูแลอาคารบริการของรัฐ -${r.svc} เหรียญ`);
+      if (r.tour) UI.toastQ(`นักท่องเที่ยวมาเที่ยวเมืองเรา จ่ายค่าเที่ยว +${fmt(r.tour)} เหรียญ`); // (0.27)
       r.events.forEach((ev) => UI.toastQ(ev.text, ev.k === 'leave' ? 'warn' : ''));
       if (r.protest) UI.toastQ('ชาวเมืองประท้วงหน้าศาลาว่าการ! แตะศาลาว่าการเพื่อดูว่าเขาไม่พอใจเรื่องอะไร', 'warn');
       if (r.cloth && r.cloth.want - r.cloth.sold >= 2) UI.toastQ(`เมื่อวานมีคนไปซื้อเสื้อผ้า ${r.cloth.want} คน ได้แค่ ${r.cloth.sold} คน`, 'warn');
@@ -133,6 +134,7 @@
       if (d.level >= D.condo.level) queueIntro('condo');
       if (d.level >= D.power.level) queueIntro('power');
       if (d.level >= D.office.level) queueIntro('office');
+      if (d.level >= BIG_LV) queueIntro('bigcity'); // (0.27)
     });
     G.on('clothbuy', (d) => { FC.T.say(d.cid, pick(['ได้เสื้อตัวใหม่แล้ว สวยไหม', 'ชุดใหม่ใส่สบายจัง', 'ได้เสื้อผ้าใหม่แล้ว!']), 2.8); });
     let lastNoCloth = -1;
@@ -345,6 +347,28 @@
     },
     go: ['ไปวาดโซน', () => UI.openShop()],
   };
+  // ---------- 0.27 เมืองใหญ่: ของใหม่ทุกเลเวลจนถึงเลเวล 20 ----------
+  const BIG_LV = 12;
+  UI.bigRoad = function () {
+    const it = (id) => G.shopItem(id);
+    return [
+      [it('mall').level, 'mall', 'ห้างสรรพสินค้า', `ที่เที่ยวของบ้านรอบ ๆ · จ้าง ${D.jobs.mall.slots} คน`],
+      [D.crops.coffee.level, 'coffee', 'กาแฟ', 'พืชใหม่ราคาดี เรือสินค้าชอบ', 1],
+      [D.port.big.level, 'port', 'เรือสินค้าลำใหญ่', 'สั่งของเยอะขึ้น โบนัสมากขึ้น', 1],
+      [it('stadium').level, 'stadium', 'สนามกีฬา', `ที่เที่ยววงกว้าง · จ้าง ${D.jobs.stadium.slots} คน`],
+      [D.office.bigLevel, 'office', 'ออฟฟิศต่อเติมสูงขึ้น', `จ้างได้ ${D.office.bigSlots} คน`, 1],
+      [it('amusement').level, 'amusement', 'สวนสนุก', 'ทั้งเมืองได้เที่ยว นักท่องเที่ยวจ่ายเงินทุกวัน'],
+      [it('university').level, 'university', 'มหาวิทยาลัย', `GDP ทั้งเมือง +${Math.round(D.bigcity.uniBoost * 100)}%`],
+      [it('airport').level, 'airport', 'สนามบิน', 'นักท่องเที่ยวบินมาเที่ยว ได้เงินเพิ่ม'],
+      [it('citytower').level, 'citytower', 'หอคอยประจำเมือง', `แลนด์มาร์ก ความสุขทั้งเมือง +${D.bigcity.towerBonus}`],
+    ];
+  };
+  INTRO.bigcity = {
+    title: 'เมืองใหญ่: ของใหม่ทุกเลเวลถึงเลเวล ' + D.MAX_LEVEL,
+    body: () => `<p class="hint boxed">เมืองโตเป็นเมืองใหญ่แล้ว! ต่อจากนี้ขึ้นเลเวลทีไรได้ของใหม่ทุกครั้ง จนถึงเลเวล ${D.MAX_LEVEL}</p>` +
+      UI.bigRoad().map(([lv, ic, t, d]) => irow(ic, `${t} (เลเวล ${lv})${G.S.level >= lv ? ' ✓' : ''}`, d)).join(''),
+    go: ['ไปร้านค้า', () => UI.openShop()],
+  };
   // ---------- 0.25 ท่าเรือ ----------
   INTRO.fishery = {
     title: 'ท่าเรือประมง',
@@ -410,7 +434,8 @@
     const list = [['gdp', !!(S.gdp && S.gdp.hist.length)], ['build', S.level >= 3 && S.objects.some((o) => o.type === 'house')], ['family', G.familyOn()], ['leisure', G.factorOn('leisure')], ['edu', G.factorOn('edu')], ['cloth', G.clothOn()],
       ['live', S.level >= D.zones.live.level], ['com', S.level >= D.zones.com.level], ['condo', S.level >= D.condo.level], ['power', S.level >= D.power.level],
       ['fishery', S.level >= G.shopItem('fishery').level], ['port', S.level >= G.shopItem('port').level], // (0.25) ท่าเรือ
-      ['office', S.level >= D.office.level]]; // (0.26) อาคารสำนักงาน
+      ['office', S.level >= D.office.level], // (0.26) อาคารสำนักงาน
+      ['bigcity', S.level >= BIG_LV]]; // (0.27) เมืองใหญ่ เลเวล 12–20
     const k = list.find(([key, on]) => on && !seen[key]);
     if (k) queueIntro(k[0]);
   }
@@ -491,7 +516,7 @@
     const it = G.shopItem(o.type), sv = D.services[o.type];
     const homes = G.S.objects.filter((h) => h.type === 'house' && !h.abandoned);
     const cov = sv.radius >= 99 ? homes.length : homes.filter((h) => G.covers(o, h.x, h.y)).length;
-    const VERB = { watertower: 'ส่งน้ำประปาให้บ้าน', waterplant: 'ส่งน้ำประปาให้บ้าน', policebox: 'ตำรวจดูแลบ้าน', police: 'ตำรวจดูแลบ้าน', firestation: 'รถดับเพลิงไปได้ทุกบ้าน', trashbank: 'รับขยะจากบ้าน', recycle: 'รถขยะเก็บจากบ้าน' };
+    const VERB = { mall: 'ที่เที่ยวของบ้าน', stadium: 'ที่เที่ยวของบ้าน', amusement: 'ที่เที่ยวของบ้าน', university: 'คนทำงานเก่งขึ้น บ้าน', airport: 'นักท่องเที่ยวแวะเที่ยว บ้าน', citytower: 'ชาวเมืองภูมิใจ บ้าน', watertower: 'ส่งน้ำประปาให้บ้าน', waterplant: 'ส่งน้ำประปาให้บ้าน', policebox: 'ตำรวจดูแลบ้าน', police: 'ตำรวจดูแลบ้าน', firestation: 'รถดับเพลิงไปได้ทุกบ้าน', trashbank: 'รับขยะจากบ้าน', recycle: 'รถขยะเก็บจากบ้าน' };
     let lines = `${VERB[o.type] || 'ดูแลบ้าน'} ${cov}/${homes.length} หลัง${sv.radius >= 99 ? ' (ทั้งเมือง)' : ' ในวงสีเขียว'}`;
     if (o.type === 'policebox') {
       const mk = G.S.objects.find((q) => q.type === 'market');
@@ -502,6 +527,13 @@
       lines += ` · ขายของรีไซเคิลได้ราววันละ ${Math.floor(served * D.clean.sell)} เหรียญ`;
     }
     if (o.type === 'firestation') lines += ` · ไฟไหม้น้อยลงครึ่งหนึ่ง`;
+    // (0.27) เมืองใหญ่
+    if (o.type === 'amusement' || o.type === 'airport') {
+      const r = G.S.town.report;
+      lines += `<br>นักท่องเที่ยวจ่ายราววันละ ${fmt(G.tourism())} เหรียญ${r && r.tour ? ' (เมื่อวาน ' + fmt(r.tour) + ')' : ''} · ยิ่งชาวเมืองเยอะและมีความสุข ยิ่งมาเยอะ${o.type === 'airport' && !G.services('amusement').length ? ' · มีสวนสนุกด้วยได้สองเท่า' : ''}`;
+    }
+    if (o.type === 'university') lines += `<br>GDP ทั้งเมือง +${Math.round((G.uniMult() - 1) * 100)}%${G.uniMult() - 1 < D.bigcity.uniBoost - 0.001 ? ' (อาจารย์ไม่ครบ ได้ไม่เต็มที่)' : ''}`;
+    if (o.type === 'citytower') lines += `<br>ความสุขทั้งเมือง +${D.bigcity.towerBonus}`;
     if (D.power.out[o.type]) {
       // (0.16) โรงไฟฟ้า: บอกกำลังผลิตของโรงนี้ และไฟทั้งเมือง
       const st = G.powerStats();
@@ -516,7 +548,7 @@
       lines += ` · ดูแลคนป่วยอยู่ ${care} คน`;
     }
     if (D.jobs[o.type]) lines += `<br>${D.jobs[o.type].name} ${G.workersAt(o).length}/${D.jobs[o.type].slots} คน`;
-    lines += ` · ค่าดูแล ${sv.upkeep} เหรียญ/วัน`;
+    lines += sv.upkeep ? ` · ค่าดูแล ${sv.upkeep} เหรียญ/วัน` : ' · ไม่มีค่าดูแล';
     const bb = R.bounds(o);
     showBubble({ kind: 'obj', o, ax: c[0], ay: bb ? bb[1] + 8 : c[1] - (n > 1 ? 118 : 70) },
       `<div class="tip"><img src="${icon(o.type)}" alt=""><div class="tipbody"><b>${it ? it.name : o.type}</b><small>${lines}</small>${actsHtml(o)}</div></div>`);
@@ -1062,7 +1094,7 @@
 
   // (0.26) อาคารสำนักงาน (ของนักลงทุน)
   UI.openOfficeTip = function (o) {
-    const c = R.iso(o.x + 1, o.y + 1), clock = G.S.town.clock, J = D.jobs.office;
+    const c = R.iso(o.x + 1, o.y + 1), clock = G.S.town.clock, J = { slots: G.officeSlots() }; // (0.27) เลเวล 16 ขึ้นไปจ้างได้มากขึ้น
     let body;
     if (o.b && o.b > clock) {
       body = `<b>อาคารสำนักงาน (กำลังสร้าง)</b><small>นักลงทุนกำลังสร้าง อีก ${fmtTime(o.b - clock)}<br>เสร็จแล้วจะจ้างพนักงาน ${J.slots} คน (คนเรียนจบได้ก่อน)</small>`;
@@ -1128,7 +1160,7 @@
       `<div class="tip">${faceImg(v.c, 'md')}<div class="tipbody"><b>${v.c.name}</b><small>${sub}</small><span class="quote">“${escH(thought)}”</span>` +
       (FC.AI && !(FC.V && FC.V.on) ? `<button class="btn green sm tipchat" id="tipChat"><img class="mini" src="${icon('chat')}" alt="">คุยด้วย</button>` : '') + '</div></div>');
     if ($('tipChat')) $('tipChat').onclick = (e) => { e.stopPropagation(); FC.A.click(); UI.closeBubble(); UI.openChat(v.id); }; // (0.22)
-    FC.T.say(v.id, thought, 3, G.mood() === 'protest' || G.mood() === 'complain');
+    FC.T.say(v.id, thought, 3, G.mood() === 'protest' || G.mood() === 'complain', true); // ผู้เล่นแตะ: ขึ้นเสมอ
   };
 
   // ---------------- (0.22) ชาวเมือง AI: หนังสือพิมพ์ แชท ตั้งค่า ----------------
@@ -1218,7 +1250,7 @@
       const p = AI.chat(c.id, msg);
       renderChat(body);
       p.then((r) => {
-        if (r.ok) FC.T.say(c.id, r.reply.length > 60 ? r.reply.slice(0, 58) + '…' : r.reply, 4);
+        if (r.ok) FC.T.say(c.id, r.reply.length > 60 ? r.reply.slice(0, 58) + '…' : r.reply, 4, false, true);
         else chatErr = AIWHY[r.why] || AIWHY.fail;
         if (panel && panel.kind === 'chat' && chatWho === c.id) renderChat($('panelBody'));
       });
@@ -1516,6 +1548,12 @@
     D.comingSoon.forEach((c) => {
       h += `<div class="card row locked"><img class="big" src="${icon('lock')}" alt=""><div class="grow1"><b>${c.name}</b><small>มาในอัปเดตถัดไป</small></div><span class="lvtag">Lv.${c.level}</span></div>`;
     });
+    // (0.27) ของใหม่ที่ไม่ได้ซื้อในร้าน (พืช เรือใหญ่ ออฟฟิศสูง) บอกล่วงหน้าว่าได้ที่เลเวลไหน
+    const soon = UI.bigRoad().filter((r) => r[4] && r[0] > S.level);
+    soon.forEach(([lv, ic, t, d]) => {
+      h += `<div class="card row locked"><img class="big" src="${icon(ic)}" alt=""><div class="grow1"><b>${t}</b><small>${d}</small></div><span class="lvtag">Lv.${lv}</span></div>`;
+    });
+    if (!soon.length && !D.comingSoon.length) h += `<p class="hint">ปลดล็อกครบทุกอย่างถึงเลเวล ${D.MAX_LEVEL} แล้ว</p>`;
     h += '</div>';
     body.innerHTML = h;
     body.querySelectorAll('[data-buy]').forEach((b) => {
@@ -2227,12 +2265,18 @@
         h += '<div class="sub">ผังเมืองมีโซนใหม่</div><div class="unlocks">' + d.zones.map((k) =>
           `<div class="unl"><img src="${icon('zone_' + k)}" alt=""><b>${D.zones[k].name}</b>${k === 'live' ? '<small>เลี้ยงไก่ได้ไข่</small>' : k === 'com' ? '<small>ตึกแถวเปิดร้าน</small>' : ''}</div>`).join('') + '</div>';
       }
+      if (d.bigship || d.bigoffice) { // (0.27)
+        h += '<div class="sub">เมืองโตขึ้น</div><div class="unlocks">' +
+          (d.bigship ? `<div class="unl"><img src="${icon('port')}" alt=""><b>เรือลำใหญ่</b><small>สั่งเยอะ โบนัสมากขึ้น</small></div>` : '') +
+          (d.bigoffice ? `<div class="unl"><img src="${icon('office')}" alt=""><b>ออฟฟิศสูงขึ้น</b><small>จ้างได้ ${D.office.bigSlots} คน</small></div>` : '') + '</div>';
+      }
       if ((d.animals && d.animals.length) || d.condo || d.office) {
         h += '<div class="sub">ของใหม่ในเมือง</div><div class="unlocks">' + (d.animals || []).map((a) =>
           `<div class="unl"><img src="${icon('pen_' + a)}" alt=""><b>${D.animals[a].pen}</b><small>ได้${D.crops[D.animals[a].good].name}</small></div>`).join('') +
           (d.condo ? `<div class="unl"><img src="${icon('condo')}" alt=""><b>คอนโด</b><small>นักลงทุนสร้างเอง</small></div>` : '') +
           (d.office ? `<div class="unl"><img src="${icon('office')}" alt=""><b>อาคารสำนักงาน</b><small>นักลงทุนสร้างเอง</small></div>` : '') + '</div>';
       }
+      if (d.level >= D.MAX_LEVEL) h += `<p class="hint boxed">ถึงเลเวลสูงสุด ${D.MAX_LEVEL} แล้ว สุดยอด! เมืองยังโตต่อได้ แข่งอันดับ GDP กับเมืองอื่นได้เลย</p>`; // (0.27)
       h += '<button class="btn green big" id="lvGo">เยี่ยมเลย!</button></div>';
       body.innerHTML = h;
       $('lvGo').onclick = () => UI.closePanel();

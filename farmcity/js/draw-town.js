@@ -508,12 +508,18 @@
     student: { shirt: '#ffffff', pants: '#2f4a8a' },
     fisher: { shirt: '#3d7fb6', hat: 'bucket', pants: '#2e3b4e' }, // (0.25) ชาวประมง
     dock: { shirt: '#f28c28', hat: 'hard', pants: '#34495e' },       // (0.25) คนงานท่าเรือ
+    mall: { shirt: '#e2473a', pants: '#3a3f4a' },                      // (0.27) พนักงานห้าง
+    sport: { shirt: '#3f7fc2', hat: 'cap', pants: '#2f4a8a' },         // (0.27) สนามกีฬา
+    fun: { shirt: '#f2c230', hat: 'cap', pants: '#3e4a66' },           // (0.27) สวนสนุก
+    pilot: { shirt: '#ffffff', pants: '#24306e', tie: '#24306e' },     // (0.27) สนามบิน
+    guide: { shirt: '#3e9a57', hat: 'cap', pants: '#3a3f4a' },         // (0.27) ไกด์หอคอย
     office: { shirt: '#f4f7fb', pants: '#2f3b52', tie: '#2f5fa8', bag: true }, // (0.26) พนักงานออฟฟิศ: เสื้อเชิ้ตขาว เนกไท กระเป๋าเอกสาร
   };
   const JOB_LOOK = {
     clinic: 'nurse', policebox: 'police', police: 'police', firestation: 'fire', school: 'teacher', college: 'teacher',
     hall: 'officer', coop: 'officer', market: 'vendor', shop: 'shop', mill: 'worker', textile: 'worker', waterplant: 'worker',
     gasplant: 'power', hydro: 'power', trashbank: 'sanit', recycle: 'sanit', fishery: 'fisher', port: 'dock', office: 'office',
+    mall: 'mall', stadium: 'sport', amusement: 'fun', university: 'teacher', airport: 'pilot', citytower: 'guide', // (0.27)
   };
   // ชุดของคนนี้ (null = ชุดลำลองเดิม) · โรงพยาบาลมีทั้งหมอและพยาบาล สลับตามคน
   R.lookOf = function (c) {

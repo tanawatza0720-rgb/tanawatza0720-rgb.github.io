@@ -258,6 +258,7 @@
     cars.forEach((car) => list.push({ d: (car.gx + car.gy - 1) * 10 + 7, car }));
     // (0.25) เรือประมง / เรือสินค้า (วาดสด เรียงลึกตื้นพร้อมของอื่น)
     if (FC.SEA) FC.SEA.items(t).forEach((b) => { const c = R.iso(b.gx, b.gy); if (vis(c[0], c[1], 160)) list.push(b); });
+    if (FC.PLANES) FC.PLANES.items().forEach((b) => { const c = R.iso(b.gx, b.gy); if (vis(c[0], c[1], 420)) list.push(b); }); // (0.27) เครื่องบินที่สนามบิน
     // (0.16) เสาไฟถนนหน้าบ้านที่มีไฟฟ้า
     const lamps = lampTiles();
     const lampOn = G.darkness() > 0.3;

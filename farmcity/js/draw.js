@@ -423,6 +423,34 @@
         }
       });
     },
+    // กาแฟ (0.27): ต้นพุ่มใบเขียวเข้มมันวาว กิ่งแตกเป็นชั้น · ผลอ่อนสีเขียว พอสุกเป็นเชอร์รีสีแดงเกาะตามกิ่ง
+    coffee(ctx, x, y, g, ready, t, sd) {
+      const h = 12 + 24 * g;
+      const sw = Math.sin(t * 1.4 + sd * TAU) * (ready ? 1.1 : 0.5);
+      ell(ctx, x, y, 6, 2.4, 0, 'rgba(60,30,10,.18)');
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = 1.8;
+      line(ctx, [x, y], [x + sw, y - h]);
+      const tiers = g < 0.35 ? [0.55, 0.9] : [0.35, 0.58, 0.8, 0.97];
+      tiers.forEach((k, i) => {
+        const bx = x + sw * k, by = y - h * k, w = (1.15 - k) * 11 * (0.55 + 0.45 * g) + 2;
+        ctx.strokeStyle = '#7a5634'; ctx.lineWidth = 0.9;
+        line(ctx, [bx - w, by + 2], [bx + w, by + 2]);
+        for (const d of [-1, 1]) {
+          ell(ctx, bx + d * w * 0.55, by + 0.5, w * 0.48 + 1, 2.1, d * 0.25, i % 2 ? '#2f7d33' : '#3a8f3c');
+          ell(ctx, bx + d * w * 0.5 - 0.6, by - 0.2, w * 0.2 + 0.4, 0.7, d * 0.25, 'rgba(210,255,200,.45)');
+          if (g > 0.5 && k < 0.95) {
+            const n = Math.round(1 + w / 5);
+            for (let m = 0; m < n; m++) {
+              const cx = bx + d * (2 + m * 2.4), cy = by + 2.8 + (m % 2) * 0.8;
+              circle(ctx, cx, cy, ready ? 1.5 : 1.1, ready ? (m % 2 ? '#c8292b' : '#e0393a') : '#8fc24f');
+              if (ready) circle(ctx, cx - 0.5, cy - 0.5, 0.45, 'rgba(255,220,210,.8)');
+            }
+          }
+        }
+      });
+      ell(ctx, x + sw, y - h - 1.5, 3.2 * (0.5 + 0.5 * g), 2.4, 0, '#48a046');
+    },
   };
 
   const spotsFor = (n) => {
@@ -431,7 +459,7 @@
     for (const v of vals) for (const u of vals) out.push([u + (n === 4 ? 0.02 : 0), v]);
     return out.sort((a, b) => a[0] + a[1] - (b[0] + b[1]));
   };
-  const DENSE = { wheat: 4, carrot: 4, soybean: 4, corn: 3, sugarcane: 3, cotton: 3 };
+  const DENSE = { wheat: 4, carrot: 4, soybean: 4, corn: 3, sugarcane: 3, cotton: 3, coffee: 3 };
   function cropArt(c, crop, g, ready, variant) {
     const fn = PLANTS[crop];
     spotsFor(DENSE[crop] || 3).forEach(([u, v], i) => {
@@ -898,6 +926,22 @@
       ell(c, 26, 18, 5, 3, -0.5, 'rgba(255,255,255,.95)');
       c.strokeStyle = 'rgba(160,150,135,.45)'; c.lineWidth = 1.2;
       c.beginPath(); c.moveTo(32, 20); c.quadraticCurveTo(30, 30, 32, 42); c.stroke();
+    },
+    // กาแฟ (0.27): เชอร์รีกาแฟสีแดงบนกิ่ง ใบเขียวเข้ม + เมล็ดกาแฟคั่วสีน้ำตาล
+    coffee(c) {
+      leaf(c, 30, 30, -20, -12, '#2f7d33');
+      leaf(c, 34, 30, 20, -14, '#3a8f3c');
+      c.strokeStyle = '#6b4a2b'; c.lineWidth = 3; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(8, 26); c.quadraticCurveTo(32, 34, 56, 24); c.stroke();
+      [[18, 34, '#c8292b'], [27, 38, '#e0393a'], [37, 37, '#d23031'], [46, 33, '#e8453f'], [32, 30, '#b92326']].forEach(([x, y, col]) => {
+        circle(c, x, y, 6, col); circle(c, x - 2, y - 2, 1.8, 'rgba(255,230,220,.85)');
+      });
+      [[20, 52, -0.5], [36, 54, 0.4]].forEach(([x, y, r]) => {
+        ell(c, x, y, 7.5, 5.2, r, '#6b3f22');
+        c.strokeStyle = '#3d2212'; c.lineWidth = 1.6;
+        c.beginPath(); c.moveTo(x - Math.cos(r) * 5, y - Math.sin(r) * 5); c.quadraticCurveTo(x + 1, y, x + Math.cos(r) * 5, y + Math.sin(r) * 5); c.stroke();
+        ell(c, x - 2, y - 2, 2.2, 1, r, 'rgba(255,220,190,.4)');
+      });
     },
     barn(c) {
       rrect(c, 12, 28, 40, 30, 2); c.fillStyle = '#e04c3f'; c.fill();
