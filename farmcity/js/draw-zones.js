@@ -238,7 +238,7 @@
     if (o.b && !o.open && !ab) return base(ctx, o, t, opt); // กำลังสร้างครั้งแรก: นั่งร้านแบบบ้าน
     const doorX = G.isPath(o.x + 1, o.y) && !G.isPath(o.x, o.y + 1);
     const k = shopKind(o), pal = k.pal || 0;
-    const key = 'shop|' + pal + '|' + lvl + '|' + (doorX ? 1 : 0);
+    const key = 'shop|' + k.id + '|' + lvl + '|' + (doorX ? 1 : 0); // (0.41) ภาพแยกตามชนิดร้าน
     let e = R.sprite(key, [-56, -100, 100, 62], (c) => shopArt(c, pal, lvl));
     if (ab) e = darkOf(e, key);
     const a = iso(o.x, o.y);
@@ -253,7 +253,7 @@
       return;
     }
     // ชื่อร้านบนป้ายขาว (ด้านเดียวกับหน้าร้าน)
-    const col = ['#b8392f', '#2f66ad', '#2f7f3b'][pal % 3];
+    const col = k.sc || ['#b8392f', '#2f66ad', '#2f7f3b'][pal % 3];
     if (doorX) wallTextX(ctx, o.x + 0.875, o.y + 0.5, 26.3, k.sign, 6.6, col, 34);
     else R.wallText(ctx, o.x + 0.5, o.y + 0.875, 26.3, k.sign, 6.6, col, 34);
     if (o.b && o.b > G.S.town.clock) {
