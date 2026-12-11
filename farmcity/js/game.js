@@ -24,11 +24,11 @@
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  const SIZES = { electric: 2, highway: 2, barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2, office: 2, mall: 2, stadium: 2, amusement: 2, university: 2, airport: 2, citytower: 2, reservoir: 2, agrilab: 2 };
+  const SIZES = { station: 2, cruise: 2, electric: 2, highway: 2, barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2, office: 2, mall: 2, stadium: 2, amusement: 2, university: 2, airport: 2, citytower: 2, reservoir: 2, agrilab: 2 };
   G.size = (type) => SIZES[type] || 1;
   G.isPath = (x, y) => pathSet.has(x + ',' + y);
   G.inMap = (x, y) => x >= 0 && y >= 0 && x < D.MAP_W && y < D.MAP_H;
-  let plazaSet = new Set(), pierSet = new Set();
+  let plazaSet = new Set(), pierSet = new Set(), bridgeSet = new Set();
   G.isPlaza = (x, y) => plazaSet.has(x + ',' + y);
   G.isPier = (x, y) => pierSet.has(x + ',' + y);
   G.isWalk = (x, y) => G.isPath(x, y) || G.isPier(x, y);
@@ -43,7 +43,7 @@
   // ระยะจากจุดถึงขอบเกาะ (บวก = อยู่บนเกาะ)
   G.edge = function (gx, gy) {
     const dx = gx - IS.cx, dy = gy - IS.cy;
-    return G.islandR(Math.atan2(dy, dx)) - Math.hypot(dx, dy);
+    return Math.max(G.islandR(Math.atan2(dy, dx)) - Math.hypot(dx, dy), G.isletEdge(gx, gy)); // (0.36) รวมเกาะเล็ก
   };
   G.pondR = function (th, pd) {
     pd = pd || D.layout.ponds[0];
@@ -57,7 +57,14 @@
     }
     return false;
   };
-  G.isLand = (x, y) => G.inMap(x, y) && G.edge(x + 0.5, y + 0.5) > 0.55 && !G.isPond(x, y);
+  // (0.36) เกาะเล็กมุมขวาบน: เป็นพื้นดินให้เห็นเสมอ แต่ "สร้างของได้" (isLand) หลังสะพานเสร็จ
+  const ISL = D.islet;
+  G.isletR = (th) => ISL.r * (1 + 0.08 * Math.sin(3 * th + 1) + 0.05 * Math.sin(5 * th + 2.2));
+  G.isletEdge = (gx, gy) => { const dx = gx - ISL.cx, dy = gy - ISL.cy; return G.isletR(Math.atan2(dy, dx)) - Math.hypot(dx, dy); };
+  G.mainEdge = (gx, gy) => { const dx = gx - IS.cx, dy = gy - IS.cy; return G.islandR(Math.atan2(dy, dx)) - Math.hypot(dx, dy); };
+  G.isIslet = (x, y) => G.isletEdge(x + 0.5, y + 0.5) > 0.55 && G.mainEdge(x + 0.5, y + 0.5) <= 0.55;
+  G.bridgeOpen = () => !!(S && S.mega && S.mega.bridge && S.mega.bridge.k >= D.mega.bridge.stages);
+  G.isLand = (x, y) => G.inMap(x, y) && G.edge(x + 0.5, y + 0.5) > 0.55 && !G.isPond(x, y) && (!G.isIslet(x, y) || G.bridgeOpen());
   G.isBeach = (x, y) => { const e = G.edge(x + 0.5, y + 0.5); return e <= 0.55 && e > -0.85; };
   const hsh = (a, b) => {
     let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0;
@@ -253,6 +260,8 @@
     S.zones = S.zones || {};
     zoneArr = Object.keys(S.zones).map((k) => { const [x, y] = k.split(',').map(Number); return [x, y, S.zones[k]]; });
     pathSet = new Set(S.paths.map(([x, y]) => x + ',' + y));
+    bridgeSet = new Set(G.bridgeOpen() ? G.bridgeTiles().map(([x, y]) => x + ',' + y) : []); // (0.36) สะพานไปเกาะเล็ก = ถนน
+    bridgeSet.forEach((k) => pathSet.add(k));
     plazaSet = new Set((S.plaza || []).map(([x, y]) => x + ',' + y));
     pierSet = new Set((S.pier || []).map(([x, y]) => x + ',' + y));
     // (0.33) ถนนลาดยาง: เก็บเฉพาะช่องที่ยังเป็นถนนอยู่ (รื้อถนน/ลานหินแล้ว ยางหายไปด้วย)
@@ -543,6 +552,7 @@
     if (type === 'hydro' && !G.nearPond(x, y, n, PWc.pondNear)) return 'โรงไฟฟ้าพลังน้ำต้องอยู่ใกล้บึงน้ำ (ห่างไม่เกิน ' + PWc.pondNear + ' ช่อง) จะได้ใช้น้ำหมุนกังหัน';
     if (type === 'turbine' && !G.nearSea(x, y, n, PWc.coast)) return 'กังหันลมต้องอยู่ใกล้ทะเล (ห่างไม่เกิน ' + PWc.coast + ' ช่อง) ริมทะเลลมแรง';
     // (0.25) ท่าเรือต้องติดทะเล เรือจะได้เข้าเทียบท่า
+    if (type === 'cruise' && !G.nearSea(x, y, n, D.port.coast)) return 'ท่าเรือสำราญต้องอยู่ริมทะเล (ห่างทะเลไม่เกิน ' + D.port.coast + ' ช่อง) เรือจะได้เข้าเทียบท่า'; // (0.36)
     if ((type === 'fishery' || type === 'port') && !G.nearSea(x, y, n, D.port.coast)) return (type === 'port' ? 'ท่าเรือสินค้า' : 'ท่าเรือประมง') + 'ต้องอยู่ริมทะเล (ห่างทะเลไม่เกิน ' + D.port.coast + ' ช่อง) เรือจะได้เข้าเทียบท่า';
     return null;
   }
@@ -773,6 +783,7 @@
       if (D.services[id] && roomy) return { ok: false, msg: G.shopItem(id).name + 'ต้องอยู่ติดถนน คนจะได้เดินทางไปได้' };
       const why = id === 'lot' && free ? 'ที่ดินสร้างบ้านต้องติดถนน'
         : id === 'plot' && free ? 'ที่ดินทำกินต้องติดถนน หรือติดที่ดินทำกินแปลงอื่น'
+        : G.isIslet(x, y) && !G.bridgeOpen() ? 'เกาะเล็กยังข้ามไปไม่ได้ ต้องสร้างสะพานก่อน (โครงการใหญ่ ที่ศาลาว่าการ)' // (0.36)
         : !G.isLand(x, y) ? 'ต้องวางบนพื้นดินของเกาะ' : 'วางตรงนี้ไม่ได้ มีของวางอยู่แล้ว';
       return { ok: false, msg: why };
     }
@@ -818,7 +829,8 @@
       const f = S.citizens.find((c) => c.id === o.owner);
       if (f && f.job === 'rancher') f.job = null; // (0.15) ไม่มีคอกแล้ว ไปหางานใหม่
     }
-    if (o.type === 'port' && S.port) { S.port.ship = null; S.port.next = 0; } // (0.25) รื้อท่าเรือสินค้า: เรือที่จอดอยู่ออกไป
+    if (o.type === 'port' && S.port) { S.port.ship = null; S.port.next = 0; }
+    if (o.type === 'cruise' && S.mega && S.mega.cruise) delete S.mega.cruise; // (0.36) รื้อท่าเรือสำราญ: งวดที่จ่ายแล้วหายไปด้วย // (0.25) รื้อท่าเรือสินค้า: เรือที่จอดอยู่ออกไป
     if (o.type === 'mill' || o.type === 'textile' || o.type === 'office') {
       // รื้อโรงสี/โรงทอผ้า/อาคารสำนักงาน (0.26): ลบโซนตรงนั้นด้วย นักลงทุนจะได้ไม่มาสร้างซ้ำ · คนงานกลับไปว่างงาน
       for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) delete S.zones[(o.x + i) + ',' + (o.y + j)];
@@ -1165,7 +1177,7 @@
       const newShop = D.shop.filter((s) => s.level === S.level);
       const newZones = Object.keys(D.zones).filter((k) => D.zones[k].level === S.level);
       const newAnimals = (D.animalIds || []).filter((a) => D.animals[a].level === S.level && D.animals[a].level > D.zones.live.level);
-      emit('levelup', { level: S.level, crops: newCrops, shop: newShop, zones: newZones, animals: newAnimals, condo: S.level === D.condo.level, office: S.level === D.office.level, bigship: S.level === D.port.big.level, bigoffice: S.level === D.office.bigLevel, welfare: S.level === D.welfare.level });
+      emit('levelup', { level: S.level, crops: newCrops, shop: newShop, zones: newZones, animals: newAnimals, condo: S.level === D.condo.level, office: S.level === D.office.level, bigship: S.level === D.port.big.level, bigoffice: S.level === D.office.bigLevel, welfare: S.level === D.welfare.level, mega: MKEYS.filter((k) => D.mega[k].level === S.level) });
       if (S.level >= D.farm.unlockLevel) G.grantFarmland();
     }
   };
@@ -2541,7 +2553,9 @@
     if (wfb.happy) target = Math.min(100, target + wfb.happy); // (0.34) สวัสดิการรัฐ
     const lightBonus = G.lightBonus(); // (0.35) ถนนสว่างตอนกลางคืน
     if (lightBonus) target = Math.min(100, target + lightBonus);
-    return Object.assign(v, { cpi: ec.cpi, target, shops: G.shopsScore(), shopsBonus, towerBonus, paved: G.pavedScore(), pavedBonus, welfare: wfb, light: G.lightScore(), lightBonus });
+    const trainBonus = G.trainBonus(); // (0.36) บ้านใกล้สถานีรถไฟฟ้า
+    if (trainBonus) target = Math.min(100, target + trainBonus);
+    return Object.assign(v, { cpi: ec.cpi, target, shops: G.shopsScore(), shopsBonus, towerBonus, paved: G.pavedScore(), pavedBonus, welfare: wfb, light: G.lightScore(), lightBonus, train: Math.round(G.trainShare() * 100), trainBonus });
   };
   // เรื่องที่ชาวเมืองไม่พอใจที่สุด
   G.worstFactor = function (f) {
@@ -2594,7 +2608,7 @@
     gdpAdd('ind', w.power);
     if (er.tour) gdpAdd('svc', er.tour); // (0.27) นักท่องเที่ยว
     // (0.27) มหาวิทยาลัย: คนทำงานเก่งขึ้น GDP ทั้งเมือง +10%
-    const um = G.uniMult();
+    const um = G.uniMult() * G.trainMult(); // (0.36) รถไฟฟ้า: คนเดินทางสะดวก GDP เพิ่ม
     if (um > 1) { const g = gdpS(); GKEYS.forEach((k) => { g.cur[k] = (g.cur[k] || 0) * um; }); g.mine *= um; }
   }
   // (0.27) เมืองใหญ่ เลเวล 12–20
@@ -2610,9 +2624,10 @@
   // นักท่องเที่ยว (เหรียญต่อวัน): สวนสนุก + สนามบิน ยิ่งเมืองใหญ่ ยิ่งชาวเมืองมีความสุข ยิ่งมาเยอะ
   G.tourism = function () {
     const ps = ['amusement', 'airport'].map((k) => G.services(k)[0]).filter(Boolean);
-    if (!ps.length) return 0;
     const H = Math.max(0, Math.min(100, T().H || 0));
-    return Math.round((H / 100) * (BC.tourBase + BC.tourPerPop * G.pop()) * ps.reduce((a, o) => a + staffed(o), 0));
+    const isle = G.bridgeOpen() ? Math.round((MG.bridge.tour * H) / 100) : 0; // (0.36) นักท่องเที่ยวข้ามสะพานไปเที่ยวเกาะเล็ก
+    if (!ps.length) return isle;
+    return Math.round((H / 100) * (BC.tourBase + BC.tourPerPop * G.pop()) * ps.reduce((a, o) => a + staffed(o), 0)) + isle;
   };
   G.towerBonus = () => (G.services('citytower').length ? BC.towerBonus : 0);
 
@@ -2938,10 +2953,12 @@
     if (ins) { S.coins = Math.max(0, S.coins - ins); disS().spent = (disS().spent || 0) + ins; }
     t.taxDue = (t.taxDue || 0) + tax; // ภาษีรออยู่ที่ศาลาว่าการ ให้ผู้เล่นแตะเก็บ
     const roads = roadsEndDay(); // (0.35) ค่าซ่อมถนนลาดยาง + ค่าไฟไฟถนน
+    const cruise = cruiseDay(); // (0.36) เรือสำราญ
     const welfare = welfareEndDay(); // (0.34) สวัสดิการรัฐ
     const events = [];
     if (roads && roads.decayed) events.push({ k: 'roaddecay', text: `งบซ่อมถนนไม่พอ ถนนลาดยางชำรุดกลับเป็นถนนดิน ${roads.decayed} ช่อง (ค่าซ่อมวันละ ${roads.tiles * RD.upkeep} เหรียญ)` });
     if (roads && roads.dark) events.push({ k: 'lampdark', text: 'เงินไม่พอจ่ายค่าไฟไฟถนน การไฟฟ้าตัดไฟถนนไว้ 1 วัน' });
+    if (cruise && cruise.k === 'arrive') events.push({ k: 'cruise', text: `เรือสำราญ "${cruise.name}" เข้าเทียบท่า นักท่องเที่ยวขึ้นฝั่งจ่ายเงินให้เมือง +${cruise.pay.toLocaleString('en-US')} เหรียญ` });
     if (welfare && welfare.off.length) events.push({ k: 'welfareoff', text: `เงินในคลังไม่พอจ่ายสวัสดิการ หยุด${welfare.off.map((k) => WNAME[k]).join(' ')}ไว้ก่อน เปิดใหม่ได้ที่ศาลาว่าการ` });
 
     // เศรษฐกิจดี: ชาวเมืองสร้างบ้านเอง (0.15: บางครอบครัวสร้างตึกแถวเปิดร้านในโซนพาณิชย์ · ไม่มีที่ก็เข้าคอนโด)
@@ -3039,6 +3056,7 @@
     t.report = { day: t.day, sold: t.sold, demand: t.buys.length, tax, workers, sick: js.sick, svc, H: t.H, protest, events, f, econ: er, gdp, tour: er.tour || 0, ins };
     if (welfare) t.report.welfare = welfare;
     if (roads) t.report.roads = roads;
+    if (cruise && cruise.k === 'arrive') t.report.cruise = cruise.pay;
     if (G.clothOn()) t.report.cloth = { sold: t.clothSold || 0, want: (t.cbuys || []).length, stock: G.clothStock() };
     t.day++;
     t.time = 0;
@@ -3068,6 +3086,7 @@
     portTick(); // (0.25) เรือสินค้า
     paveTick(dt); // (0.33) กรมทางหลวงลาดยางถนน
     lampTick(dt); // (0.35) การไฟฟ้าติดไฟถนน
+    megaTick(); // (0.36) โครงการใหญ่
     S.objects.forEach((o) => {
       if ((o.type === 'house' || o.type === 'mill' || o.type === 'textile' || o.type === 'condo' || o.type === 'office') && o.b && t.clock >= o.b) {
         if (o.type === 'condo') { o.b = 0; emit('built', { o, moved: condoOpen(o) }); return; }
@@ -3080,6 +3099,137 @@
     });
     if (t.time >= D.DAY_LEN) endDay();
   };
+
+  // =============================================================
+  //  โครงการใหญ่ของเมือง (0.36): สะพานไปเกาะเล็ก · รถไฟฟ้ารอบเมือง · ท่าเรือสำราญ
+  //  S.mega = { bridge|skytrain|cruise: { k: งวดที่สร้างเสร็จ, at: นาฬิกาเมืองที่งวดที่กำลังสร้างจะเสร็จ (0 = ไม่ได้สร้าง), spent } }
+  //  จ่ายงวด (G.megaPay) → ช่างสร้าง D.mega.days วัน → งวดเสร็จ → จ่ายงวดถัดไปได้ · ครบทุกงวด = โครงการเสร็จ
+  //  เกาะเล็ก: พื้นดินที่เห็นตั้งแต่เริ่ม (G.isletEdge) สร้างของได้หลังสะพานเสร็จ · สะพาน = ถนนข้ามทะเล (bridgeSet ใน pathSet)
+  //  รถไฟฟ้า: สถานี (type station) 2–6 แห่ง · รางยกระดับเชื่อมเป็นวงแบบมุมฉาก (G.trainLoop) · เสร็จแล้วบ้านในวงสถานีได้ประโยชน์
+  //  ท่าเรือสำราญ: อาคาร type cruise ริมทะเล · เสร็จแล้วเรือแวะทุก every วัน (จอด 1 วัน) นักท่องเที่ยวจ่ายเงินตอนเรือมา
+  // =============================================================
+  const MG = D.mega, MKEYS = ['bridge', 'skytrain', 'cruise'];
+  const megaS = (id) => { if (!S.mega) S.mega = {}; return S.mega[id] || (S.mega[id] = { k: 0, at: 0, spent: 0 }); };
+  G.megaDone = (id) => !!(S.mega && S.mega[id] && S.mega[id].k >= MG[id].stages);
+  G.megaStage = (id) => (S.mega && S.mega[id] ? S.mega[id].k : 0);
+  G.megaInfo = function (id) {
+    const c = MG[id], m = (S.mega && S.mega[id]) || { k: 0, at: 0 }, clock = T().clock;
+    let why = null;
+    if (S.level < c.level) why = 'ปลดล็อกเลเวล ' + c.level;
+    else if (id === 'skytrain' && G.services('station').length < c.minSt) why = `วางสถานีรถไฟฟ้าอย่างน้อย ${c.minSt} สถานีก่อน (ตอนนี้ ${G.services('station').length})`;
+    else if (id === 'cruise' && !G.services('cruise').length) why = 'วางท่าเรือสำราญริมทะเลก่อน (ร้านค้า หมวดโครงการใหญ่)';
+    const done = m.k >= c.stages, building = !!m.at && !done;
+    return { id, name: c.name, n: c.stages, k: m.k, cost: c.cost, lock: S.level < c.level, why, done, building, left: building ? Math.max(0, m.at - clock) : 0,
+      p: building ? Math.min(1, 1 - (m.at - clock) / (MG.days * D.DAY_LEN)) : 0, spent: m.spent || 0, can: !why && !done && !building && S.coins >= c.cost };
+  };
+  G.megaPay = function (id) {
+    const inf = G.megaInfo(id);
+    if (inf.done) return { ok: false, msg: 'โครงการนี้เสร็จแล้ว' };
+    if (inf.building) return { ok: false, msg: 'ช่างยังสร้างงวดนี้อยู่' };
+    if (inf.why) return { ok: false, msg: inf.why };
+    if (S.coins < inf.cost) return { ok: false, msg: `เงินไม่พอ (งวดละ ${inf.cost.toLocaleString('en-US')} เหรียญ)` };
+    S.coins -= inf.cost;
+    const m = megaS(id);
+    m.at = T().clock + MG.days * D.DAY_LEN;
+    m.spent = (m.spent || 0) + inf.cost;
+    dirty = true;
+    emit('mega', { id, k: 'pay', stage: m.k + 1 });
+    return { ok: true };
+  };
+  function megaTick() {
+    if (!S.mega) return;
+    const clock = T().clock;
+    MKEYS.forEach((id) => {
+      const m = S.mega[id];
+      if (!m || !m.at || clock < m.at) return;
+      if (id === 'cruise' && !G.services('cruise').length) { m.at = 0; return; }
+      m.at = 0;
+      m.k++;
+      dirty = true;
+      const done = m.k >= MG[id].stages;
+      if (done) megaFinish(id);
+      emit('mega', { id, k: done ? 'done' : 'stage', stage: m.k });
+    });
+  }
+  function megaFinish(id) {
+    if (id === 'bridge') {
+      // ต่อถนนที่หัวสะพานทั้งสองฝั่งให้ (ถ้าว่าง) แล้วสร้างเครือข่ายถนนใหม่
+      const bt = G.bridgeTiles();
+      if (bt.length) {
+        const x = bt[0][0], ends = [[x, bt[0][1] - 1], [x, bt[bt.length - 1][1] + 1]];
+        rebuild();
+        ends.forEach(([ex, ey]) => { if (G.isLand(ex, ey) && !G.isPath(ex, ey) && !G.objAt(ex, ey)) S.paths.push([ex, ey]); });
+      }
+      rebuild();
+      emit('road', { bridge: 1 });
+    }
+    if (id === 'cruise') megaS('cruise').next = T().day + 1;
+  }
+  G.megaFinishNow = function (id) { const m = megaS(id); m.k = MG[id].stages; m.at = 0; megaFinish(id); emit('mega', { id, k: 'done', stage: m.k }); }; // ทดสอบ
+  // ---------- สะพาน + เกาะเล็ก ----------
+  let bridgeCache = null;
+  // ช่องทะเลตามแนว x = bx ระหว่างเกาะเล็กกับเกาะใหญ่ (เรียงจากฝั่งเกาะเล็ก)
+  G.bridgeTiles = function () {
+    if (bridgeCache) return bridgeCache;
+    const x = ISL.bx, out = [];
+    let y = Math.floor(ISL.cy);
+    while (y < D.MAP_H && G.isletEdge(x + 0.5, y + 0.5) > 0.55) y++;
+    while (y < D.MAP_H && G.mainEdge(x + 0.5, y + 0.5) <= 0.55) { out.push([x, y]); y++; }
+    return (bridgeCache = out);
+  };
+  G.isBridge = (x, y) => bridgeSet.has(x + ',' + y);
+  G.isletTiles = function () {
+    const out = [];
+    for (let x = 0; x < D.MAP_W; x++) for (let y = 0; y < D.MAP_H; y++) if (G.isIslet(x, y) && !G.isPond(x, y)) out.push([x, y]);
+    return out;
+  };
+  // ---------- รถไฟฟ้า ----------
+  const ctr = (o) => [o.x + 1, o.y + 1];
+  // วงรางรถไฟฟ้า: สถานีเรียงตามมุมรอบจุดกลาง · ระหว่างสถานีเดินแนว x แล้วแนว y (มุมฉาก) · คืน { pts, len, st }
+  G.trainLoop = function () {
+    const st = G.services('station');
+    if (st.length < 2) return null;
+    const cx = st.reduce((a, o) => a + o.x + 1, 0) / st.length, cy = st.reduce((a, o) => a + o.y + 1, 0) / st.length;
+    const ord = st.slice().sort((a, b) => Math.atan2(a.y + 1 - cy, a.x + 1 - cx) - Math.atan2(b.y + 1 - cy, b.x + 1 - cx) || a.id - b.id);
+    const pts = [];
+    ord.forEach((o, i) => {
+      const [ax, ay] = ctr(o), [bx, by] = ctr(ord[(i + 1) % ord.length]);
+      pts.push([ax, ay]);
+      if (ax !== bx && ay !== by) pts.push([bx, ay]);
+    });
+    pts.push(pts[0].slice());
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]);
+    return { pts, len, st: ord };
+  };
+  G.trainOn = () => G.megaDone('skytrain') && G.services('station').length >= MG.skytrain.minSt;
+  G.trainShare = function () {
+    if (!G.trainOn()) return 0;
+    const hs = liveHouses(), st = G.services('station');
+    if (!hs.length) return 0;
+    return hs.filter((h) => st.some((o) => G.covers(o, h.x, h.y))).length / hs.length;
+  };
+  G.trainBonus = () => Math.round(MG.skytrain.happy * G.trainShare());
+  G.trainMult = () => 1 + MG.skytrain.gdp * G.trainShare();
+  // ---------- ท่าเรือสำราญ ----------
+  // จบวัน: เรือที่จอดวันนี้ออก · ถึงรอบ = เรือลำใหม่มาพรุ่งนี้เช้า นักท่องเที่ยวจ่ายเงินทันที
+  function cruiseDay() {
+    if (!G.megaDone('cruise')) return null;
+    const o = G.services('cruise')[0], m = megaS('cruise'), t = T();
+    if (!o) return null;
+    if (m.here) { m.here = 0; m.next = t.day + MG.cruise.every; return { k: 'leave' }; }
+    if (t.day + 1 < (m.next || 0)) return null;
+    const C = MG.cruise, H = Math.max(0, Math.min(100, t.H || 0));
+    const pay = Math.round((C.pay + C.perPop * G.pop()) * (0.5 + H / 200) * staffed(o));
+    S.coins += pay;
+    m.here = t.day + 1;
+    m.visits = (m.visits || 0) + 1;
+    m.earned = (m.earned || 0) + pay;
+    m.name = D.port.names[(m.visits - 1) % D.port.names.length];
+    return { k: 'arrive', pay, name: m.name };
+  }
+  G.cruiseDayNow = () => cruiseDay(); // ทดสอบ
+  G.cruiseHere = () => !!(S.mega && S.mega.cruise && S.mega.cruise.here === T().day && G.services('cruise').length);
 
   // =============================================================
   //  ถนนลาดยาง (0.33): กรมทางหลวงส่งคนงานลาดยางถนนดินทีละช่อง เริ่มจากถนนใกล้ศาลาว่าการ ไล่ตามถนนออกไป (ใกล้ก่อน)
@@ -3101,7 +3251,7 @@
       }
     return false;
   };
-  G.paveable = (x, y) => pathSet.has(x + ',' + y) && !plazaSet.has(x + ',' + y) && !pierSet.has(x + ',' + y);
+  G.paveable = (x, y) => pathSet.has(x + ',' + y) && !plazaSet.has(x + ',' + y) && !pierSet.has(x + ',' + y) && !bridgeSet.has(x + ',' + y);
   G.paveCrew = () => { const o = G.services('highway')[0]; return o ? G.workersAt(o).filter((c) => !G.isSick(c)).length : 0; };
   // ช่องถนนทั้งหมดที่ลาดยางได้ เรียงจากใกล้ศาลาว่าการตามถนน (ถนนที่ไม่ต่อกับศาลาว่าการอยู่ท้ายสุด)
   function paveOrder() {

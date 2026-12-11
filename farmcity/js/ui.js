@@ -8,6 +8,38 @@
   const ICON = {};
   const icon = (id) => ICON[id] || '';
   // (0.34) แยกค่าสวัสดิการ: "ไฟฟ้า 240 · น้ำ 120 · รักษา 5 คน 200"
+  // (0.36) โครงการใหญ่: การ์ดสถานะ + ปุ่มจ่ายงวด (ใช้ทั้งในศาลาว่าการและป๊อปอัปอาคาร)
+  const MEGA_ICON = { bridge: 'bridge', skytrain: 'station', cruise: 'cruise' };
+  const MEGA_DONE = {
+    bridge: () => `เกาะเล็กสร้างของได้แล้ว · นักท่องเที่ยวข้ามสะพานไปเที่ยว วันละราว ${fmt(Math.round(D.mega.bridge.tour * (G.S.town.H || 0) / 100))} เหรียญ`,
+    skytrain: () => G.trainOn() ? `รถไฟฟ้าวิ่งแล้ว · บ้านใกล้สถานี ${Math.round(G.trainShare() * 100)}% (ความสุข +${G.trainBonus()} · GDP +${Math.round((G.trainMult() - 1) * 100)}%)` : 'รางเสร็จแล้ว ต้องมีสถานีอย่างน้อย 2 สถานีรถไฟฟ้าถึงจะวิ่ง',
+    cruise: () => { const m = G.S.mega.cruise || {}; return G.cruiseHere() ? `เรือ "${m.name}" จอดอยู่วันนี้ · มาแล้ว ${m.visits || 0} เที่ยว ได้เงิน ${fmt(m.earned || 0)}` : `เรือแวะทุก ${D.mega.cruise.every} วัน · ลำถัดไปวันที่ ${(m.next || 0) + 1} · มาแล้ว ${m.visits || 0} เที่ยว ได้เงิน ${fmt(m.earned || 0)}`; },
+  };
+  const megaCard = (id) => {
+    const inf = G.megaInfo(id), c = D.mega[id], pct = Math.round(((inf.k + (inf.building ? inf.p : 0)) / inf.n) * 100);
+    const status = inf.done ? MEGA_DONE[id]()
+      : inf.building ? `ช่างกำลังสร้างงวดที่ ${inf.k + 1}/${inf.n} · อีก ${fmtTime(inf.left)}`
+      : inf.why ? inf.why
+      : `สร้างแล้ว ${inf.k}/${inf.n} งวด · งวดละ ${fmt(inf.cost)} เหรียญ (สร้างงวดละ ${D.mega.days} วัน)`;
+    const btn = inf.done || inf.lock ? '' : `<button class="btn ${inf.can ? 'green' : 'ghost'} sm" data-mega="${id}" ${inf.can ? '' : 'disabled'}>${inf.building ? 'กำลังสร้าง…' : `จ่ายงวดที่ ${inf.k + 1} · ${fmt(inf.cost)}`}</button>`;
+    return `<div class="card row ${inf.lock ? 'locked' : ''}"><img class="big" src="${icon(MEGA_ICON[id])}" alt=""><div class="grow1"><b>${c.name}</b><small>${status}</small>` +
+      (inf.lock ? '' : `<div class="fbar"><div class="good" style="width:${pct}%"></div></div>`) + `</div>` + (inf.lock ? `<span class="lvtag">Lv.${c.level}</span>` : btn) + '</div>';
+  };
+  function megaSection() {
+    if (G.S.level < D.mega.bridge.level - 2) return '';
+    return `<div class="sub">โครงการใหญ่ของเมือง <small class="soft">จ่ายเป็นงวด แต่ละงวดช่างสร้าง ${D.mega.days} วัน · หยุดกลางทางได้</small></div><div class="list">` + ['bridge', 'skytrain', 'cruise'].map(megaCard).join('') + '</div>';
+  }
+  function wireMega(root, after) {
+    root.querySelectorAll('[data-mega]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.mega, r = G.megaPay(id);
+        if (r.ok) { FC.A.coin(); UI.toast(`จ่ายงวดที่ ${G.megaStage(id) + 1} ของ${D.mega[id].name}แล้ว ช่างเริ่มสร้าง ${D.mega.days} วัน`); G.markDirty(); }
+        else { FC.A.err(); UI.toast(r.msg, 'warn'); }
+        if (after) after();
+      };
+    });
+  }
+  UI.megaCard = megaCard;
   const welfareParts = (w) => [w.power ? 'ไฟฟ้า ' + fmt(w.power) : '', w.water ? 'น้ำประปา ' + fmt(w.water) : '', w.med ? `รักษา ${w.cases} คน ${fmt(w.med)}` : ''].filter(Boolean).join(' · ');
   // 0.17 กรอบปุ่มบนจอเกม (ตอนหมุนจอ getBoundingClientRect ให้พิกัดจอจริง ต้องแปลง)
   const rectOf = (el) => (FC.APP ? FC.APP.rect(el) : el.getBoundingClientRect());
@@ -82,12 +114,18 @@
       if (r.tour) UI.toastQ(`นักท่องเที่ยวมาเที่ยวเมืองเรา จ่ายค่าเที่ยว +${fmt(r.tour)} เหรียญ`); // (0.27)
       if (r.ins) UI.toastQ(`เบี้ยประกันภัยเมือง -${fmt(r.ins)} เหรียญ`); // (0.28)
       if (r.welfare && r.welfare.total) UI.toastQ(`สวัสดิการรัฐเมื่อวาน -${fmt(r.welfare.total)} เหรียญ (${welfareParts(r.welfare)})`); // (0.34)
+      if (r.cruise) FC.A.coin(); // (0.36) เรือสำราญ (ข้อความอยู่ใน events)
       if (r.roads && (r.roads.upkeep || r.roads.bill)) UI.toastQ([r.roads.upkeep ? `ค่าซ่อมถนนลาดยาง -${fmt(r.roads.upkeep)}` : '', r.roads.bill ? `ค่าไฟไฟถนน -${fmt(r.roads.bill)}` : ''].filter(Boolean).join(' · ') + ' เหรียญ'); // (0.35)
       r.events.forEach((ev) => UI.toastQ(ev.text, ev.k === 'leave' || ev.k === 'welfareoff' || ev.k === 'roaddecay' || ev.k === 'lampdark' ? 'warn' : ''));
       if (r.protest) UI.toastQ('ชาวเมืองประท้วงหน้าศาลาว่าการ! แตะศาลาว่าการเพื่อดูว่าเขาไม่พอใจเรื่องอะไร', 'warn');
       if (r.cloth && r.cloth.want - r.cloth.sold >= 2) UI.toastQ(`เมื่อวานมีคนไปซื้อเสื้อผ้า ${r.cloth.want} คน ได้แค่ ${r.cloth.sold} คน`, 'warn');
       if (r.protest) FC.A.err(); else FC.A.coin();
       nextLevelIntro();
+    });
+    G.on('mega', (d) => { // (0.36) งวดเสร็จ / โครงการเสร็จ
+      const c = D.mega[d.id];
+      if (d.k === 'stage') UI.toastQ(`${c.name}: สร้างงวดที่ ${d.stage}/${c.stages} เสร็จแล้ว จ่ายงวดถัดไปได้ที่ศาลาว่าการ`);
+      if (d.k === 'done') { UI.toastQ(`🎉 ${c.name}เสร็จสมบูรณ์แล้ว! ` + (d.id === 'bridge' ? 'เกาะเล็กสร้างของได้แล้ว ต่อถนนข้ามสะพานไปได้เลย' : d.id === 'skytrain' ? 'รถไฟฟ้าเริ่มวิ่งแล้ว' : 'เรือสำราญลำแรกจะมาพรุ่งนี้')); FC.A.level(); }
     });
     G.on('sick', (d) => {
       const CARE = { none: 'ไม่มีหมอใกล้บ้าน หายใน 3 วัน', osm: 'อสม. ช่วยดูแล หายใน 2 วัน', clinic: 'รพ.สต. ดูแล หายใน 1 วัน', hospital: 'ไปนอนโรงพยาบาล หายในครึ่งวัน' };
@@ -629,6 +667,7 @@
 
   // ---------------- ป๊อปอัปอาคารบริการของรัฐ ----------------
   UI.openServiceTip = function (o) {
+    let megaTip = null;
     const n = G.size(o.type), c = R.iso(o.x + n / 2, o.y + n / 2);
     const it = G.shopItem(o.type), sv = D.services[o.type];
     const homes = G.S.objects.filter((h) => h.type === 'house' && !h.abandoned);
@@ -662,6 +701,11 @@
           : '<br>คนงานพักอยู่ ทำงาน 7 โมงเช้า ถึง 5 โมงเย็นครึ่ง') +
         `<br>ใช้ไปแล้ว ${fmt(st.spent)} เหรียญ · บ้านติดถนนลาดยาง ${G.pavedScore()}% (ความสุข +${G.pavedBonus()})` +
         (G.pavedCount() ? `<br>ค่าซ่อมถนนลาดยางวันละ ${fmt(G.pavedCount() * D.road.upkeep)} เหรียญ (ช่องละ ${D.road.upkeep}) · เงินไม่พอ ถนนจะชำรุดกลับเป็นถนนดิน` : ''); // (0.35)
+    }
+    if (o.type === 'station' || o.type === 'cruise') { // (0.36) โครงการใหญ่
+      const id = o.type === 'station' ? 'skytrain' : 'cruise';
+      lines = o.type === 'station' ? `สถานีรถไฟฟ้า ${G.services('station').length}/6 สถานี · บ้านในวงสีเขียวได้ประโยชน์เมื่อรถไฟฟ้าวิ่ง` : 'ท่าเรือสำราญ · เรือสำราญพานักท่องเที่ยวมาจ่ายเงินให้เมือง';
+      megaTip = id;
     }
     if (o.type === 'electric') { // (0.35) ไฟถนน
       const st = G.lampStat(), LT = D.lights;
@@ -701,9 +745,11 @@
       : o.type === 'electric' && G.pavedCount() ? `<button class="btn ${G.lampStat().off ? 'green' : 'ghost'} sm" data-lamp="1">${G.lampStat().off ? 'ติดไฟต่อ' : 'หยุดติดไฟ'}</button>` : ''; // (0.35)
     let acts = actsHtml(o);
     if (pv) acts = acts ? acts.replace('<div class="acts">', '<div class="acts">' + pv) : `<div class="acts">${pv}</div>`;
+    const mg = megaTip ? `<div class="list megatip">${megaCard(megaTip)}</div>` : ''; // (0.36)
     showBubble({ kind: 'obj', o, ax: c[0], ay: bb ? bb[1] + 8 : c[1] - (n > 1 ? 118 : 70) },
-      `<div class="tip"><img src="${icon(o.type)}" alt=""><div class="tipbody"><b>${it ? it.name : o.type}</b><small>${lines}</small>${acts}</div></div>`);
-    wireActs(o, D.jobs[o.type] ? ' (คนทำงานจะตกงาน ไม่ได้เงินคืน)' : null);
+      `<div class="tip"><img src="${icon(o.type)}" alt=""><div class="tipbody"><b>${it ? it.name : o.type}</b><small>${lines}</small>${mg}${acts}</div></div>`);
+    if (megaTip) wireMega($('bubble'), () => UI.openServiceTip(o));
+    wireActs(o, o.type === 'cruise' && G.megaStage('cruise') ? ' (งวดที่จ่ายแล้วหายไปด้วย)' : D.jobs[o.type] ? ' (คนทำงานจะตกงาน ไม่ได้เงินคืน)' : null);
     const pb = $('bubble').querySelector('[data-pave]');
     if (pb) pb.onclick = () => { FC.A.click(); G.setPaving(G.paveStat().off); UI.openServiceTip(o); };
     const lb = $('bubble').querySelector('[data-lamp]');
@@ -1674,7 +1720,7 @@
     const S = G.S;
     // ผังเมือง: วาดโซนแล้วชาวเมืองสร้างเอง (ไม่เสียเงิน)
     // (0.17.4) แถบหมวดด้านบน แตะแล้วเลื่อนไปหมวดนั้นทันที ไม่ต้องเลื่อนหาไกล
-    const cats = ['ฟาร์ม', 'เมือง', 'ท่าเรือ', 'บริการรัฐ', 'รับมือภัย', 'ชุมชน', 'ตกแต่ง'].filter((c) => D.shop.some((it) => it.cat === c)); // (0.25) +ท่าเรือ
+    const cats = ['ฟาร์ม', 'เมือง', 'ท่าเรือ', 'บริการรัฐ', 'โครงการใหญ่', 'รับมือภัย', 'ชุมชน', 'ตกแต่ง'].filter((c) => D.shop.some((it) => it.cat === c)); // (0.25) +ท่าเรือ
     let h = '<div class="jump">' + ['ผังเมือง'].concat(cats, ['เร็ว ๆ นี้']).map((c, i) => `<button class="${i ? '' : 'on'}" data-jump="${i}">${c}</button>`).join('') + '</div>';
     h += '<div class="sub" data-sec="0">ผังเมือง <small class="soft">วาดโซน แล้วชาวเมืองมาสร้างเอง (ไม่เสียเงิน)</small></div><div class="list">';
     // (0.26) บอกตั้งแต่ก่อนถึงเลเวลว่าคอนโด/อาคารสำนักงาน นักลงทุนสร้างให้เอง (ผู้เล่นซื้อเองไม่ได้)
@@ -2003,6 +2049,12 @@
        h += `<div class="fac"><div class="fhead"><b>ถนนลาดยางหน้าบ้าน</b><small>โบนัส: บ้านที่ติดถนนลาดยาง</small><span class="fval ${sv ? 'good' : 'mid'}">+${f.pavedBonus || 0}</span></div>` +
          `<div class="fbar"><div class="good" style="width:${sv}%"></div></div><small class="flive">บ้านติดถนนลาดยาง ${sv}% · ฝุ่นน้อยลง ป่วยน้อยลง · ค่าซ่อมวันละ ${fmt(G.pavedCount() * D.road.upkeep)}</small></div>`;
      }
+     // (0.36) รถไฟฟ้า: บ้านใกล้สถานี
+     if (gname === 'ชีวิตดี' && G.trainOn()) {
+       const sv = f.train || 0;
+       h += `<div class="fac"><div class="fhead"><b>ใกล้สถานีรถไฟฟ้า</b><small>โบนัส: บ้านในวงของสถานีรถไฟฟ้า</small><span class="fval ${sv ? 'good' : 'mid'}">+${f.trainBonus || 0}</span></div>` +
+         `<div class="fbar"><div class="good" style="width:${sv}%"></div></div><small class="flive">บ้านใกล้สถานี ${sv}% · เดินทางสะดวก GDP +${Math.round((G.trainMult() - 1) * 100)}%</small></div>`;
+     }
      // (0.35) ไฟถนนสว่างตอนกลางคืน
      if (gname === 'ชีวิตดี' && G.services('electric').length) {
        const sv = f.light || 0, ls = G.lampStat();
@@ -2027,6 +2079,8 @@
       });
       h += '</div>';
     }
+    // (0.36) โครงการใหญ่ของเมือง: จ่ายเป็นงวด
+    h += megaSection();
     // (0.34) สวัสดิการรัฐ: รัฐจ่ายแทนชาวเมือง เปิด/ปิดทีละเรื่อง
     {
       const WF = D.welfare, lockedW = S.level < WF.level;
@@ -2063,6 +2117,7 @@
     body.querySelectorAll('[data-tax]').forEach((b) => {
       b.onclick = () => { FC.A.click(); G.setTax(+b.dataset.tax); };
     });
+    wireMega(body);
     body.querySelectorAll('[data-wf]').forEach((b) => { // (0.34)
       b.onclick = () => {
         FC.A.click();
@@ -2476,8 +2531,9 @@
         h += '<div class="sub">ผังเมืองมีโซนใหม่</div><div class="unlocks">' + d.zones.map((k) =>
           `<div class="unl"><img src="${icon('zone_' + k)}" alt=""><b>${D.zones[k].name}</b>${k === 'live' ? '<small>เลี้ยงไก่ได้ไข่</small>' : k === 'com' ? '<small>ตึกแถวเปิดร้าน</small>' : ''}</div>`).join('') + '</div>';
       }
-      if (d.bigship || d.bigoffice || d.welfare) { // (0.27) · (0.34) สวัสดิการรัฐ
+      if (d.bigship || d.bigoffice || d.welfare || (d.mega && d.mega.length)) { // (0.27) · (0.34) สวัสดิการรัฐ · (0.36) โครงการใหญ่
         h += '<div class="sub">เมืองโตขึ้น</div><div class="unlocks">' +
+          (d.mega || []).map((k) => `<div class="unl"><img src="${icon(k === 'bridge' ? 'bridge' : k === 'skytrain' ? 'station' : 'cruise')}" alt=""><b>${D.mega[k].name}</b><small>โครงการใหญ่ (ศาลาว่าการ)</small></div>`).join('') +
           (d.welfare ? `<div class="unl"><img src="${icon('health')}" alt=""><b>สวัสดิการรัฐ</b><small>ไฟ น้ำ รักษาฟรี (ตั้งที่ศาลาว่าการ)</small></div>` : '') +
           (d.bigship ? `<div class="unl"><img src="${icon('port')}" alt=""><b>เรือลำใหญ่</b><small>สั่งเยอะ โบนัสมากขึ้น</small></div>` : '') +
           (d.bigoffice ? `<div class="unl"><img src="${icon('office')}" alt=""><b>ออฟฟิศสูงขึ้น</b><small>จ้างได้ ${D.office.bigSlots} คน (ติดถนนลาดยาง)</small></div>` : '') + '</div>';

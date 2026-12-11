@@ -261,6 +261,7 @@
     // (0.25) เรือประมง / เรือสินค้า (วาดสด เรียงลึกตื้นพร้อมของอื่น)
     if (FC.SEA) FC.SEA.items(t).forEach((b) => { const c = R.iso(b.gx, b.gy); if (vis(c[0], c[1], 160)) list.push(b); });
     if (FC.ROADWORK) FC.ROADWORK.items(t).forEach((b) => list.push(b)); // (0.33) รถบดถนน คนงานลาดยาง
+    if (FC.MEGA) FC.MEGA.items(t).forEach((b) => { const c = R.iso(b.gx, b.gy); if (vis(c[0], c[1], 260)) list.push(b); }); // (0.36) โครงการใหญ่
     if (FC.PLANES) FC.PLANES.items().forEach((b) => { const c = R.iso(b.gx, b.gy); if (vis(c[0], c[1], 420)) list.push(b); }); // (0.27) เครื่องบินที่สนามบิน
     // (0.16) เสาไฟถนนหน้าบ้านที่มีไฟฟ้า
     const lamps = lampTiles();

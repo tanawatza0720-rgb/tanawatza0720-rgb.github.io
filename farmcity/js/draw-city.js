@@ -32,6 +32,7 @@
     R.walls(c, x0, y0, x1, y1, 0, h, wallL, wallR);
     R.top(c, x0, y0, x1, y1, h, roof);
   }
+  R.box2d = box2d; // (0.36) draw-mega.js ใช้วาดภาพสำรอง
   function cross(c, x, y, s, col) {
     c.fillStyle = col;
     c.fillRect(x - s * 0.32, y - s, s * 0.64, s * 2);

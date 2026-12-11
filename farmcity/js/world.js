@@ -24,6 +24,16 @@
     }
     return pts;
   }
+  // (0.36) เกาะเล็ก: เส้นขอบแบบเดียวกับเกาะใหญ่ (ทุกเส้นที่ใช้ W.coast จะมีเกาะเล็กด้วย: ทราย หญ้า น้ำตื้น ฟองคลื่น)
+  function isletGrid(off, n) {
+    const pts = [], ISL = D.islet;
+    for (let i = 0; i < n; i++) {
+      const th = (i / n) * TAU;
+      const r = FC.G.isletR(th) + off;
+      pts.push([ISL.cx + Math.cos(th) * r, ISL.cy + Math.sin(th) * r]);
+    }
+    return pts;
+  }
   function pondGrid(off, n, pd) {
     const pts = [];
     for (let i = 0; i < n; i++) {
@@ -45,16 +55,17 @@
     target.closePath();
   }
   const pathCache = new Map();
-  function worldPath(key, gridPts, dy) {
+  function worldPath(key, gridPts, dy, more) {
     let p = pathCache.get(key);
     if (!p) {
       p = new Path2D();
       smooth(p, gridPts().map((g) => { const w = iso(g[0], g[1]); return [w[0], w[1] + (dy || 0)]; }));
+      if (more) smooth(p, more().map((g) => { const w = iso(g[0], g[1]); return [w[0], w[1] + (dy || 0)]; }));
       pathCache.set(key, p);
     }
     return p;
   }
-  W.coast = (off, dy) => worldPath('c' + off.toFixed(3) + '|' + (dy || 0), () => coastGrid(off, 220), dy);
+  W.coast = (off, dy) => worldPath('c' + off.toFixed(3) + '|' + (dy || 0), () => coastGrid(off, 220), dy, () => isletGrid(off, 80));
   W.pond = (off, i) => {
     i = i || 0;
     const pd = D.layout.ponds[i];
@@ -89,7 +100,8 @@
 
   W.buildGround = function () {
     const amp = IS.waves.reduce((a, w) => a + Math.abs(w[1]), 0);
-    const rg = IS.r0 + amp + 1.7;
+    const ISL = D.islet;
+    const rg = Math.max(IS.r0 + amp + 1.7, Math.hypot(ISL.cx - IS.cx, ISL.cy - IS.cy) + ISL.r * 1.15 + 1.7); // (0.36) รวมเกาะเล็ก
     const c0 = iso(IS.cx, IS.cy);
     const hw = (rg * Math.SQRT2 * TW) / 2 + 30, hh = (rg * Math.SQRT2 * TH) / 2 + 40;
     const ox = c0[0] - hw, oy = c0[1] - hh;
@@ -382,6 +394,7 @@
     const S = FC.G.S;
     const tiles = S.paths.slice();
     if (S.pier && S.pier.length) tiles.push(S.pier[0]);
+    if (FC.G.bridgeOpen && FC.G.bridgeOpen()) { const bt = FC.G.bridgeTiles(); if (bt.length) tiles.push(bt[0], bt[bt.length - 1]); } // (0.36) ถนนต่อเข้าหัวสะพาน
     const set = new Set(tiles.map((p) => p[0] + ',' + p[1]));
     const segs = new Path2D(), ruts = new Path2D();
     const plaza = (x, y) => FC.G.isPlaza && FC.G.isPlaza(x, y);

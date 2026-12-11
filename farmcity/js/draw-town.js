@@ -516,6 +516,8 @@
     dock: { shirt: '#f28c28', hat: 'hard', pants: '#34495e' },       // (0.25) คนงานท่าเรือ
     road: { shirt: '#f6f2e8', vest: true, hat: 'hard', pants: '#3a3f4a' }, // (0.33) คนงานกรมทางหลวง เสื้อกั๊กสะท้อนแสง
     elec: { shirt: '#6b3fa0', hat: 'hard', pants: '#34495e', badge: true }, // (0.35) ช่างการไฟฟ้า เสื้อสีม่วง
+    rail: { shirt: '#24306e', hat: 'cap', pants: '#2f3b52', tie: '#f2c230' }, // (0.36) พนักงานรถไฟฟ้า
+    ship: { shirt: '#ffffff', hat: 'cap', pants: '#24306e', badge: true }, // (0.36) พนักงานท่าเรือสำราญ
     mall: { shirt: '#e2473a', pants: '#3a3f4a' },                      // (0.27) พนักงานห้าง
     sport: { shirt: '#3f7fc2', hat: 'cap', pants: '#2f4a8a' },         // (0.27) สนามกีฬา
     fun: { shirt: '#f2c230', hat: 'cap', pants: '#3e4a66' },           // (0.27) สวนสนุก
@@ -531,6 +533,7 @@
     weather: 'officer', reservoir: 'worker', agrilab: 'officer', // (0.28) รับมือภัย
     highway: 'road', // (0.33)
     electric: 'elec', // (0.35)
+    station: 'rail', cruise: 'ship', // (0.36)
   };
   // ชุดของคนนี้ (null = ชุดลำลองเดิม) · โรงพยาบาลมีทั้งหมอและพยาบาล สลับตามคน
   R.lookOf = function (c) {

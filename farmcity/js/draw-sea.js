@@ -98,6 +98,7 @@
   };
   SEA.reset = () => GEO.clear();
   // สะพานข้ามหาด (ไม้สำหรับท่าเรือประมง คอนกรีตกว้างสำหรับท่าเรือสินค้า)
+  SEA.drawJetty = (ctx, o, g) => drawJetty(ctx, o, g); // (0.36) ท่าเรือสำราญใช้สะพานคอนกรีตแบบท่าเรือสินค้า
   function drawJetty(ctx, o, g) {
     const wide = o.type === 'port' ? 0.62 : 0.2, d = g.dir, n = [Math.abs(d[1]), Math.abs(d[0])];
     const a = [g.cx + d[0] * g.k0, g.cy + d[1] * g.k0], b = [g.cx + d[0] * g.k1, g.cy + d[1] * g.k1];
