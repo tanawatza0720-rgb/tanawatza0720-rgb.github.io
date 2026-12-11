@@ -34,6 +34,16 @@
     }
     return pts;
   }
+  // (0.37) เกาะหิมะ
+  function snowGrid(off, n) {
+    const pts = [], SN = D.snow;
+    for (let i = 0; i < n; i++) {
+      const th = (i / n) * TAU;
+      const r = FC.G.snowR(th) + off;
+      pts.push([SN.cx + Math.cos(th) * r, SN.cy + Math.sin(th) * r]);
+    }
+    return pts;
+  }
   function pondGrid(off, n, pd) {
     const pts = [];
     for (let i = 0; i < n; i++) {
@@ -60,12 +70,13 @@
     if (!p) {
       p = new Path2D();
       smooth(p, gridPts().map((g) => { const w = iso(g[0], g[1]); return [w[0], w[1] + (dy || 0)]; }));
-      if (more) smooth(p, more().map((g) => { const w = iso(g[0], g[1]); return [w[0], w[1] + (dy || 0)]; }));
+      if (more) more().forEach((pts) => smooth(p, pts.map((g) => { const w = iso(g[0], g[1]); return [w[0], w[1] + (dy || 0)]; }))); // (0.37) หลายเกาะ
       pathCache.set(key, p);
     }
     return p;
   }
-  W.coast = (off, dy) => worldPath('c' + off.toFixed(3) + '|' + (dy || 0), () => coastGrid(off, 220), dy, () => isletGrid(off, 80));
+  W.coast = (off, dy) => worldPath('c' + off.toFixed(3) + '|' + (dy || 0), () => coastGrid(off, 220), dy, () => [isletGrid(off, 80), snowGrid(off, 160)]);
+  W.snowCoast = (off, dy) => worldPath('s' + off.toFixed(3) + '|' + (dy || 0), () => snowGrid(off, 160), dy); // (0.37) เฉพาะเกาะหิมะ
   W.pond = (off, i) => {
     i = i || 0;
     const pd = D.layout.ponds[i];
@@ -100,14 +111,19 @@
 
   W.buildGround = function () {
     const amp = IS.waves.reduce((a, w) => a + Math.abs(w[1]), 0);
-    const ISL = D.islet;
-    const rg = Math.max(IS.r0 + amp + 1.7, Math.hypot(ISL.cx - IS.cx, ISL.cy - IS.cy) + ISL.r * 1.15 + 1.7); // (0.36) รวมเกาะเล็ก
+    const rg = IS.r0 + amp + 1.7;
     const c0 = iso(IS.cx, IS.cy);
     const hw = (rg * Math.SQRT2 * TW) / 2 + 30, hh = (rg * Math.SQRT2 * TH) / 2 + 40;
-    const ox = c0[0] - hw, oy = c0[1] - hh;
-    const nx = Math.ceil((2 * hw) / CH), ny = Math.ceil((2 * hh) / CH);
-    GD = { c0, hw, hh, ox, oy, nx, ny, cells: [] };
-    for (let i = 0; i < nx * ny; i++) GD.cells.push({ has: false, dots: [], shells: [], blobs: [], tufts: [], tiles: [], ponds: [] });
+    // (0.36–0.37) กรอบพื้นครอบทุกเกาะ (เกาะใหญ่ เกาะเล็ก เกาะหิมะ) · hw/hh/c0 ยังเป็นของเกาะใหญ่ (ใช้ไล่สี)
+    let bx0 = c0[0] - hw, by0 = c0[1] - hh, bx1 = c0[0] + hw, by1 = c0[1] + hh;
+    [[D.islet.cx, D.islet.cy, D.islet.r * 1.15 + 1.7], [D.snow.cx, D.snow.cy, D.snow.r * 1.16 + 1.7]].forEach(([cx, cy, r]) => {
+      const p = iso(cx, cy), ex = (r * Math.SQRT2 * TW) / 2 + 30, ey = (r * Math.SQRT2 * TH) / 2 + 40;
+      bx0 = Math.min(bx0, p[0] - ex); by0 = Math.min(by0, p[1] - ey); bx1 = Math.max(bx1, p[0] + ex); by1 = Math.max(by1, p[1] + ey);
+    });
+    const ox = bx0, oy = by0, bw = bx1 - bx0, bh = by1 - by0;
+    const nx = Math.ceil(bw / CH), ny = Math.ceil(bh / CH);
+    GD = { c0, hw, hh, ox, oy, bw, bh, nx, ny, cells: [] };
+    for (let i = 0; i < nx * ny; i++) GD.cells.push({ has: false, dots: [], shells: [], blobs: [], tufts: [], tiles: [], ponds: [], snow: [], spark: [] });
     const put = (kind, x, y, r, item) => {
       const i0 = Math.max(0, Math.floor((x - r - ox) / CH)), i1 = Math.min(nx - 1, Math.floor((x + r - ox) / CH));
       const j0 = Math.max(0, Math.floor((y - r - oy) / CH)), j1 = Math.min(ny - 1, Math.floor((y + r - oy) / CH));
@@ -138,15 +154,27 @@
       const e = FC.G.edge(x + 0.5, y + 0.5);
       if (e < -2.2) continue;
       const p = iso(x + 0.5, y + 0.5);
-      put(FC.G.isLand(x, y) ? 'tiles' : null, p[0], p[1], 64, [x, y]);
+      put(FC.G.isLand(x, y) && !FC.G.isSnow(x, y) ? 'tiles' : null, p[0], p[1], 64, [x, y]); // (0.37) บนหิมะไม่มีหญ้า
     }
     D.layout.ponds.forEach((pd, i) => { const p = iso(pd.cx, pd.cy); put('ponds', p[0], p[1], (pd.r + 1.2) * 72, i); });
+    // (0.37) เกาะหิมะ: กองหิมะสีฟ้าอ่อน/ขาว + ประกายระยิบ
+    const SN = D.snow;
+    for (let i = 0; i < 520; i++) {
+      const a = hash(i, 61) * TAU, d = Math.sqrt(hash(i, 62)) * (SN.r + 0.5);
+      const w = iso(SN.cx + Math.cos(a) * d, SN.cy + Math.sin(a) * d), k = hash(i, 64), r = 14 + hash(i, 63) * 40;
+      put('snow', w[0], w[1], r, [w[0], w[1], r, k < 0.5 ? '196,216,236' : k < 0.8 ? '255,255,255' : '176,200,226', 0.18 + hash(i, 65) * 0.2]);
+    }
+    for (let i = 0; i < 2600; i++) {
+      const a = hash(i, 71) * TAU, d = Math.sqrt(hash(i, 72)) * SN.r;
+      const w = iso(SN.cx + Math.cos(a) * d, SN.cy + Math.sin(a) * d);
+      put('spark', w[0], w[1], 4, [w[0], w[1], 0.6 + hash(i, 73) * 1.1, hash(i, 74) < 0.3]);
+    }
     chunks.clear();
     firstFrames = 40;
     // ภาพรวมความละเอียดต่ำ (ใช้ตอนซูมออกไกล และรองพื้นระหว่างวาดแผ่นละเอียด)
-    const S0 = Math.min(0.5, 1500 / (2 * hw));
+    const S0 = Math.min(0.5, 1800 / bw);
     const cv = document.createElement('canvas');
-    cv.width = Math.ceil(2 * hw * S0); cv.height = Math.ceil(2 * hh * S0);
+    cv.width = Math.ceil(bw * S0); cv.height = Math.ceil(bh * S0);
     const c = cv.getContext('2d');
     c.setTransform(S0, 0, 0, S0, -ox * S0, -oy * S0);
     paintGround(c, GD.cells, false);
@@ -199,8 +227,45 @@
     }
     c.lineWidth = 44; c.strokeStyle = 'rgba(50,104,16,.15)'; c.stroke(W.coast(0));
     c.restore();
+    paintSnow(c, cells, detail);
     uniq(cells, 'ponds').sort((a, b) => a - b).forEach((i) => drawPondStatic(c, i, detail));
     if (detail) drawGrassDetails(c, uniq(cells, 'tiles'));
+  }
+
+  // (0.37) เกาะหิมะ: ชายฝั่งหินกรวดเย็น ๆ · ขอบเกาะเป็นหินสีเทาฟ้า · พื้นหิมะขาวไล่เงาฟ้า · กองหิมะ · ประกายระยิบ
+  function paintSnow(c, cells, detail) {
+    const p0 = iso(D.snow.cx, D.snow.cy), rw = D.snow.r * Math.SQRT2 * TW * 0.5;
+    c.fillStyle = '#93a8ba'; c.fill(W.snowCoast(1.26));
+    c.fillStyle = '#afc1d0'; c.fill(W.snowCoast(1.16));
+    const sg = c.createRadialGradient(p0[0], p0[1] - 60, 60, p0[0], p0[1], rw * 1.1);
+    sg.addColorStop(0, '#e2ebf3'); sg.addColorStop(1, '#c9d7e3');
+    c.fillStyle = sg; c.fill(W.snowCoast(1.03));
+    if (detail) {
+      const pb = new Path2D();
+      for (let i = 0; i < 160; i++) {
+        const th = hash(i, 91) * TAU, r = FC.G.snowR(th) + 0.25 + hash(i, 92) * 0.75;
+        const w = iso(D.snow.cx + Math.cos(th) * r, D.snow.cy + Math.sin(th) * r), rr = 1.2 + hash(i, 93) * 2.2;
+        pb.moveTo(w[0] + rr, w[1]); pb.ellipse(w[0], w[1], rr, rr * 0.6, 0, 0, TAU);
+      }
+      c.fillStyle = 'rgba(96,116,136,.55)'; c.fill(pb);
+    }
+    c.fillStyle = '#5f7184'; c.fill(W.snowCoast(0, 11));
+    c.fillStyle = '#7a8da0'; c.fill(W.snowCoast(0, 8));
+    c.fillStyle = '#c3d2e0'; c.fill(W.snowCoast(0, 4));
+    const g = c.createRadialGradient(p0[0] - 160, p0[1] - 90, 40, p0[0], p0[1], rw * 0.98);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#f3f7fb'); g.addColorStop(1, '#e2ebf4');
+    c.fillStyle = g; c.fill(W.snowCoast(0));
+    c.save();
+    c.clip(W.snowCoast(0));
+    uniq(cells, 'snow').forEach(([x, y, r, rgb, a]) => blob(c, x, y, r, rgb, a));
+    if (detail) {
+      const lt = new Path2D(), bl = new Path2D();
+      uniq(cells, 'spark').forEach(([x, y, r, b]) => { const p = b ? bl : lt; p.moveTo(x + r, y); p.ellipse(x, y, r, r * 0.6, 0, 0, TAU); });
+      c.fillStyle = 'rgba(255,255,255,.95)'; c.fill(lt);
+      c.fillStyle = 'rgba(150,180,215,.55)'; c.fill(bl);
+    }
+    c.lineWidth = 40; c.strokeStyle = 'rgba(90,120,160,.16)'; c.stroke(W.snowCoast(0));
+    c.restore();
   }
 
   function shell(c, x, y, i) {
@@ -235,7 +300,7 @@
   W.drawGround = function (ctx, view, pxs) {
     if (!GD) return;
     frameNo++;
-    if (pxs < 0.4) { ctx.drawImage(GD.ov, GD.ox, GD.oy, 2 * GD.hw, 2 * GD.hh); return; }
+    if (pxs < 0.4) { ctx.drawImage(GD.ov, GD.ox, GD.oy, GD.bw, GD.bh); return; }
     const levels = [0.5, 1, 1.5, 2].filter((l) => l <= W.GS_MAX);
     const lv = levels.find((l) => l >= pxs * 0.85) || levels[levels.length - 1];
     const i0 = Math.max(0, Math.floor((view[0] - GD.ox) / CH)), i1 = Math.min(GD.nx - 1, Math.floor((view[2] - GD.ox) / CH));
@@ -258,7 +323,7 @@
       draw.push([ch, i, j]);
     }
     // ภาพรวมรองพื้นเฉพาะตอนที่แผ่นละเอียดยังวาดไม่ครบ
-    if (missing) ctx.drawImage(GD.ov, GD.ox, GD.oy, 2 * GD.hw, 2 * GD.hh);
+    if (missing) ctx.drawImage(GD.ov, GD.ox, GD.oy, GD.bw, GD.bh);
     draw.forEach(([ch]) => ctx.drawImage(ch.cv, ch.x0, ch.y0, ch.s, ch.s));
     // คืนหน่วยความจำ: เก็บไว้ไม่เกินราว 18 ล้านพิกเซล
     let total = 0;
@@ -395,6 +460,7 @@
     const tiles = S.paths.slice();
     if (S.pier && S.pier.length) tiles.push(S.pier[0]);
     if (FC.G.bridgeOpen && FC.G.bridgeOpen()) { const bt = FC.G.bridgeTiles(); if (bt.length) tiles.push(bt[0], bt[bt.length - 1]); } // (0.36) ถนนต่อเข้าหัวสะพาน
+    if (FC.G.snowOpen && FC.G.snowOpen()) { const bt = FC.G.snowBridgeTiles(); if (bt.length) tiles.push(bt[0], bt[bt.length - 1]); } // (0.37) สะพานไปเกาะหิมะ
     const set = new Set(tiles.map((p) => p[0] + ',' + p[1]));
     const segs = new Path2D(), ruts = new Path2D();
     const plaza = (x, y) => FC.G.isPlaza && FC.G.isPlaza(x, y);
@@ -482,6 +548,17 @@
     ctx.restore();
     ctx.fillStyle = 'rgba(140,64,30,.42)'; ctx.fill(roads.pa);
     ctx.fillStyle = 'rgba(240,172,122,.45)'; ctx.fill(roads.pb);
+    if (FC.G.snowOpen && FC.G.snowOpen()) {
+      // (0.37) ถนนบนเกาะหิมะมีหิมะโรยบาง ๆ (ถนนดินออกน้ำตาลอ่อน ขอบถนนขาว)
+      ctx.save();
+      ctx.clip(W.snowCoast(0.3));
+      ctx.transform(...GRID);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(242,247,252,.5)'; ctx.lineWidth = 0.86; ctx.stroke(roads.segs);
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 0.84; ctx.stroke(roads.asp);
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 0.12; ctx.setLineDash([0.18, 0.3]); ctx.stroke(roads.segs); ctx.setLineDash([]);
+      ctx.restore();
+    }
   };
 
   // ---------------------------------------------------------
@@ -590,6 +667,7 @@
     ctx.fillStyle = 'rgba(86,186,232,.6)'; ctx.fill(W.coast(3.1));
     ctx.fillStyle = 'rgba(116,210,240,.65)'; ctx.fill(W.coast(2.15));
     ctx.fillStyle = 'rgba(158,230,245,.72)'; ctx.fill(W.coast(1.55));
+    drawIce(ctx, t, view); // (0.37) ทะเลรอบเกาะหิมะ: น้ำออกฟ้าซีด + แผ่นน้ำแข็งลอย
     const inView = (x, y) => x > view[0] - 30 && x < view[2] + 30 && y > view[1] - 20 && y < view[3] + 20;
     // คลื่นเล็ก ๆ
     ctx.lineWidth = 1.6;
@@ -640,6 +718,55 @@
     }
     ctx.globalAlpha = 1;
   }
+
+  // ---------------------------------------------------------
+  //  (0.37) เกาะหิมะ: แผ่นน้ำแข็งลอยในทะเล · หิมะตก (วาดทับของบนเกาะ)
+  // ---------------------------------------------------------
+  const floes = [];
+  function initIce() {
+    const SN = D.snow, G = FC.G;
+    for (let i = 0; i < 60 && floes.length < 30; i++) {
+      const th = hash(i, 101) * TAU, d = G.snowR(th) + 2.2 + hash(i, 102) * 4.5;
+      const gx = SN.cx + Math.cos(th) * d, gy = SN.cy + Math.sin(th) * d;
+      if (G.mainEdge(gx, gy) > -2.5 || G.isletEdge(gx, gy) > -2 || Math.abs(gy - SN.by - 0.5) < 2.2 && gx < SN.cx) continue; // ไม่ลอยชิดเกาะอื่น/ใต้สะพาน
+      const n = 5 + Math.floor(hash(i, 103) * 3), r = 0.18 + hash(i, 104) * 0.32, pts = [];
+      for (let k = 0; k < n; k++) { const a = (k / n) * TAU + hash(i * 7 + k, 105) * 0.6; pts.push([Math.cos(a) * r * (0.7 + hash(i, k + 106) * 0.5), Math.sin(a) * r * (0.7 + hash(k, i + 107) * 0.5)]); }
+      floes.push({ gx, gy, pts, ph: hash(i, 108) * TAU });
+    }
+  }
+  function drawIce(ctx, t, view) {
+    const c1 = iso(D.snow.cx, D.snow.cy), rx = (D.snow.r + 9) * Math.SQRT2 * TW / 2;
+    if (c1[0] + rx < view[0] || c1[0] - rx > view[2] || c1[1] + rx < view[1] || c1[1] - rx > view[3]) return;
+    if (!floes.length) initIce();
+    ctx.fillStyle = 'rgba(214,240,252,.22)'; ctx.fill(W.snowCoast(3.1));
+    ctx.fillStyle = 'rgba(230,248,255,.28)'; ctx.fill(W.snowCoast(1.7));
+    floes.forEach((f) => {
+      const dx = Math.sin(t * 0.05 + f.ph) * 0.25, dy = Math.cos(t * 0.04 + f.ph) * 0.18, bob = Math.sin(t * 0.9 + f.ph) * 0.6;
+      const pts = f.pts.map(([x, y]) => iso(f.gx + dx + x, f.gy + dy + y));
+      ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1] + 3 + bob) : ctx.moveTo(p[0], p[1] + 3 + bob))); ctx.closePath();
+      ctx.fillStyle = 'rgba(40,110,160,.25)'; ctx.fill();
+      ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1] + 1.5 + bob) : ctx.moveTo(p[0], p[1] + 1.5 + bob))); ctx.closePath();
+      ctx.fillStyle = '#bfdcec'; ctx.fill();
+      ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1] + bob) : ctx.moveTo(p[0], p[1] + bob))); ctx.closePath();
+      ctx.fillStyle = '#f6fbff'; ctx.fill();
+    });
+  }
+  const flakes = [];
+  W.drawSnowfall = function (ctx, t, view) {
+    const SN = D.snow, c1 = iso(SN.cx, SN.cy), rx = (SN.r + 2) * Math.SQRT2 * TW / 2, ry = (SN.r + 2) * Math.SQRT2 * TH / 2;
+    if (c1[0] + rx < view[0] || c1[0] - rx > view[2] || c1[1] + ry < view[1] - 300 || c1[1] - ry - 300 > view[3]) return;
+    if (!flakes.length) for (let i = 0; i < 420; i++) {
+      const a = hash(i, 111) * TAU, d = Math.sqrt(hash(i, 112)) * (SN.r - 0.5);
+      flakes.push({ w: iso(SN.cx + Math.cos(a) * d, SN.cy + Math.sin(a) * d), sp: 0.05 + hash(i, 113) * 0.05, ph: hash(i, 114), r: 1.1 + hash(i, 115) * 1.5, sw: hash(i, 116) * TAU });
+    }
+    const FALL = 260, lt = new Path2D();
+    flakes.forEach((f) => {
+      const p = (t * f.sp + f.ph) % 1, x = f.w[0] + Math.sin(t * 0.8 + f.sw) * 6 + (p - 0.5) * 14, y = f.w[1] - FALL * (1 - p);
+      if (x < view[0] - 10 || x > view[2] + 10 || y < view[1] - 10 || y > view[3] + 10) return;
+      lt.moveTo(x + f.r, y); lt.arc(x, y, f.r, 0, TAU);
+    });
+    ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.fill(lt);
+  };
 
   // ---------------------------------------------------------
   //  นกนางนวล

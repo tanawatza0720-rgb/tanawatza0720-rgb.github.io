@@ -9,10 +9,11 @@
   const icon = (id) => ICON[id] || '';
   // (0.34) แยกค่าสวัสดิการ: "ไฟฟ้า 240 · น้ำ 120 · รักษา 5 คน 200"
   // (0.36) โครงการใหญ่: การ์ดสถานะ + ปุ่มจ่ายงวด (ใช้ทั้งในศาลาว่าการและป๊อปอัปอาคาร)
-  const MEGA_ICON = { bridge: 'bridge', skytrain: 'station', cruise: 'cruise' };
+  const MEGA_ICON = { bridge: 'bridge', skytrain: 'station', cruise: 'cruise', snowbridge: 'bridge' };
   const MEGA_DONE = {
     bridge: () => `เกาะเล็กสร้างของได้แล้ว · นักท่องเที่ยวข้ามสะพานไปเที่ยว วันละราว ${fmt(Math.round(D.mega.bridge.tour * (G.S.town.H || 0) / 100))} เหรียญ`,
     skytrain: () => G.trainOn() ? `รถไฟฟ้าวิ่งแล้ว · บ้านใกล้สถานี ${Math.round(G.trainShare() * 100)}% (ความสุข +${G.trainBonus()} · GDP +${Math.round((G.trainMult() - 1) * 100)}%)` : 'รางเสร็จแล้ว ต้องมีสถานีอย่างน้อย 2 สถานีรถไฟฟ้าถึงจะวิ่ง',
+    snowbridge: () => `เกาะหิมะสร้างของได้แล้ว · ต่อถนนข้ามสะพานไปได้เลย (${fmt(G.snowTiles().length)} ช่อง)`, // (0.37)
     cruise: () => { const m = G.S.mega.cruise || {}; return G.cruiseHere() ? `เรือ "${m.name}" จอดอยู่วันนี้ · มาแล้ว ${m.visits || 0} เที่ยว ได้เงิน ${fmt(m.earned || 0)}` : `เรือแวะทุก ${D.mega.cruise.every} วัน · ลำถัดไปวันที่ ${(m.next || 0) + 1} · มาแล้ว ${m.visits || 0} เที่ยว ได้เงิน ${fmt(m.earned || 0)}`; },
   };
   const megaCard = (id) => {
@@ -27,7 +28,7 @@
   };
   function megaSection() {
     if (G.S.level < D.mega.bridge.level - 2) return '';
-    return `<div class="sub">โครงการใหญ่ของเมือง <small class="soft">จ่ายเป็นงวด แต่ละงวดช่างสร้าง ${D.mega.days} วัน · หยุดกลางทางได้</small></div><div class="list">` + ['bridge', 'skytrain', 'cruise'].map(megaCard).join('') + '</div>';
+    return `<div class="sub">โครงการใหญ่ของเมือง <small class="soft">จ่ายเป็นงวด แต่ละงวดช่างสร้าง ${D.mega.days} วัน · หยุดกลางทางได้</small></div><div class="list">` + ['bridge', 'skytrain', 'cruise', 'snowbridge'].map(megaCard).join('') + '</div>';
   }
   function wireMega(root, after) {
     root.querySelectorAll('[data-mega]').forEach((b) => {
@@ -125,7 +126,7 @@
     G.on('mega', (d) => { // (0.36) งวดเสร็จ / โครงการเสร็จ
       const c = D.mega[d.id];
       if (d.k === 'stage') UI.toastQ(`${c.name}: สร้างงวดที่ ${d.stage}/${c.stages} เสร็จแล้ว จ่ายงวดถัดไปได้ที่ศาลาว่าการ`);
-      if (d.k === 'done') { UI.toastQ(`🎉 ${c.name}เสร็จสมบูรณ์แล้ว! ` + (d.id === 'bridge' ? 'เกาะเล็กสร้างของได้แล้ว ต่อถนนข้ามสะพานไปได้เลย' : d.id === 'skytrain' ? 'รถไฟฟ้าเริ่มวิ่งแล้ว' : 'เรือสำราญลำแรกจะมาพรุ่งนี้')); FC.A.level(); }
+      if (d.k === 'done') { UI.toastQ(`🎉 ${c.name}เสร็จสมบูรณ์แล้ว! ` + (d.id === 'bridge' ? 'เกาะเล็กสร้างของได้แล้ว ต่อถนนข้ามสะพานไปได้เลย' : d.id === 'snowbridge' ? 'ข้ามไปสร้างเมืองบนเกาะหิมะได้แล้ว ต่อถนนข้ามสะพานไปได้เลย' : d.id === 'skytrain' ? 'รถไฟฟ้าเริ่มวิ่งแล้ว' : 'เรือสำราญลำแรกจะมาพรุ่งนี้')); FC.A.level(); }
     });
     G.on('sick', (d) => {
       const CARE = { none: 'ไม่มีหมอใกล้บ้าน หายใน 3 วัน', osm: 'อสม. ช่วยดูแล หายใน 2 วัน', clinic: 'รพ.สต. ดูแล หายใน 1 วัน', hospital: 'ไปนอนโรงพยาบาล หายในครึ่งวัน' };
@@ -2533,7 +2534,7 @@
       }
       if (d.bigship || d.bigoffice || d.welfare || (d.mega && d.mega.length)) { // (0.27) · (0.34) สวัสดิการรัฐ · (0.36) โครงการใหญ่
         h += '<div class="sub">เมืองโตขึ้น</div><div class="unlocks">' +
-          (d.mega || []).map((k) => `<div class="unl"><img src="${icon(k === 'bridge' ? 'bridge' : k === 'skytrain' ? 'station' : 'cruise')}" alt=""><b>${D.mega[k].name}</b><small>โครงการใหญ่ (ศาลาว่าการ)</small></div>`).join('') +
+          (d.mega || []).map((k) => `<div class="unl"><img src="${icon(MEGA_ICON[k] || 'bridge')}" alt=""><b>${D.mega[k].name}</b><small>โครงการใหญ่ (ศาลาว่าการ)</small></div>`).join('') +
           (d.welfare ? `<div class="unl"><img src="${icon('health')}" alt=""><b>สวัสดิการรัฐ</b><small>ไฟ น้ำ รักษาฟรี (ตั้งที่ศาลาว่าการ)</small></div>` : '') +
           (d.bigship ? `<div class="unl"><img src="${icon('port')}" alt=""><b>เรือลำใหญ่</b><small>สั่งเยอะ โบนัสมากขึ้น</small></div>` : '') +
           (d.bigoffice ? `<div class="unl"><img src="${icon('office')}" alt=""><b>ออฟฟิศสูงขึ้น</b><small>จ้างได้ ${D.office.bigSlots} คน (ติดถนนลาดยาง)</small></div>` : '') + '</div>';

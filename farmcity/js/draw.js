@@ -68,7 +68,9 @@
   const SPR = new Map();
   R.SS = 2;
   // ภาพ 3D ที่เรนเดอร์ไว้ (ถ้ามี) จะถูกใช้ก่อนภาพวาด 2D
-  R.asset = (key) => (FC.ASSETS ? FC.ASSETS.get(key) : null);
+  // (0.37) R.snowy = กำลังวาดของที่อยู่บนเกาะหิมะ (main.js ตั้งให้ก่อนวาดแต่ละชิ้น) → ใช้ภาพแบบมีหิมะถ้ามี
+  R.snowy = false;
+  R.asset = (key) => (FC.ASSETS ? (R.snowy && FC.ASSETS.snow && FC.ASSETS.snow(key)) || FC.ASSETS.get(key) : null);
   R.sprite = function (key, box, fn) {
     const a = R.asset(key);
     if (a) return a;

@@ -8,6 +8,25 @@
   const A = (FC.ASSETS = { map: new Map(), loaded: 0, total: 0 });
 
   A.get = (key) => A.map.get(key) || null;
+  // (0.37) ภาพแบบมีหิมะ (assets/sprites/snow/) ใช้กับของบนเกาะหิมะ · โหลดตอนใช้ครั้งแรก ระหว่างรอใช้ภาพปกติไปก่อน
+  const SNOW = new Map(), SNOWING = new Set();
+  let snowKeys = null;
+  A.snow = function (key) {
+    const e = SNOW.get(key);
+    if (e) return e;
+    const man = window.FC_SPRITES;
+    if (!snowKeys) snowKeys = new Set((man && man.snow) || []);
+    if (!snowKeys.has(key) || SNOWING.has(key)) return null;
+    const base = A.map.get(key);
+    if (!base) return null;
+    SNOWING.add(key);
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => SNOW.set(key, Object.assign({}, base, { cv: img }));
+    img.src = 'assets/sprites/snow/' + man.items[key].f + '?v=' + man.v;
+    return null;
+  };
+  A.snowCount = () => SNOW.size;
 
   // (0.17.5–0.18.5) ไอคอนวาดใหม่ด้วย Canva AI / Gemini (assets/icons/ui/<id>.webp) ใช้แทนไอคอนที่วาดด้วยโค้ด · ครบ 104 รูปตั้งแต่ 0.18.5 (รูปวาดด้วยโค้ดยังอยู่ ใช้ตอนโหลดรูปไม่ได้)
   // เพิ่มไอคอนใหม่: วางไฟล์ชื่อเดียวกับ id ไอคอน แล้วเติมชื่อในรายการนี้ · เปลี่ยนภาพแล้วเพิ่มเลข ICON_V

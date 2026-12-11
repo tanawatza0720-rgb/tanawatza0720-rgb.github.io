@@ -169,6 +169,40 @@
   }
 
   // ---------------------------------------------------------
+  //  (0.37) สะพานไปเกาะหิมะ: แนว +x งอกจากเกาะใหญ่ (ซ้าย) ไปเกาะหิมะ (ขวา) ตามงวด · ก่อนเริ่ม = ป้ายโครงการริมฝั่ง
+  // ---------------------------------------------------------
+  function snowBridgeItems(out, t) {
+    const g = G(), bt = g.snowBridgeTiles ? g.snowBridgeTiles() : [];
+    if (!bt.length || g.S.level < D.mega.snowbridge.level - 2) return;
+    const x0 = bt[0][0], x1 = bt[bt.length - 1][0] + 1, y = bt[0][1], inf = g.megaInfo('snowbridge'), f = frac('snowbridge');
+    if (!inf.k && !inf.building) {
+      const sx = x0 - 0.3, sy = y + 0.8;
+      out.push({ d: (sx + sy) * 10, gx: sx, gy: sy, sea: (ctx) => {
+        const b = P(sx, sy, 0), tp = P(sx, sy, 22);
+        ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 1.6; line(ctx, b, tp); line(ctx, [b[0] + 12, b[1] + 6], [tp[0] + 12, tp[1] + 6]);
+        fillPoly(ctx, [[tp[0] - 3, tp[1] - 8], [tp[0] + 15, tp[1] + 1], [tp[0] + 15, tp[1] + 11], [tp[0] - 3, tp[1] + 2]], '#eef6ff');
+        ctx.fillStyle = '#1f6fa8'; ctx.font = '600 4.2px Mitr, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('เกาะหิมะ', tp[0] + 6, tp[1] + 2.5);
+      } });
+      return;
+    }
+    const xCut = x0 - 0.25 + f * (x1 - x0 + 0.5); // ส่วนที่สร้างแล้ว: จากฝั่งเกาะใหญ่ถึง xCut
+    out.push({ d: ((x0 + x1) / 2 + y + 0.5) * 10, gx: (x0 + x1) / 2, gy: y + 0.5, sea: (ctx) => {
+      const e = R.asset('bridge|x');
+      const a = iso(x0, y);
+      if (e) {
+        ctx.save();
+        if (f < 1) { const q = [P(x0 - 4, y - 23, 0), P(xCut, y - 23, 0), P(xCut, y + 4, 0), P(x0 - 4, y + 4, 0)]; ctx.beginPath(); q.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.clip(); }
+        R.blit(ctx, e, a[0], a[1]);
+        ctx.restore();
+      } else {
+        R.walls(ctx, x0 - 0.2, y - 0.1, Math.min(x1 + 0.2, xCut), y + 1.1, 0, 7, '#c9ced2', '#aeb5ba', true);
+        R.top(ctx, x0 - 0.2, y - 0.1, Math.min(x1 + 0.2, xCut), y + 1.1, 7, '#7d8288');
+      }
+      if (inf.building) crane(ctx, Math.min(x1, xCut) + 0.2, y + 1.2, 64, t, 7);
+    } });
+  }
+
+  // ---------------------------------------------------------
   //  เรือสำราญ: จอดทั้งวันที่มา · แล่นเข้า 14 วินาทีแรกของวัน · แล่นออก 14 วินาทีสุดท้าย
   // ---------------------------------------------------------
   function cruiseShipItems(out, t) {
@@ -193,7 +227,7 @@
   MEGA.items = function (t) {
     const out = [], g = G();
     if (!g || !g.S || !g.megaInfo) return out;
-    try { bridgeItems(out, t); trackItems(out, t); cruiseShipItems(out, t); } catch (err) { if (!MEGA.err) { MEGA.err = 1; console.warn('mega draw', err); } }
+    try { bridgeItems(out, t); snowBridgeItems(out, t); trackItems(out, t); cruiseShipItems(out, t); } catch (err) { if (!MEGA.err) { MEGA.err = 1; console.warn('mega draw', err); } }
     // ท่าเรือสำราญเสร็จแล้ว: สะพานคอนกรีตข้ามหาดไปจุดจอดเสมอ (ไม่ต้องรอเรือ)
     if (g.megaDone('cruise') && !g.cruiseHere()) g.services('cruise').forEach((o) => { const geo = geoOf(o); out.push({ d: (geo.dock[0] + geo.dock[1] - 1.5) * 10, gx: geo.dock[0], gy: geo.dock[1], sea: (ctx) => FC.SEA.drawJetty(ctx, { type: 'port', x: o.x, y: o.y }, geo) }); });
     return out;

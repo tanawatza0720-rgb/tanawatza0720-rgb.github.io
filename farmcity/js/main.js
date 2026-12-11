@@ -68,8 +68,10 @@
     cam.z = Math.max(M.ZMIN, Math.min(2.2, cam.z));
     const c0 = R.iso(D.island.cx, D.island.cy);
     const rx = (D.island.r0 + 1) * Math.SQRT2 * TW / 2, ry = (D.island.r0 + 1) * Math.SQRT2 * TH / 2;
-    cam.x = Math.max(c0[0] - rx * 0.92, Math.min(c0[0] + rx * 0.92, cam.x));
-    cam.y = Math.max(c0[1] - ry * 1.05, Math.min(c0[1] + ry * 1.1, cam.y));
+    // (0.37) เลื่อนกล้องไปดูเกาะหิมะทางขวาได้ด้วย
+    const c1 = R.iso(D.snow.cx, D.snow.cy), sx = (D.snow.r + 1) * Math.SQRT2 * TW / 2, sy = (D.snow.r + 1) * Math.SQRT2 * TH / 2;
+    cam.x = Math.max(Math.min(c0[0] - rx * 0.92, c1[0] - sx * 0.9), Math.min(Math.max(c0[0] + rx * 0.92, c1[0] + sx * 0.9), cam.x));
+    cam.y = Math.max(Math.min(c0[1] - ry * 1.05, c1[1] - sy * 1.05), Math.min(Math.max(c0[1] + ry * 1.1, c1[1] + sy * 1.1), cam.y));
   }
   function zoomAt(sx, sy, k) {
     const before = M.screenToWorld(sx, sy);
@@ -275,6 +277,7 @@
     list.sort((a, b) => a.d - b.d);
     drawn = new Map();
     list.forEach((it) => {
+      R.snowy = !!(it.o && G.nearSnow(it.o.x, it.o.y)); // (0.37) ของบนเกาะหิมะใช้ภาพแบบมีหิมะ
       if (it.v) { R.drawVillager(ctx, it.v, t); return; }
       if (it.car) { R.drawTruck(ctx, it.car, t); return; }
       if (it.sea) { it.sea(ctx); return; }
@@ -312,8 +315,10 @@
       }
     });
 
+    R.snowy = false;
     if (placing && hover && G.canPlace(placing, hover[0], hover[1]) && !hiddenSpot(placing, hover[0], hover[1])) {
       ctx.globalAlpha = 0.7;
+      R.snowy = G.nearSnow(hover[0], hover[1]);
       const ghost = { id: 0, x: hover[0], y: hover[1], v: 1, type: placing };
       if (placing === 'field' || placing === 'plot') R.drawFieldSoil(ctx, ghost, { state: 'empty' }, false);
       else if (placing === 'road') R.fillPoly(ctx, R.dia(hover[0], hover[1], 1, 1, 0.12), '#c56d3b');
@@ -322,16 +327,19 @@
     }
     if (moving && hover && moveOk) {
       ctx.globalAlpha = 0.7;
+      R.snowy = G.nearSnow(hover[0], hover[1]);
       const ghost = Object.assign({}, moving, { id: 0, x: hover[0], y: hover[1] });
       if (moving.type === 'field') R.drawFieldSoil(ctx, ghost, { state: 'empty' }, false);
       else R.drawObject(ctx, ghost, t);
       ctx.globalAlpha = 1;
     }
 
+    R.snowy = false;
     if (ringOf && !ringOf.bad) R.coverMarks(ctx, ringOf.type, ringOf.x, ringOf.y, t);
     // รถดับเพลิงฉีดน้ำใส่บ้านที่ไฟไหม้ (วาดทับทุกอย่าง)
     cars.forEach((car) => { if (car.state === 'spray') { const h = G.byId(car.h); if (h && h.fire) R.drawSpray(ctx, car, h, t); } });
     // (0.16) กลางคืน: ฟ้ามืดลง แล้วเปิดไฟบ้าน ไฟถนน ไฟโรงไฟฟ้า (ลูกโป่งคำพูด/ป้ายไฟไหม้วาดทีหลังจึงยังสว่าง)
+    FC.W.drawSnowfall(ctx, t, view); // (0.37) หิมะตกบนเกาะหิมะ
     if (R.drawWeather) R.drawWeather(ctx, t, view); // (0.28) ฝน พายุ ฝุ่น แดดแรง ตั๊กแตน
     if (R.drawNight) R.drawNight(ctx, t, view, lamps);
     G.burning().forEach((h) => R.drawFireAlert(ctx, h, t));

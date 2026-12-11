@@ -43,7 +43,7 @@
   // ระยะจากจุดถึงขอบเกาะ (บวก = อยู่บนเกาะ)
   G.edge = function (gx, gy) {
     const dx = gx - IS.cx, dy = gy - IS.cy;
-    return Math.max(G.islandR(Math.atan2(dy, dx)) - Math.hypot(dx, dy), G.isletEdge(gx, gy)); // (0.36) รวมเกาะเล็ก
+    return Math.max(G.islandR(Math.atan2(dy, dx)) - Math.hypot(dx, dy), G.isletEdge(gx, gy), G.snowEdge(gx, gy)); // (0.36) รวมเกาะเล็ก · (0.37) เกาะหิมะ
   };
   G.pondR = function (th, pd) {
     pd = pd || D.layout.ponds[0];
@@ -64,7 +64,14 @@
   G.mainEdge = (gx, gy) => { const dx = gx - IS.cx, dy = gy - IS.cy; return G.islandR(Math.atan2(dy, dx)) - Math.hypot(dx, dy); };
   G.isIslet = (x, y) => G.isletEdge(x + 0.5, y + 0.5) > 0.55 && G.mainEdge(x + 0.5, y + 0.5) <= 0.55;
   G.bridgeOpen = () => !!(S && S.mega && S.mega.bridge && S.mega.bridge.k >= D.mega.bridge.stages);
-  G.isLand = (x, y) => G.inMap(x, y) && G.edge(x + 0.5, y + 0.5) > 0.55 && !G.isPond(x, y) && (!G.isIslet(x, y) || G.bridgeOpen());
+  // (0.37) เกาะหิมะทางขวา: เห็นตั้งแต่แรก สร้างของได้หลังสะพานไปเกาะหิมะเสร็จ
+  const SNW = D.snow;
+  G.snowR = (th) => { let r = 1; for (const [f, a, ph] of SNW.waves) r += a * Math.sin(f * th + ph); return SNW.r * r; };
+  G.snowEdge = (gx, gy) => { const dx = gx - SNW.cx, dy = gy - SNW.cy; return G.snowR(Math.atan2(dy, dx)) - Math.hypot(dx, dy); };
+  G.isSnow = (x, y) => G.snowEdge(x + 0.5, y + 0.5) > 0.55;
+  G.nearSnow = (x, y) => G.snowEdge(x + 0.5, y + 0.5) > -1.6; // บนเกาะหิมะหรือชายฝั่ง (ใช้กับภาพ)
+  G.snowOpen = () => !!(S && S.mega && S.mega.snowbridge && S.mega.snowbridge.k >= D.mega.snowbridge.stages);
+  G.isLand = (x, y) => G.inMap(x, y) && G.edge(x + 0.5, y + 0.5) > 0.55 && !G.isPond(x, y) && (!G.isIslet(x, y) || G.bridgeOpen()) && (!G.isSnow(x, y) || G.snowOpen());
   G.isBeach = (x, y) => { const e = G.edge(x + 0.5, y + 0.5); return e <= 0.55 && e > -0.85; };
   const hsh = (a, b) => {
     let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0;
@@ -143,6 +150,7 @@
     L.flowers.forEach(([x, y], i) => add('flowers', x, y, { v: i }));
     placeCoast(s, add);
     genNature(s, add);
+    s.nat37 = 1; // (0.37) ป่าบนเกาะหิมะมีแล้ว
     const v0 = D.people[0];
     s.orders = [{ who: v0.name, face: v0.face, items: [{ id: 'wheat', qty: 3 }], coins: 15, xp: 5 }, null, null];
     return s;
@@ -160,7 +168,7 @@
     let best = null;
     for (let d = 4; d < IS.r0 + 6; d += 0.25) {
       const x = Math.floor(IS.cx + Math.cos(th) * d), y = Math.floor(IS.cy + Math.sin(th) * d);
-      if (G.edge(x + 0.5, y + 0.5) > 0.9 && !G.isPath(x, y) && !s.paths.some((q) => q[0] === x && q[1] === y)) best = [x, y];
+      if (G.mainEdge(x + 0.5, y + 0.5) > 0.9 && !G.isPath(x, y) && !s.paths.some((q) => q[0] === x && q[1] === y)) best = [x, y]; // (0.37) เกาะใหญ่เท่านั้น
     }
     if (best) add('lighthouse', best[0], best[1]);
   }
@@ -194,6 +202,19 @@
         if (!(e > 0.55) || G.isPond(x, y)) {
           // ก้อนหินบนชายหาด
           if (e > -0.5 && e <= 0.55 && r1 < 0.07 && !G.isPond(x, y)) { add('rock', x, y, { v: Math.floor(r3 * 6), beach: true }); mark(x, y); }
+          continue;
+        }
+        if (G.isSnow(x, y)) {
+          // (0.37) เกาะหิมะ: ป่าสนเป็นหย่อม ๆ หินโผล่จากหิมะ พุ่มไม้นิดหน่อย (ไม่มีไม้ผล)
+          const fs = fieldNoise(x, y, 6, 7) * 0.7 + fieldNoise(x, y, 3, 8) * 0.3;
+          let ps = G.snowEdge(x + 0.5, y + 0.5) < 2.2 ? 0.34 : fs > 0.54 ? 0.34 + (fs - 0.54) * 1.6 : 0.035 + fs * 0.1;
+          if (near(x, y)) ps *= 0.18;
+          if (r1 >= ps) continue;
+          const v = Math.floor(r3 * 12);
+          if (r2 < 0.7) add('tree', x, y, { kind: 'pine', v, wild: true });
+          else if (r2 < 0.9) add('rock', x, y, { v });
+          else add('bush', x, y, { v });
+          mark(x, y);
           continue;
         }
         // เมืองเดิมกลางเกาะ: โล่ง / ป่าด้านหลังเมือง / นอกเมือง: ป่าทึบสลับทุ่งหญ้าตามนอยส์
@@ -261,6 +282,7 @@
     zoneArr = Object.keys(S.zones).map((k) => { const [x, y] = k.split(',').map(Number); return [x, y, S.zones[k]]; });
     pathSet = new Set(S.paths.map(([x, y]) => x + ',' + y));
     bridgeSet = new Set(G.bridgeOpen() ? G.bridgeTiles().map(([x, y]) => x + ',' + y) : []); // (0.36) สะพานไปเกาะเล็ก = ถนน
+    if (G.snowOpen()) G.snowBridgeTiles().forEach(([x, y]) => bridgeSet.add(x + ',' + y)); // (0.37) สะพานไปเกาะหิมะ
     bridgeSet.forEach((k) => pathSet.add(k));
     plazaSet = new Set((S.plaza || []).map(([x, y]) => x + ',' + y));
     pierSet = new Set((S.pier || []).map(([x, y]) => x + ',' + y));
@@ -374,6 +396,7 @@
       G.paintZone('farm', D.layout.farmZone.filter(([x, y]) => G.objAt(x, y) ? G.objAt(x, y).type !== 'plot' : true));
     }
     G.grantFarmland();
+    nature37();
     if (!(FC.V && FC.V.on)) { xpCarry(); pave33(); }
     clothInit();
     if (!S.town.buys.length && S.town.time === 0) scheduleBuys();
@@ -400,6 +423,17 @@
     dirty = true;
   }
   G.pave33 = pave33;
+  // (0.37) เซฟก่อน 0.37 ไม่มีต้นไม้บนเกาะหิมะ (และเกาะเล็กของ 0.36) → ปลูกป่าให้ครั้งเดียว ไม่ทับของเดิม
+  function nature37() {
+    if (S.nat37) return;
+    S.nat37 = 1;
+    const isle = !G.bridgeOpen();
+    const add = (type, x, y, extra) => { const o = Object.assign({ id: S.nextId++, type, x, y }, extra || {}); S.objects.push(o); return o; };
+    genNature(S, add, (x, y) => !(G.snowEdge(x + 0.5, y + 0.5) > -0.6 || (isle && G.isletEdge(x + 0.5, y + 0.5) > -0.6 && G.mainEdge(x + 0.5, y + 0.5) <= -0.6)));
+    rebuild();
+    dirty = true;
+  }
+  G.nature37 = nature37;
 
   G.reset = function () {
     if ((FC.V && FC.V.on) || G.isStale()) return; // (0.24) ระหว่างดูเมืองเพื่อน · (0.25.1) หน้าเก่าที่ถูกหน้าใหม่แทนแล้ว
@@ -480,6 +514,7 @@
       return r - Math.hypot(dx, dy);
     };
     genNature(s, add, (x, yy) => oldEdge(x + 0.5, yy + 0.5) > -1.3);
+    s.nat37 = 1;
     s.v = 4;
     s.migrated = true;
     migrateZones(s);
@@ -784,6 +819,7 @@
       const why = id === 'lot' && free ? 'ที่ดินสร้างบ้านต้องติดถนน'
         : id === 'plot' && free ? 'ที่ดินทำกินต้องติดถนน หรือติดที่ดินทำกินแปลงอื่น'
         : G.isIslet(x, y) && !G.bridgeOpen() ? 'เกาะเล็กยังข้ามไปไม่ได้ ต้องสร้างสะพานก่อน (โครงการใหญ่ ที่ศาลาว่าการ)' // (0.36)
+        : G.inMap(x, y) && G.isSnow(x, y) && !G.snowOpen() ? 'เกาะหิมะยังข้ามไปไม่ได้ ต้องสร้างสะพานไปเกาะหิมะก่อน (โครงการใหญ่ เลเวล ' + D.mega.snowbridge.level + ')' // (0.37)
         : !G.isLand(x, y) ? 'ต้องวางบนพื้นดินของเกาะ' : 'วางตรงนี้ไม่ได้ มีของวางอยู่แล้ว';
       return { ok: false, msg: why };
     }
@@ -3108,7 +3144,7 @@
   //  รถไฟฟ้า: สถานี (type station) 2–6 แห่ง · รางยกระดับเชื่อมเป็นวงแบบมุมฉาก (G.trainLoop) · เสร็จแล้วบ้านในวงสถานีได้ประโยชน์
   //  ท่าเรือสำราญ: อาคาร type cruise ริมทะเล · เสร็จแล้วเรือแวะทุก every วัน (จอด 1 วัน) นักท่องเที่ยวจ่ายเงินตอนเรือมา
   // =============================================================
-  const MG = D.mega, MKEYS = ['bridge', 'skytrain', 'cruise'];
+  const MG = D.mega, MKEYS = ['bridge', 'skytrain', 'cruise', 'snowbridge'];
   const megaS = (id) => { if (!S.mega) S.mega = {}; return S.mega[id] || (S.mega[id] = { k: 0, at: 0, spent: 0 }); };
   G.megaDone = (id) => !!(S.mega && S.mega[id] && S.mega[id].k >= MG[id].stages);
   G.megaStage = (id) => (S.mega && S.mega[id] ? S.mega[id].k : 0);
@@ -3164,6 +3200,17 @@
       emit('road', { bridge: 1 });
     }
     if (id === 'cruise') megaS('cruise').next = T().day + 1;
+    if (id === 'snowbridge') {
+      // (0.37) ต่อถนนหัวสะพานสองฝั่ง (เกาะใหญ่ทางซ้าย เกาะหิมะทางขวา)
+      const bt = G.snowBridgeTiles();
+      if (bt.length) {
+        const y = bt[0][1], ends = [[bt[0][0] - 1, y], [bt[bt.length - 1][0] + 1, y]];
+        rebuild();
+        ends.forEach(([ex, ey]) => { if (G.isLand(ex, ey) && !G.isPath(ex, ey) && !G.objAt(ex, ey)) S.paths.push([ex, ey]); });
+      }
+      rebuild();
+      emit('road', { bridge: 2 });
+    }
   }
   G.megaFinishNow = function (id) { const m = megaS(id); m.k = MG[id].stages; m.at = 0; megaFinish(id); emit('mega', { id, k: 'done', stage: m.k }); }; // ทดสอบ
   // ---------- สะพาน + เกาะเล็ก ----------
@@ -3178,6 +3225,21 @@
     return (bridgeCache = out);
   };
   G.isBridge = (x, y) => bridgeSet.has(x + ',' + y);
+  // (0.37) สะพานไปเกาะหิมะ: ช่องทะเลแถว y = D.snow.by จากเกาะใหญ่ไปเกาะหิมะ (เรียงซ้าย → ขวา)
+  let snowBridgeCache = null;
+  G.snowBridgeTiles = function () {
+    if (snowBridgeCache) return snowBridgeCache;
+    const y = SNW.by, out = [];
+    let x = Math.floor(SNW.cx);
+    while (x > 0 && G.isSnow(x, y)) x--;
+    while (x > 0 && G.mainEdge(x + 0.5, y + 0.5) <= 0.55 && !G.isSnow(x, y)) { out.unshift([x, y]); x--; }
+    return (snowBridgeCache = out);
+  };
+  G.snowTiles = function () {
+    const out = [];
+    for (let x = 0; x < D.MAP_W; x++) for (let y = 0; y < D.MAP_H; y++) if (G.isSnow(x, y)) out.push([x, y]);
+    return out;
+  };
   G.isletTiles = function () {
     const out = [];
     for (let x = 0; x < D.MAP_W; x++) for (let y = 0; y < D.MAP_H; y++) if (G.isIslet(x, y) && !G.isPond(x, y)) out.push([x, y]);
