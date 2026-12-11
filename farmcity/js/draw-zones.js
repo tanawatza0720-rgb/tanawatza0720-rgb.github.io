@@ -83,8 +83,10 @@
     const ph2 = ph + 0.05;
     const u2 = 0.5 + 0.42 * Math.sin(ph2 + h1 * 4) * (0.6 + 0.4 * Math.sin(ph2 * 0.37 + h2 * 5));
     const v2 = 0.5 + 0.42 * Math.cos(ph2 * 0.83 + h2 * 4);
-    const dsx = ((A[2] - A[0]) * (u2 - u)) - ((A[3] - A[1]) * (v2 - v));
-    return { x, z, dir: dsx >= 0 ? 1 : -1, seed: h1 };
+    const vx = (A[2] - A[0]) * (u2 - u), vz = (A[3] - A[1]) * (v2 - v), dsx = vx - vz;
+    // (0.39) ทิศของภาพ 3D: 0 = +x, 1 = +z, 2 = −x, 3 = −z (ตามแกนที่เดินเร็วกว่า)
+    const d = Math.abs(vx) >= Math.abs(vz) ? (vx >= 0 ? 0 : 2) : (vz >= 0 ? 1 : 3);
+    return { x, z, dir: dsx >= 0 ? 1 : -1, d, seed: h1 };
   }
   function chicken(ctx, x, y, dir, t, seed) {
     const peck = Math.max(0, Math.sin(t * 3 + seed * 20)) > 0.85 ? 2 : 0;
@@ -160,6 +162,27 @@
     if (ph > 5.6) { ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(x + 3, y, 2.4 + (ph - 5.6) * 6, 1 + (ph - 5.6) * 3, 0, 0, TAU); ctx.stroke(); }
   }
   const ANIMAL = { chicken, pig, cow, fish };
+  // (0.39) ท่าของสัตว์ 3D: 0/1 ก้าวขาสลับ · 2 ก้มจิก/ก้มดม/ก้มกินหญ้า (ปลา 0/1 สะบัดหาง)
+  function aniFrame(kind, t, seed) {
+    if (kind === 'chicken') return Math.max(0, Math.sin(t * 3 + seed * 20)) > 0.85 ? 2 : Math.floor(t * 6 + seed * 7) % 2;
+    if (kind === 'cow') return Math.sin(t * 0.7 + seed * 11) > 0.35 ? 2 : Math.floor(t * 2.4 + seed * 7) % 2;
+    if (kind === 'pig') return Math.sin(t * 0.9 + seed * 13) > 0.6 ? 2 : Math.floor(t * 3.5 + seed * 7) % 2;
+    return Math.floor(t * 5 + seed * 9) % 2;
+  }
+  const aniVar = (kind, a) => (kind === 'fish' ? a.i % 3 : kind === 'pig' ? 0 : a.seed > 0.6 ? 1 : 0);
+  function blitAni(ctx, f, x, y) { ctx.drawImage(f.img, f.sx, f.sy, f.sw, f.sh, x + f.x0, y + f.y0, f.w, f.h); }
+  function fish3d(ctx, x, y, a, t, f) {
+    // ปลาว่ายใต้น้ำ (จาง ๆ) บางทีกระโดดขึ้นมา · เหมือนแบบ 2D แต่ใช้ภาพ 3D
+    const ph = (t * 0.4 + a.seed * 7 + a.i * 0.37) % 6;
+    if (ph < 0.45) {
+      const k = ph / 0.45, jy = -Math.sin(k * Math.PI) * 9;
+      ctx.save(); ctx.translate(x, y + jy); ctx.rotate((k - 0.5) * 1.6 * a.dir); blitAni(ctx, f, 0, 0); ctx.restore();
+      if (k > 0.85 || k < 0.15) { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y, 3 + k * 2, 1.3 + k, 0, 0, TAU); ctx.stroke(); }
+      return;
+    }
+    ctx.globalAlpha = 0.6; blitAni(ctx, f, x, y + 1.2); ctx.globalAlpha = 1;
+    if (ph > 5.6) { ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(x + 3, y, 2.4 + (ph - 5.6) * 6, 1 + (ph - 5.6) * 3, 0, 0, TAU); ctx.stroke(); }
+  }
   R.drawAnimals = function (ctx, o, t) {
     const kind = o.kind;
     const fn = ANIMAL[kind];
@@ -167,10 +190,14 @@
     const list = [];
     for (let i = 0; i < COUNT[kind]; i++) list.push(Object.assign(animalAt(o, kind, i, t), { i }));
     list.sort((a, b) => a.x + a.z - (b.x + b.z));
+    const AS = FC.ASSETS;
     list.forEach((a) => {
       const h = kind === 'fish' ? 3.2 : kind === 'pig' ? 2.4 : 1.6;
       const p = P(o.x + a.x, o.y + a.z, h);
-      fn(ctx, p[0], p[1], a.dir, t, a.seed, a.i);
+      const f = AS && AS.animal ? AS.animal('ani|' + kind + '|' + aniVar(kind, a) + '|' + a.d + '|' + aniFrame(kind, t, a.seed)) : null;
+      if (!f) { fn(ctx, p[0], p[1], a.dir, t, a.seed, a.i); return; } // ภาพ 3D ยังไม่มา: แบบ 2D เดิม
+      if (kind === 'fish') fish3d(ctx, p[0], p[1], a, t, f);
+      else blitAni(ctx, f, p[0], p[1]);
     });
   };
   R.draw.pen = function (ctx, o, t) {

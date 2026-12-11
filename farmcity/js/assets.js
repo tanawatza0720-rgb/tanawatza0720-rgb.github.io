@@ -27,6 +27,23 @@
     return null;
   };
   A.snowCount = () => SNOW.size;
+  // (0.39) สัตว์ในคอก 3D: แผ่นเดียว assets/animals.webp (โหลดคู่กับภาพอื่น ไม่ต้องรอ · ยังไม่มาก็วาดแบบ 2D เดิม)
+  let aniImg = null;
+  A.loadAnimals = function () {
+    const man = window.FC_ANIMALS;
+    if (!man || aniImg) return;
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => { aniImg = img; };
+    img.src = 'assets/animals.webp?v=' + man.v;
+  };
+  // คืน { img, sx, sy, sw, sh, x0, y0, w, h } (w/h/x0/y0 เป็นพิกเซลโลก) หรือ null
+  A.animal = function (key) {
+    if (!aniImg) return null;
+    const man = window.FC_ANIMALS, f = man.f[key];
+    if (!f) return null;
+    return { img: aniImg, sx: f[0], sy: f[1], sw: f[2], sh: f[3], x0: f[4], y0: f[5], w: f[2] / man.s, h: f[3] / man.s };
+  };
 
   // (0.17.5–0.18.5) ไอคอนวาดใหม่ด้วย Canva AI / Gemini (assets/icons/ui/<id>.webp) ใช้แทนไอคอนที่วาดด้วยโค้ด · ครบ 104 รูปตั้งแต่ 0.18.5 (รูปวาดด้วยโค้ดยังอยู่ ใช้ตอนโหลดรูปไม่ได้)
   // เพิ่มไอคอนใหม่: วางไฟล์ชื่อเดียวกับ id ไอคอน แล้วเติมชื่อในรายการนี้ · เปลี่ยนภาพแล้วเพิ่มเลข ICON_V
@@ -77,6 +94,7 @@
       if (bar) bar.style.width = Math.round((A.loaded / A.total) * 100) + '%';
       if (A.loaded >= A.total) finish();
     };
+    A.loadAnimals();
     // กันค้าง: ถ้าเน็ตช้ามาก ให้เริ่มเกมก่อน ภาพที่ยังไม่มาใช้แบบ 2D ไปก่อน
     setTimeout(finish, 15000);
     const base = 'assets/sprites/';
