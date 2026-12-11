@@ -153,28 +153,10 @@
   // ---------------------------------------------------------
   //  ไฟไหม้ · ซากบ้าน · น้ำดับไฟ
   // ---------------------------------------------------------
-  // ภาพบ้านร้างแบบไหม้เกรียม (ทำครั้งเดียวแล้วเก็บไว้)
-  const DARK = new Map();
-  function darkOf(key) {
-    if (DARK.has(key)) return DARK.get(key);
-    const a = R.asset(key);
-    if (!a || !a.cv || !(a.cv.naturalWidth || a.cv.width)) return null;
-    const w = a.cv.naturalWidth || a.cv.width, h = a.cv.naturalHeight || a.cv.height;
-    const cv = document.createElement('canvas');
-    cv.width = w; cv.height = h;
-    const c = cv.getContext('2d');
-    c.drawImage(a.cv, 0, 0);
-    c.globalCompositeOperation = 'source-atop';
-    c.fillStyle = 'rgba(38,24,16,0.66)';
-    c.fillRect(0, 0, w, h);
-    const e = { cv, x0: a.x0, y0: a.y0, w: a.w, h: a.h, mk: a.mk };
-    DARK.set(key, e);
-    return e;
-  }
   function burntHouse(ctx, o, t) {
     const G = FC.G, lvl = o.lvl || 1;
     const doorX = G.isPath(o.x + 1, o.y) && !G.isPath(o.x, o.y + 1);
-    const e = darkOf('house|a|' + lvl + '|' + (doorX ? 1 : 0) + '|1');
+    const e = R.houseDark ? R.houseDark(R.houseKey(o, lvl, doorX), 'burnt') : null; // (0.43) ซากบ้านหลังนั้นเอง (มืดลง)
     if (!e) return false;
     const a = iso(o.x, o.y);
     R.blit(ctx, e, a[0], a[1]);

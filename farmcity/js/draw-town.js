@@ -131,12 +131,36 @@
       c.restore();
     }
   }
+  // (0.43) บ้าน 3D 6 แบบ × 2 ชุดสี เลือกจาก o.v (แบบ = v % 6 · ชุดสี = floor(v / 6) % 2)
+  //   0 เรือนไทยใต้ถุนสูง · 1 ปั้นหยา · 2 หลังคาจั่วมีปล่องไฟ (มีควัน) · 3 โมเดิร์น · 4 ครึ่งปูนครึ่งไม้ · 5 มะนิลา
+  R.houseKey = (o, lvl, doorX) => { const v = o.v || 0; return 'house|' + (v % 6) + '|' + (Math.floor(v / 6) % 2) + '|' + lvl + '|' + (doorX ? 1 : 0); };
+  R.houseStyle = (o) => (o.v || 0) % 6;
+  // ภาพมืดลงของบ้านหลังนั้น (บ้านร้าง 'ab' · ไฟไหม้ 'burnt') ทำครั้งเดียวแล้วเก็บไว้
+  const HDARK = new Map();
+  R.houseDark = function (key, kind) {
+    const a = R.asset(key);
+    if (!a || !a.cv || !(a.cv.naturalWidth || a.cv.width)) return null;
+    const ck = key + '|' + kind + (R.snowy ? '|s' : '');
+    if (HDARK.has(ck)) return HDARK.get(ck);
+    const w = a.cv.naturalWidth || a.cv.width, h = a.cv.naturalHeight || a.cv.height;
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const c = cv.getContext('2d');
+    c.drawImage(a.cv, 0, 0);
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = kind === 'burnt' ? 'rgba(38,24,16,0.66)' : 'rgba(70,60,50,0.5)';
+    c.fillRect(0, 0, w, h);
+    const e = { cv, x0: a.x0, y0: a.y0, w: a.w, h: a.h, mk: a.mk };
+    HDARK.set(ck, e);
+    return e;
+  };
   R.draw.house = function (ctx, o, t) {
     if (o.b) return drawConstruction(ctx, o, t);
     const G = FC.G;
     const v = o.v || 0, lvl = o.lvl || 1, ab = !!o.abandoned;
     const doorX = G.isPath(o.x + 1, o.y) && !G.isPath(o.x, o.y + 1);
-    const a3 = R.asset(ab ? 'house|a|' + lvl + '|' + (doorX ? 1 : 0) + '|1' : 'house|' + (v % 6) + '|' + lvl + '|' + (doorX ? 1 : 0) + '|0');
+    const hk = R.houseKey(o, lvl, doorX);
+    const a3 = ab ? R.houseDark(hk, 'ab') : R.asset(hk);
     if (a3) {
       const a = iso(o.x, o.y);
       R.blit(ctx, a3, a[0], a[1]);
@@ -147,7 +171,8 @@
         ctx.strokeStyle = '#8b6a45'; ctx.lineWidth = 1; ctx.stroke();
         text(ctx, 'ร้าง', 0, 0, '600 7px Mitr, sans-serif', '#8b5a2b', 17);
         ctx.restore();
-      } else if (lvl >= 2) {
+      } else if (lvl >= 2 && R.houseStyle(o) === 2) {
+        // ควันปล่องไฟ: เฉพาะแบบที่ 2 (บ้านหลังคาจั่วมีปล่องไฟ)
         const { x0, y0, x1, y1, wallH, rh } = houseGeo(lvl);
         const cp = P(o.x + x0 + (x1 - x0) * 0.28, o.y + (y0 + y1) / 2 + 0.08, wallH + rh + 16);
         for (let k = 0; k < 3; k++) {
@@ -174,7 +199,16 @@
       ctx.globalAlpha = 1;
     }
   };
-  R.boundsFor.house = (o) => { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); return [cx - 40, cy - (o.lvl === 3 ? 90 : 70), cx + 40, cy + 20]; };
+  R.boundsFor.house = (o) => {
+    const [cx, cy] = iso(o.x + 0.5, o.y + 0.5);
+    let top = cy - (o.lvl === 3 ? 90 : 70);
+    // (0.43) บ้านบางแบบสูงกว่า (เรือนไทย บ้านสองชั้น): ใช้ขอบบนของภาพจริง
+    if (!o.b && FC.G && R.houseKey) {
+      const a = R.asset(R.houseKey(o, o.lvl || 1, FC.G.isPath(o.x + 1, o.y) && !FC.G.isPath(o.x, o.y + 1)));
+      if (a) top = Math.min(top, iso(o.x, o.y)[1] + a.y0 + 8);
+    }
+    return [cx - 42, top, cx + 42, cy + 22];
+  };
 
   function drawConstruction(ctx, o, t) {
     const town = FC.G.S.town;
