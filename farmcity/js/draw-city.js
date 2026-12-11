@@ -352,7 +352,7 @@
   // ---------------------------------------------------------
   // (0.31) อาคารราชการจาก Tripo: ชื่อหน่วยงานเขียนบนป้ายหน้าอาคาร (studio govSign) แทนผนัง
   //  2×2 ป้ายกว้าง x 0.12–0.84 ที่ z 1.88 สูง 6–15px · 1×1 ป้าย x −0.38–0.02 ที่ z 0.40 สูง 4–11px (จุดกลางช่อง = 0)
-  const GOV3 = new Set(['watertower', 'waterplant', 'policebox', 'police', 'trashbank', 'recycle', 'college', 'university', 'pump', 'weather', 'reservoir', 'agrilab', 'gasplant', 'hydro', 'clinic', 'hospital', 'mall', 'stadium', 'amusement', 'airport']); // (0.31.1) clinic hospital · (0.32) ห้าง สนามกีฬา สวนสนุก สนามบิน
+  const GOV3 = new Set(['watertower', 'waterplant', 'policebox', 'police', 'trashbank', 'recycle', 'college', 'university', 'pump', 'weather', 'reservoir', 'agrilab', 'gasplant', 'hydro', 'clinic', 'hospital', 'mall', 'stadium', 'amusement', 'airport', 'highway']); // (0.31.1) clinic hospital · (0.32) ห้าง สนามกีฬา สวนสนุก สนามบิน
   // (0.32) ของที่ผู้เล่นสร้างเองที่เป็นโมเดลจาก Tripo: ย้ายป้ายไปตามรูปใหม่ (ใช้ตอนโหลดภาพ 3D ได้เท่านั้น)
   const SIGN3 = { temple: [1.42, 1.955, 4.6, 'วัด', 6.4, '#a8322a', 16] };
   R.govSignAt = function (type, e, sign) {
@@ -389,6 +389,7 @@
     weather: { n: 1, box: [-54, -80, 76, 58], walls: ['#fbfcfd', '#e9edf0', '#2f5fa8', 28], sign: [0.42, 0.72, 21, 'อุตุฯ', 5.6, '#2f5fa8', 20] },
     reservoir: { n: 2, box: [-104, -18, 106, 108], walls: ['#d9d4c9', '#bdb6aa', '#4a9cc8', 12], sign: [1.56, 1.916, 24, 'อ่างเก็บน้ำ', 5.6, '#1f6fa8', 23] },
     agrilab: { n: 2, box: [-104, -52, 108, 107], walls: ['#fbfcfd', '#e9edf0', '#3f9a5a', 42], sign: [0.6, 1.0, 34, 'ศูนย์วิจัยการเกษตร', 5.8, '#2f7a49', 37] },
+    highway: { n: 2, box: [-104, -60, 106, 106], walls: ['#f6f3ec', '#dcd6ca', '#e07a1f', 40], sign: [0.55, 0.945, 28.2, 'กรมทางหลวง', 6.2, '#b65a12', 30] }, // (0.33)
   };
   Object.keys(SVC).forEach((type) => {
     const sv = SVC[type];
@@ -649,6 +650,16 @@
     fillPoly(c, [[22, 11], [32, 2], [42, 11]], '#b9543a');
     circle(c, 32, 18, 4, '#ffffff'); c.strokeStyle = '#333'; c.lineWidth = 1; c.beginPath(); c.arc(32, 18, 4, 0, TAU); c.stroke();
     c.fillStyle = '#9fd3ec'; for (let k = 0; k < 2; k++) for (let r = 0; r < 3; r++) { c.fillRect(9 + k * 7, 26 + r * 10, 5, 6); c.fillRect(44 + k * 7, 26 + r * 10, 5, 6); }
+  };
+  // (0.33) กรมทางหลวง: ถนนลาดยางเส้นประเหลือง + กรวยจราจร + ป้ายสีส้ม
+  I.highway = (c) => {
+    fillPoly(c, [[4, 50], [24, 30], [60, 30], [40, 50]], '#4c5057');
+    c.strokeStyle = '#f2c230'; c.lineWidth = 2; c.setLineDash([5, 4]); line(c, [14, 40], [50, 40]); c.setLineDash([]);
+    c.fillStyle = '#f6f3ec'; c.fillRect(30, 8, 26, 18); c.fillStyle = '#e07a1f'; c.fillRect(28, 5, 30, 5);
+    c.fillStyle = '#9fd3ec'; c.fillRect(34, 14, 6, 6); c.fillRect(45, 14, 6, 6);
+    fillPoly(c, [[8, 56], [18, 56], [13, 40]], '#ff7a1a');
+    c.fillStyle = '#ffffff'; c.fillRect(10.5, 48, 5, 2.4);
+    c.fillStyle = '#ff7a1a'; c.fillRect(7, 55, 12, 3);
   };
   I.temple = (c) => {
     c.fillStyle = '#fbf7ee'; c.fillRect(14, 34, 36, 20);

@@ -400,7 +400,7 @@
     });
     const pa = new Path2D(), pb = new Path2D();
     S.paths.forEach(([x, y]) => {
-      if (FC.G.isPlaza(x, y)) return;
+      if (FC.G.isPlaza(x, y) || (FC.G.isPaved && FC.G.isPaved(x, y))) return;
       for (let k = 0; k < 7; k++) {
         const p = P(x + 0.18 + hash(x * 9 + k, y) * 0.64, y + 0.18 + hash(x, y * 9 + k) * 0.64);
         const rx = 1.2 + hash(k, x + y) * 1.4;
@@ -422,7 +422,23 @@
         }
       }
     });
-    return { segs, ruts, pa, pb, mortar, stonesP, hi, sh };
+    // (0.33) ถนนลาดยาง: ช่องที่ลาดยางแล้ว ต่อกับช่องลาดยางข้าง ๆ เต็มเส้น ต่อกับถนนดินแค่ครึ่งช่อง · เส้นประเหลืองกลางถนน
+    const asp = new Path2D(), dash = new Path2D();
+    const paved = (x, y) => FC.G.isPaved && FC.G.isPaved(x, y);
+    S.paths.forEach(([x, y]) => {
+      if (!paved(x, y)) return;
+      const cx = x + 0.5, cy = y + 0.5;
+      asp.moveTo(cx - 0.001, cy); asp.lineTo(cx, cy);
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+        if (!set.has((x + dx) + ',' + (y + dy))) return;
+        const full = paved(x + dx, y + dy);
+        if (full && (dx < 0 || dy < 0)) return; // เส้นเต็มวาดครั้งเดียว
+        const len = full ? 1 : 0.5;
+        asp.moveTo(cx, cy); asp.lineTo(cx + dx * len, cy + dy * len);
+        if (full) { dash.moveTo(cx + dx * 0.2, cy + dy * 0.2); dash.lineTo(cx + dx * 0.8, cy + dy * 0.8); }
+      });
+    });
+    return { segs, ruts, pa, pb, mortar, stonesP, hi, sh, asp, dash };
   }
   W.drawRoads = function (ctx) {
     if (!roads) roads = buildRoads();
@@ -438,6 +454,13 @@
     ctx.strokeStyle = 'rgba(120,52,20,.32)'; ctx.lineWidth = 0.075; ctx.stroke(roads.ruts);
     ctx.save(); ctx.translate(0.025, 0.025); ctx.strokeStyle = 'rgba(240,170,120,.35)'; ctx.lineWidth = 0.03; ctx.stroke(roads.ruts); ctx.restore();
     ctx.lineCap = 'round';
+    // (0.33) ถนนลาดยาง (ทับถนนดิน ก่อนลานหิน)
+    ctx.strokeStyle = '#2f3237'; ctx.lineWidth = 0.9; ctx.stroke(roads.asp);
+    ctx.strokeStyle = '#4c5057'; ctx.lineWidth = 0.8; ctx.stroke(roads.asp);
+    ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 0.42; ctx.stroke(roads.asp);
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 0.05; ctx.stroke(roads.dash);
+    ctx.lineCap = 'round';
     ctx.fillStyle = '#9d9583'; ctx.fill(roads.mortar);
     ctx.fillStyle = 'rgba(70,60,45,.35)'; ctx.fill(roads.sh);
     const cols = ['#ddd8cc', '#cfc8b9', '#e8e3d9'];
@@ -446,6 +469,65 @@
     ctx.restore();
     ctx.fillStyle = 'rgba(140,64,30,.42)'; ctx.fill(roads.pa);
     ctx.fillStyle = 'rgba(240,172,122,.45)'; ctx.fill(roads.pb);
+  };
+
+  // ---------------------------------------------------------
+  //  (0.33) งานลาดยาง: ช่องที่กำลังทำ ยางมะตอยค่อย ๆ ปูจนเต็ม · กรวยจราจร · คนงานกรมทางหลวง · รถบดถนน
+  //  ground = วาดบนพื้นต่อจากถนน · items = ของที่ต้องเรียงลึกตื้นกับของอื่น (main.js)
+  // ---------------------------------------------------------
+  const RW = (FC.ROADWORK = {});
+  const workHours = () => { const f = FC.G.S.town.time / FC.D.DAY_LEN, w = FC.D.road.work; return f >= w[0] && f < w[1]; };
+  const along = (x, y) => (FC.G.isPath(x - 1, y) || FC.G.isPath(x + 1, y) ? 0 : 1); // ถนนช่องนี้วิ่งตามแกน x (0) หรือ y (1)
+  RW.cur = () => { const ps = FC.G.S.pave; return ps && ps.cur && !ps.off ? ps.cur : null; };
+  RW.ground = function (ctx, t) {
+    const cur = RW.cur();
+    if (!cur) return;
+    const p = Math.max(0.04, Math.min(1, cur.p)), x = cur.x, y = cur.y, ax = along(x, y);
+    ctx.save();
+    ctx.transform(...GRID);
+    ctx.fillStyle = 'rgba(40,42,46,.18)';
+    ctx.fillRect(x + 0.06, y + 0.06, 0.88, 0.88);
+    ctx.fillStyle = '#4c5057';
+    if (ax === 0) ctx.fillRect(x + 0.08, y + 0.11, 0.84 * p, 0.78); else ctx.fillRect(x + 0.11, y + 0.08, 0.78, 0.84 * p);
+    ctx.restore();
+    // กรวยจราจร 4 มุม
+    [[0.08, 0.08], [0.92, 0.08], [0.08, 0.92], [0.92, 0.92]].forEach(([dx, dy]) => {
+      const q = P(x + dx, y + dy, 0);
+      fillPoly(ctx, [[q[0] - 2.6, q[1]], [q[0] + 2.6, q[1]], [q[0], q[1] - 8]], '#ff7a1a');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(q[0] - 1.4, q[1] - 4.6, 2.8, 1.3);
+    });
+  };
+  const ROAD_MAN = { work: 1, job: 'highway', id: 2, face: 3 };
+  function drawRoller(ctx, gx, gy, r, t) {
+    const a3 = R.asset('roller|' + r);
+    const w = P(gx, gy, 0);
+    if (a3) { R.blit(ctx, a3, w[0], w[1]); return; }
+    // ภาพสำรอง: ตัวรถเหลือง ห้องคนขับหลังคาส้ม ลูกกลิ้งเหล็กหน้ารถ
+    const h = [[1, 0], [0, 1], [-1, 0], [0, -1]][r];
+    const bx = (cx, cy, l, wd, z0, z1, cl, cr, top) => {
+      const ax2 = h[0] ? l / 2 : wd / 2, ay2 = h[0] ? wd / 2 : l / 2;
+      R.walls(ctx, cx - ax2, cy - ay2, cx + ax2, cy + ay2, z0, z1, cl, cr, true);
+      if (top) R.top(ctx, cx - ax2, cy - ay2, cx + ax2, cy + ay2, z1, top);
+    };
+    ell(ctx, w[0], w[1] + 2, 16, 6, 0, 'rgba(30,40,30,.25)');
+    bx(gx - h[0] * 0.08, gy - h[1] * 0.08, 0.3, 0.26, 2, 9, '#e8b21c', '#c99612', '#f2c230');
+    bx(gx + h[0] * 0.17, gy + h[1] * 0.17, 0.12, 0.3, 0, 8, '#7d848c', '#5f666e', '#9aa1a8');
+    bx(gx - h[0] * 0.12, gy - h[1] * 0.12, 0.14, 0.16, 9, 16, '#f6f2e8', '#ddd6c6', '#ff7a1a');
+  }
+  RW.items = function (t) {
+    const out = [], cur = RW.cur();
+    if (!cur || !workHours()) return out;
+    const x = cur.x, y = cur.y, ax = along(x, y), p = Math.max(0.1, Math.min(1, cur.p));
+    // รถบดวิ่งกลับไปกลับมาบนส่วนที่ปูแล้ว
+    const ph = Math.sin(t * 0.9), s = 0.18 + (0.84 * p - 0.18) * (0.5 + 0.5 * ph);
+    const back = Math.cos(t * 0.9) < 0;
+    const gx = ax === 0 ? x + Math.max(0.18, s) : x + 0.5, gy = ax === 0 ? y + 0.5 : y + Math.max(0.18, s);
+    const r = ax === 0 ? (back ? 2 : 0) : (back ? 3 : 1);
+    out.push({ d: (gx + gy - 1) * 10 + 6, gx, gy, sea: (ctx) => drawRoller(ctx, gx, gy, r, t) });
+    // คนงานยืนข้างทาง (ปลายที่ยังไม่ได้ปู)
+    const wx = ax === 0 ? x + Math.min(0.9, 0.84 * p + 0.12) : x + 0.16, wy = ax === 0 ? y + 0.16 : y + Math.min(0.9, 0.84 * p + 0.12);
+    out.push({ d: (wx + wy - 1) * 10 + 6, gx: wx, gy: wy, sea: (ctx) => R.drawVillager(ctx, { gx: wx, gy: wy, face: 3, seed: 0.37, moving: false, c: ROAD_MAN, shirt: '#f6f2e8' }, t) });
+    return out;
   };
 
   // ---------------------------------------------------------

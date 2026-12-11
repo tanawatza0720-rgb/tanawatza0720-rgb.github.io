@@ -218,7 +218,7 @@
         // (0.26) อาคารสำนักงาน: ไฟห้องทำงานบางชั้นยังเปิด + ไฟแดงบนเสาอากาศ
         if (o.b) return;
         const lit = grid.on.has(o.id) || !on;
-        const nF = G.officeBig && G.officeBig() ? 11 : 7; // (0.27) ออฟฟิศต่อเติม
+        const nF = G.officeBig && G.officeBig(o) ? 11 : 7; // (0.27) ออฟฟิศต่อเติม
         for (let f = 0; f < nF; f++) {
           if ((f + o.id) % 3 === 1) continue;
           const w = P(o.x + 0.95, o.y + 1.5, 32 + f * 15); put(white, w[0], w[1], 18, (lit ? 0.42 : 0.08) * lights);

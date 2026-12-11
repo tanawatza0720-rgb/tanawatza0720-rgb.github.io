@@ -7,6 +7,8 @@
   const $ = (id) => document.getElementById(id);
   const ICON = {};
   const icon = (id) => ICON[id] || '';
+  // (0.34) แยกค่าสวัสดิการ: "ไฟฟ้า 240 · น้ำ 120 · รักษา 5 คน 200"
+  const welfareParts = (w) => [w.power ? 'ไฟฟ้า ' + fmt(w.power) : '', w.water ? 'น้ำประปา ' + fmt(w.water) : '', w.med ? `รักษา ${w.cases} คน ${fmt(w.med)}` : ''].filter(Boolean).join(' · ');
   // 0.17 กรอบปุ่มบนจอเกม (ตอนหมุนจอ getBoundingClientRect ให้พิกัดจอจริง ต้องแปลง)
   const rectOf = (el) => (FC.APP ? FC.APP.rect(el) : el.getBoundingClientRect());
   const fmt = (n) => Math.floor(n).toLocaleString('en-US');
@@ -79,7 +81,8 @@
       if (r.svc) UI.toastQ(`ค่าดูแลอาคารบริการของรัฐ -${r.svc} เหรียญ`);
       if (r.tour) UI.toastQ(`นักท่องเที่ยวมาเที่ยวเมืองเรา จ่ายค่าเที่ยว +${fmt(r.tour)} เหรียญ`); // (0.27)
       if (r.ins) UI.toastQ(`เบี้ยประกันภัยเมือง -${fmt(r.ins)} เหรียญ`); // (0.28)
-      r.events.forEach((ev) => UI.toastQ(ev.text, ev.k === 'leave' ? 'warn' : ''));
+      if (r.welfare && r.welfare.total) UI.toastQ(`สวัสดิการรัฐเมื่อวาน -${fmt(r.welfare.total)} เหรียญ (${welfareParts(r.welfare)})`); // (0.34)
+      r.events.forEach((ev) => UI.toastQ(ev.text, ev.k === 'leave' || ev.k === 'welfareoff' ? 'warn' : ''));
       if (r.protest) UI.toastQ('ชาวเมืองประท้วงหน้าศาลาว่าการ! แตะศาลาว่าการเพื่อดูว่าเขาไม่พอใจเรื่องอะไร', 'warn');
       if (r.cloth && r.cloth.want - r.cloth.sold >= 2) UI.toastQ(`เมื่อวานมีคนไปซื้อเสื้อผ้า ${r.cloth.want} คน ได้แค่ ${r.cloth.sold} คน`, 'warn');
       if (r.protest) FC.A.err(); else FC.A.coin();
@@ -88,7 +91,7 @@
     G.on('sick', (d) => {
       const CARE = { none: 'ไม่มีหมอใกล้บ้าน หายใน 3 วัน', osm: 'อสม. ช่วยดูแล หายใน 2 วัน', clinic: 'รพ.สต. ดูแล หายใน 1 วัน', hospital: 'ไปนอนโรงพยาบาล หายในครึ่งวัน' };
       const L = d.list;
-      if (L.length === 1) UI.toastQ(`${L[0].name}ไม่สบาย (${L[0].ill}) ต้องหยุดพัก · ${CARE[L[0].care] || ''}`, L[0].care === 'none' ? 'warn' : '');
+      if (L.length === 1) UI.toastQ(`${L[0].name}ไม่สบาย (${L[0].ill}) ต้องหยุดพัก · ${L[0].free ? 'รักษาฟรี หายเร็วขึ้นเท่าตัว' : CARE[L[0].care] || ''}`, L[0].care === 'none' ? 'warn' : ''); // (0.34)
       else UI.toastQ(`วันนี้ป่วย ${L.length} คน (${L.slice(0, 3).map((c) => c.name).join(' ')}${L.length > 3 ? ' ...' : ''}) ต้องหยุดงานพักก่อน`, 'warn');
       queueIntro('health');
     });
@@ -647,6 +650,17 @@
     }
     if (o.type === 'university') lines += `<br>GDP ทั้งเมือง +${Math.round((G.uniMult() - 1) * 100)}%${G.uniMult() - 1 < D.bigcity.uniBoost - 0.001 ? ' (อาจารย์ไม่ครบ ได้ไม่เต็มที่)' : ''}`;
     if (o.type === 'citytower') lines += `<br>ความสุขทั้งเมือง +${D.bigcity.towerBonus}`;
+    if (o.type === 'highway') { // (0.33) ถนนลาดยาง
+      const st = G.paveStat();
+      lines = `ลาดยางแล้ว ${st.done}/${st.total} ช่อง · ช่องละ ${D.road.cost} เหรียญ` +
+        (st.done >= st.total && st.total ? '<br><b>ถนนลาดยางครบทั้งเมืองแล้ว</b> (สร้างถนนใหม่ คนงานจะไปลาดยางให้)'
+          : st.off ? '<br><b>หยุดลาดยางอยู่</b>'
+          : st.broke ? '<br><b class="sicktxt">เงินไม่พอ</b> รอเงินครบ ' + D.road.cost + ' เหรียญ'
+          : !st.crew ? '<br>ยังไม่มีคนงาน (รอคนมาสมัคร)'
+          : st.cur ? `<br>กำลังลาดยาง ${Math.floor(st.cur.p * 100)}% · ทำงาน 7 โมงเช้า ถึง 5 โมงเย็นครึ่ง`
+          : '<br>คนงานพักอยู่ ทำงาน 7 โมงเช้า ถึง 5 โมงเย็นครึ่ง') +
+        `<br>ใช้ไปแล้ว ${fmt(st.spent)} เหรียญ · บ้านติดถนนลาดยาง ${G.pavedScore()}% (ความสุข +${G.pavedBonus()})`;
+    }
     if (D.power.out[o.type]) {
       // (0.16) โรงไฟฟ้า: บอกกำลังผลิตของโรงนี้ และไฟทั้งเมือง
       const st = G.powerStats();
@@ -667,9 +681,15 @@
     if (G.disOn()) lines += G.worn(o) ? `<br><b class="sicktxt">ทรุดโทรมแล้ว</b> ค่าดูแล ${D.disaster.wear.upkeep} เท่า${sv.radius < 99 ? ' วงดูแลแคบลง' : ''}${D.power.out[o.type] ? ' ผลิตไฟได้ครึ่งเดียว' : ''} · ซ่อมบำรุงได้`
       : `<br>สึกหรอ ${G.wearOf(o)}%${G.wearOf(o) >= D.disaster.wear.warnAt ? ' ใกล้ทรุดโทรม ซ่อมบำรุงได้' : ''}`;
     const bb = R.bounds(o);
+    // (0.33) กรมทางหลวง: ปุ่มหยุด/ลาดยางต่อ
+    const pv = o.type === 'highway' && G.paveStat().total ? `<button class="btn ${G.paveStat().off ? 'green' : 'ghost'} sm" data-pave="1">${G.paveStat().off ? 'ลาดยางต่อ' : 'หยุดลาดยาง'}</button>` : '';
+    let acts = actsHtml(o);
+    if (pv) acts = acts ? acts.replace('<div class="acts">', '<div class="acts">' + pv) : `<div class="acts">${pv}</div>`;
     showBubble({ kind: 'obj', o, ax: c[0], ay: bb ? bb[1] + 8 : c[1] - (n > 1 ? 118 : 70) },
-      `<div class="tip"><img src="${icon(o.type)}" alt=""><div class="tipbody"><b>${it ? it.name : o.type}</b><small>${lines}</small>${actsHtml(o)}</div></div>`);
+      `<div class="tip"><img src="${icon(o.type)}" alt=""><div class="tipbody"><b>${it ? it.name : o.type}</b><small>${lines}</small>${acts}</div></div>`);
     wireActs(o, D.jobs[o.type] ? ' (คนทำงานจะตกงาน ไม่ได้เงินคืน)' : null);
+    const pb = $('bubble').querySelector('[data-pave]');
+    if (pb) pb.onclick = () => { FC.A.click(); G.setPaving(G.paveStat().off); UI.openServiceTip(o); };
   };
 
   // =============================================================
@@ -1219,7 +1239,7 @@
 
   // (0.26) อาคารสำนักงาน (ของนักลงทุน)
   UI.openOfficeTip = function (o) {
-    const c = R.iso(o.x + 1, o.y + 1), clock = G.S.town.clock, J = { slots: G.officeSlots() }; // (0.27) เลเวล 16 ขึ้นไปจ้างได้มากขึ้น
+    const c = R.iso(o.x + 1, o.y + 1), clock = G.S.town.clock, J = { slots: G.officeSlots(o) }; // (0.27) เลเวล 16 ขึ้นไปจ้างได้มากขึ้น
     let body;
     if (o.b && o.b > clock) {
       body = `<b>อาคารสำนักงาน (กำลังสร้าง)</b><small>นักลงทุนกำลังสร้าง อีก ${fmtTime(o.b - clock)}<br>เสร็จแล้วจะจ้างพนักงาน ${J.slots} คน (คนเรียนจบได้ก่อน)</small>`;
@@ -1227,6 +1247,7 @@
       const ws = G.workersAt(o), ill = ws.filter(G.isSick).length;
       const pw = G.powerOn() ? (G.hasPower(o) ? ' · มีไฟใช้' : ' · ไม่มีไฟ ทำงานได้ครึ่งเดียว') : '';
       body = `<b>อาคารสำนักงาน (ของนักลงทุน)</b><small>พนักงาน ${ws.length}/${J.slots} คน (จ่ายภาษีทุกคน)${ill ? ` · ป่วย ${ill} คน` : ''}` +
+        (G.S.level >= D.office.bigLevel && !G.officeBig(o) ? `<br>ต่อเติมสูงได้ (จ้าง ${D.office.bigSlots} คน) เมื่อติดถนนลาดยาง` : '') + // (0.33)
         `<br>GDP บริการคนละ ${Math.round(D.gdp.office * G.officePower(o))} ต่อวัน${pw}</small>` +
         (ws.length ? '<div class="chips">' + ws.slice(0, 6).map((p) => `<span class="who-chip${G.isSick(p) ? ' sick' : ''}">${faceImg(p, 'sm')}${p.name}</span>`).join('') + '</div>' : '');
     }
@@ -1640,7 +1661,7 @@
     h += '<div class="sub" data-sec="0">ผังเมือง <small class="soft">วาดโซน แล้วชาวเมืองมาสร้างเอง (ไม่เสียเงิน)</small></div><div class="list">';
     // (0.26) บอกตั้งแต่ก่อนถึงเลเวลว่าคอนโด/อาคารสำนักงาน นักลงทุนสร้างให้เอง (ผู้เล่นซื้อเองไม่ได้)
     const zoneHint = (k) => k === 'res'
-      ? (S.level >= D.condo.level ? ' · ถ้าที่อยู่ไม่พอ นักลงทุนจะมาสร้างคอนโดให้เอง (เว้นที่ว่าง 2×2 ติดถนนไว้ · ผู้เล่นสร้างเองไม่ได้)' : ` · เลเวล ${D.condo.level} นักลงทุนจะมาสร้างคอนโดให้เองเมื่อที่อยู่ไม่พอ (ผู้เล่นสร้างเองไม่ได้)`)
+      ? (S.level >= D.condo.level ? ' · ถ้าที่อยู่ไม่พอ นักลงทุนจะมาสร้างคอนโดให้เอง (เว้นที่ว่าง 2×2 ติดถนนลาดยางไว้ · ผู้เล่นสร้างเองไม่ได้)' : ` · เลเวล ${D.condo.level} นักลงทุนจะมาสร้างคอนโดให้เองเมื่อที่อยู่ไม่พอ (ผู้เล่นสร้างเองไม่ได้)`)
       : k === 'com'
         ? (S.level >= D.office.level ? ` · ถ้ามีคนว่างงาน นักลงทุนจะมาสร้างอาคารสำนักงานให้เอง จ้าง ${D.jobs.office.slots} คน (เว้นที่ว่าง 2×2 ติดถนนไว้)` : ` · เลเวล ${D.office.level} นักลงทุนจะมาสร้างอาคารสำนักงานให้เอง (ผู้เล่นสร้างเองไม่ได้)`)
         : '';
@@ -1943,11 +1964,26 @@
       h += `<div class="fac"><div class="fhead"><b>${FACT[k][0]}</b><small>${FACT[k][1]}</small><span class="fval ${cls}">${v}</span></div>` +
         `<div class="fbar"><div class="${cls}" style="width:${v}%"></div></div>` + live + (v < 60 ? `<small class="ftip">${FACT[k][2]}</small>` : '') + '</div>';
      });
+     // (0.34) สวัสดิการรัฐ: โบนัสความสุขของแต่ละนโยบาย
+     if (gname === 'บริการรัฐ' && G.welfareOn()) {
+       [['power', 'ไฟฟ้าฟรี', 'รัฐจ่ายค่าไฟ · ค่าครองชีพดีขึ้น'], ['water', 'น้ำประปาฟรี', 'รัฐจ่ายค่าน้ำ · ค่าครองชีพดีขึ้น'], ['med', 'รักษาฟรี', 'รัฐจ่ายค่ารักษา · หายเร็วขึ้น']].forEach(([k, name, sub]) => {
+         const on = G.welfare(k), b = on && f.welfare ? f.welfare.by[k] || 0 : 0, sh = Math.round(G.welfareShare(k) * 100);
+         const who = k === 'med' ? `ชาวเมืองที่มีหมอดูแล ${sh}%` : k === 'water' ? `บ้านที่ใช้น้ำประปา ${sh}%` : `บ้านที่มีไฟ ${sh}%`;
+         h += `<div class="fac"><div class="fhead"><b>${name}</b><small>สวัสดิการ: ${sub}</small><span class="fval ${b ? 'good' : 'mid'}">+${b}</span></div>` +
+           `<div class="fbar"><div class="good" style="width:${on ? sh : 0}%"></div></div><small class="flive">${on ? `เปิดอยู่ · ${who} · ราววันละ ${fmt(Math.round(G.welfareCost(k)))} เหรียญ` : `ปิดอยู่ · เปิดได้ที่ "สวัสดิการรัฐ" ด้านล่าง (ความสุขสูงสุด +${D.welfare[k].happy} · ${who})`}</small></div>`;
+       });
+     }
      // (0.15) ร้านในตึกแถวใกล้บ้าน: โบนัสความสุข (ไม่มีร้านก็ไม่ลด)
      if (gname === 'ชีวิตดี' && S.level >= D.shops.level) {
        const sv = f.shops || 0, on = G.shopsOn();
        h += `<div class="fac"><div class="fhead"><b>ร้านค้าใกล้บ้าน</b><small>โบนัส: บ้านที่มีร้านในตึกแถวอยู่ใกล้ ๆ</small><span class="fval ${on ? 'good' : 'mid'}">+${f.shopsBonus || 0}</span></div>` +
          `<div class="fbar"><div class="good" style="width:${sv}%"></div></div><small class="flive">${on ? `บ้านใกล้ร้าน ${sv}% · ร้าน ${G.shopHouses().filter(G.shopOpen).length} ร้าน · ทุกบ้านมีร้านใกล้ได้ +${D.shops.bonus}` : 'ยังไม่มีร้าน วาดโซนพาณิชย์ (สีแดง) ติดถนน ครอบครัวใหม่จะมาสร้างตึกแถวเปิดร้าน'}</small></div>`;
+     }
+     // (0.33) ถนนลาดยางหน้าบ้าน
+     if (gname === 'ชีวิตดี' && G.services('highway').length) {
+       const sv = f.paved || 0;
+       h += `<div class="fac"><div class="fhead"><b>ถนนลาดยางหน้าบ้าน</b><small>โบนัส: บ้านที่ติดถนนลาดยาง</small><span class="fval ${sv ? 'good' : 'mid'}">+${f.pavedBonus || 0}</span></div>` +
+         `<div class="fbar"><div class="good" style="width:${sv}%"></div></div><small class="flive">บ้านติดถนนลาดยาง ${sv}% · ฝุ่นน้อยลง ป่วยน้อยลง</small></div>`;
      }
      h += '</div>';
     });
@@ -1967,6 +2003,23 @@
       });
       h += '</div>';
     }
+    // (0.34) สวัสดิการรัฐ: รัฐจ่ายแทนชาวเมือง เปิด/ปิดทีละเรื่อง
+    {
+      const WF = D.welfare, lockedW = S.level < WF.level;
+      const WL = [
+        ['power', 'power', 'ไฟฟ้าฟรี', `รัฐจ่ายค่าไฟให้ทุกบ้านที่มีไฟ (คิดตามไฟที่ใช้ หน่วยละ ${WF.power.perUnit}) · ความสุข +${WF.power.happy} · ค่าครองชีพดีขึ้น`],
+        ['water', 'water', 'น้ำประปาฟรี', `รัฐจ่ายค่าน้ำให้บ้านที่ใช้น้ำประปา (หลังละ ${WF.water.perHome}) · ความสุข +${WF.water.happy} · ค่าครองชีพดีขึ้น`],
+        ['med', 'health', 'รักษาฟรี', `รัฐจ่ายค่ารักษาคนป่วยที่มีหมอดูแล (คนละ ${WF.med.perCase}) · ความสุข +${WF.med.happy} · หายเร็วขึ้นเท่าตัว`],
+      ];
+      h += `<div class="sub">สวัสดิการรัฐ <small class="soft">${lockedW ? 'ปลดล็อกเลเวล ' + WF.level : 'รัฐจ่ายแทนชาวเมืองทุกวัน · เงินไม่พอจะหยุดเอง'}</small></div><div class="list">`;
+      WL.forEach(([k, ic, name, desc]) => {
+        const on = G.welfare(k), est = lockedW ? 0 : G.welfareCost(k);
+        h += `<div class="card row ${lockedW ? 'locked' : ''}"><img class="big" src="${icon(ic)}" alt=""><div class="grow1"><b>${name}</b><small>${desc}${lockedW ? '' : ` · ตอนนี้ราววันละ ${fmt(Math.round(est))} เหรียญ`}</small></div>` +
+          (lockedW ? `<span class="lvtag">Lv.${WF.level}</span>` : `<button class="btn ${on ? 'green' : 'ghost'} sm" data-wf="${k}">${on ? 'เปิดอยู่' : 'ปิดอยู่'}</button>`) + '</div>';
+      });
+      h += '</div>';
+      if (!lockedW && S.welfare && S.welfare.spent) h += `<p class="hint">จ่ายสวัสดิการไปแล้วทั้งหมด ${fmt(S.welfare.spent)} เหรียญ</p>`;
+    }
     h += '<div class="sub">อัตราภาษี (เก็บตอนจบวัน)</div><div class="taxrow">';
     TCc.taxLevels.forEach((lv, i) => {
       h += `<button class="tax ${t.tax === i ? 'on' : ''}" data-tax="${i}"><b>${lv.name}</b><small>${Math.round(lv.rate * 100)}% ของ GDP</small></button>`;
@@ -1978,13 +2031,22 @@
       const r = t.report;
       const ec = r.econ;
       const econLine = ec ? ` · ค่าครองชีพ ${Math.round(ec.cpi * 100)}% ของปกติ` + (ec.farmers ? ` · ชาวนากำไรเฉลี่ย ${ec.avgProfit >= 0 ? '+' : ''}${Math.round(ec.avgProfit)}` : '') + (ec.upkeep ? ` · ค่าดูแล -${ec.upkeep}` : '') : '';
-      h += `<div class="sub">สรุปเมื่อวาน (วันที่ ${r.day})</div><div class="card report">${r.gdp ? `GDP ${fmt(r.gdp.v)} (${gdpPct(r.gdp.g)}) +${r.gdp.xp} XP · ` : ''}ขายอาหารได้ ${r.sold}/${r.demand} ชิ้น${r.cloth ? ` · เสื้อผ้า ${r.cloth.sold}/${r.cloth.want} ชุด` : ''} · ภาษี ${r.protest ? 'ไม่ได้ (ประท้วง)' : '+' + r.tax}${econLine}${r.sick ? ' · ป่วยหยุดงาน ' + r.sick + ' คน' : ''}${r.svc ? ' · ค่าดูแลบริการรัฐ -' + r.svc : ''}` +
+      h += `<div class="sub">สรุปเมื่อวาน (วันที่ ${r.day})</div><div class="card report">${r.gdp ? `GDP ${fmt(r.gdp.v)} (${gdpPct(r.gdp.g)}) +${r.gdp.xp} XP · ` : ''}ขายอาหารได้ ${r.sold}/${r.demand} ชิ้น${r.cloth ? ` · เสื้อผ้า ${r.cloth.sold}/${r.cloth.want} ชุด` : ''} · ภาษี ${r.protest ? 'ไม่ได้ (ประท้วง)' : '+' + r.tax}${econLine}${r.sick ? ' · ป่วยหยุดงาน ' + r.sick + ' คน' : ''}${r.svc ? ' · ค่าดูแลบริการรัฐ -' + r.svc : ''}${r.welfare && r.welfare.total ? ' · สวัสดิการรัฐ -' + fmt(r.welfare.total) + ' (' + welfareParts(r.welfare) + ')' : ''}` +
         (r.events.length ? '<ul>' + r.events.map((e) => `<li>${e.text}</li>`).join('') + '</ul>' : '') + '</div>';
     }
     body.innerHTML = h;
     body.querySelectorAll('[data-rank]').forEach((b) => { b.onclick = () => UI.openRank(); });
     body.querySelectorAll('[data-tax]').forEach((b) => {
       b.onclick = () => { FC.A.click(); G.setTax(+b.dataset.tax); };
+    });
+    body.querySelectorAll('[data-wf]').forEach((b) => { // (0.34)
+      b.onclick = () => {
+        FC.A.click();
+        const k = b.dataset.wf, on = !G.welfare(k);
+        G.setWelfare(k, on);
+        UI.toast(on ? `เปิด${G.welfareName(k)}แล้ว รัฐจ่ายให้ทุกวัน ชาวเมืองมีความสุขขึ้น` : `ปิด${G.welfareName(k)}แล้ว`);
+        G.markDirty();
+      };
     });
     body.querySelectorAll('[data-vol]').forEach((b) => {
       b.onclick = () => {
@@ -2390,10 +2452,11 @@
         h += '<div class="sub">ผังเมืองมีโซนใหม่</div><div class="unlocks">' + d.zones.map((k) =>
           `<div class="unl"><img src="${icon('zone_' + k)}" alt=""><b>${D.zones[k].name}</b>${k === 'live' ? '<small>เลี้ยงไก่ได้ไข่</small>' : k === 'com' ? '<small>ตึกแถวเปิดร้าน</small>' : ''}</div>`).join('') + '</div>';
       }
-      if (d.bigship || d.bigoffice) { // (0.27)
+      if (d.bigship || d.bigoffice || d.welfare) { // (0.27) · (0.34) สวัสดิการรัฐ
         h += '<div class="sub">เมืองโตขึ้น</div><div class="unlocks">' +
+          (d.welfare ? `<div class="unl"><img src="${icon('health')}" alt=""><b>สวัสดิการรัฐ</b><small>ไฟ น้ำ รักษาฟรี (ตั้งที่ศาลาว่าการ)</small></div>` : '') +
           (d.bigship ? `<div class="unl"><img src="${icon('port')}" alt=""><b>เรือลำใหญ่</b><small>สั่งเยอะ โบนัสมากขึ้น</small></div>` : '') +
-          (d.bigoffice ? `<div class="unl"><img src="${icon('office')}" alt=""><b>ออฟฟิศสูงขึ้น</b><small>จ้างได้ ${D.office.bigSlots} คน</small></div>` : '') + '</div>';
+          (d.bigoffice ? `<div class="unl"><img src="${icon('office')}" alt=""><b>ออฟฟิศสูงขึ้น</b><small>จ้างได้ ${D.office.bigSlots} คน (ติดถนนลาดยาง)</small></div>` : '') + '</div>';
       }
       if ((d.animals && d.animals.length) || d.condo || d.office) {
         h += '<div class="sub">ของใหม่ในเมือง</div><div class="unlocks">' + (d.animals || []).map((a) =>

@@ -7,7 +7,7 @@
   const G = (FC.G = {});
   let S = null;
   let occ = [];
-  let pathSet = new Set();
+  let pathSet = new Set(), pavedSet = new Set(); // (0.33) pavedSet = ช่องถนนที่ลาดยางแล้ว
   let dirty = false;
   let lastSave = 0;
   const listeners = {};
@@ -24,7 +24,7 @@
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  const SIZES = { barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2, office: 2, mall: 2, stadium: 2, amusement: 2, university: 2, airport: 2, citytower: 2, reservoir: 2, agrilab: 2 };
+  const SIZES = { highway: 2, barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2, office: 2, mall: 2, stadium: 2, amusement: 2, university: 2, airport: 2, citytower: 2, reservoir: 2, agrilab: 2 };
   G.size = (type) => SIZES[type] || 1;
   G.isPath = (x, y) => pathSet.has(x + ',' + y);
   G.inMap = (x, y) => x >= 0 && y >= 0 && x < D.MAP_W && y < D.MAP_H;
@@ -255,6 +255,9 @@
     pathSet = new Set(S.paths.map(([x, y]) => x + ',' + y));
     plazaSet = new Set((S.plaza || []).map(([x, y]) => x + ',' + y));
     pierSet = new Set((S.pier || []).map(([x, y]) => x + ',' + y));
+    // (0.33) ถนนลาดยาง: เก็บเฉพาะช่องที่ยังเป็นถนนอยู่ (รื้อถนน/ลานหินแล้ว ยางหายไปด้วย)
+    if (S.pave) S.pave.tiles = S.pave.tiles.filter(([x, y]) => pathSet.has(x + ',' + y) && !plazaSet.has(x + ',' + y));
+    pavedSet = new Set(((S.pave && S.pave.tiles) || []).map(([x, y]) => x + ',' + y));
     occ = new Array(D.MAP_W * D.MAP_H).fill(null);
     S.objects.forEach((o) => {
       const n = G.size(o.type);
@@ -358,7 +361,7 @@
       G.paintZone('farm', D.layout.farmZone.filter(([x, y]) => G.objAt(x, y) ? G.objAt(x, y).type !== 'plot' : true));
     }
     G.grantFarmland();
-    if (!(FC.V && FC.V.on)) xpCarry();
+    if (!(FC.V && FC.V.on)) { xpCarry(); pave33(); }
     clothInit();
     if (!S.town.buys.length && S.town.time === 0) scheduleBuys();
     econStart();
@@ -376,6 +379,14 @@
     dirty = true;
   }
   G.xpCarry = xpCarry; // ใช้ทดสอบ
+  // (0.33) ออฟฟิศที่ต่อเติมสูงแล้วก่อนมีถนนลาดยาง ยังสูงอยู่ (คนงานไม่ตกงาน) · หลังนี้ไปออฟฟิศใหม่ต้องติดถนนลาดยาง
+  function pave33() {
+    if (S.pave33) return;
+    S.pave33 = 1;
+    if (S.level >= D.office.bigLevel) S.objects.forEach((o) => { if (o.type === 'office') o.bigOk = 1; });
+    dirty = true;
+  }
+  G.pave33 = pave33;
 
   G.reset = function () {
     if ((FC.V && FC.V.on) || G.isStale()) return; // (0.24) ระหว่างดูเมืองเพื่อน · (0.25.1) หน้าเก่าที่ถูกหน้าใหม่แทนแล้ว
@@ -1150,7 +1161,7 @@
       const newShop = D.shop.filter((s) => s.level === S.level);
       const newZones = Object.keys(D.zones).filter((k) => D.zones[k].level === S.level);
       const newAnimals = (D.animalIds || []).filter((a) => D.animals[a].level === S.level && D.animals[a].level > D.zones.live.level);
-      emit('levelup', { level: S.level, crops: newCrops, shop: newShop, zones: newZones, animals: newAnimals, condo: S.level === D.condo.level, office: S.level === D.office.level, bigship: S.level === D.port.big.level, bigoffice: S.level === D.office.bigLevel });
+      emit('levelup', { level: S.level, crops: newCrops, shop: newShop, zones: newZones, animals: newAnimals, condo: S.level === D.condo.level, office: S.level === D.office.level, bigship: S.level === D.port.big.level, bigoffice: S.level === D.office.bigLevel, welfare: S.level === D.welfare.level });
       if (S.level >= D.farm.unlockLevel) G.grantFarmland();
     }
   };
@@ -1285,11 +1296,17 @@
   G.shopOpen = (o) => !!o && o.type === 'house' && !!o.shop && !o.abandoned && (!building(o) || !!o.open);
   // (0.27) เลเวล 16 ขึ้นไป อาคารสำนักงานต่อเติมสูงขึ้น จ้างได้มากขึ้น
   let bigOffice = null;
-  G.officeSlots = () => (S.level >= D.office.bigLevel ? D.office.bigSlots : D.jobs.office.slots);
-  G.officeBig = () => S.level >= D.office.bigLevel;
+  // (0.27) เลเวล 16 ขึ้นไปออฟฟิศต่อเติมสูง จ้างได้มากขึ้น · (0.33) หลังที่ส่งมาต้องติดถนนลาดยางด้วย (ไม่ส่ง = ดูแค่เลเวล)
+  G.officeBig = function (o) {
+    if (S.level < D.office.bigLevel) return false;
+    if (!o || o.bigOk) return true;
+    if (o.x !== undefined && G.nextToPaved(o)) { if (o.id) o.bigOk = 1; return true; } // ต่อเติมแล้วสูงตลอด (รื้อถนนทีหลังก็ไม่ลดคนงาน)
+    return false;
+  };
+  G.officeSlots = (o) => (G.officeBig(o) ? D.office.bigSlots : D.jobs.office.slots);
   G.jobOf = (o) => {
     if (o.type === 'house') return G.shopOpen(o) ? D.jobs.shop : null;
-    if (o.type === 'office' && G.officeBig()) return bigOffice || (bigOffice = Object.assign({}, D.jobs.office, { slots: D.office.bigSlots }));
+    if (o.type === 'office' && G.officeBig(o)) return bigOffice || (bigOffice = Object.assign({}, D.jobs.office, { slots: D.office.bigSlots }));
     return D.jobs[o.type] || null;
   };
   G.jobKey = (o) => (o.type === 'house' ? 'shop' : o.type);
@@ -1373,6 +1390,103 @@
     if (T().apor) n += D.safety.aporCost;
     return n;
   };
+  // =============================================================
+  //  สวัสดิการรัฐ (0.34): ไฟฟ้าฟรี · น้ำประปาฟรี · รักษาฟรี (เลเวล D.welfare.level · เปิด/ปิดทีละเรื่อง · ปิด = เหมือนเดิมทุกอย่าง)
+  //  S.welfare = { power, water, med: เปิดอยู่ไหม, spent: จ่ายไปทั้งหมด, med$: ค่ารักษาที่จ่ายตั้งแต่จบวันล่าสุด, cases: จำนวนคนป่วยที่รักษาฟรี }
+  //  ไฟ/น้ำ จ่ายตอนจบวัน (พร้อมคิดความสุข) · รักษา จ่ายทีละคนตอนป่วย (ได้หายเร็วขึ้นทันที)
+  //  จ่ายจากเงินในคลังก่อน ไม่พอหักภาษีที่รอเก็บที่ศาลาว่าการ ยังไม่พอ = ปิดนโยบายนั้นเอง
+  // =============================================================
+  const WF = D.welfare, WKEYS = ['power', 'water', 'med'];
+  const WNAME = { power: 'ไฟฟ้าฟรี', water: 'น้ำประปาฟรี', med: 'รักษาฟรี' };
+  G.welfareName = (k) => WNAME[k];
+  const wfS = () => S.welfare || (S.welfare = { power: false, water: false, med: false, spent: 0, med$: 0, cases: 0 });
+  G.welfareOn = () => S.level >= WF.level;
+  G.welfare = (k) => !!(S.welfare && S.welfare[k] && S.level >= WF.level);
+  G.setWelfare = function (k, on) {
+    if (!WF[k] || (on && !G.welfareOn())) return false;
+    wfS()[k] = !!on;
+    if (k === 'med' && on) { // คนที่ป่วยอยู่และมีคนรักษา หายเร็วขึ้นทันที (ยังไม่คิดเงินจนกว่าจะมีคนป่วยใหม่)
+      const clock = T().clock;
+      G.sickList().forEach((c) => { if (c.care && c.care !== 'none' && c.sick > clock && !c.free) { c.sick = clock + (c.sick - clock) * WF.med.speed; c.free = 1; } });
+    }
+    dirty = true;
+    emit('policy', { welfare: k, on: !!on });
+    return true;
+  };
+  // จ่ายเงิน: คลังก่อน แล้วภาษีที่รอเก็บ (คืน false = ไม่พอ ไม่หักอะไรเลย)
+  function wfPay(c) {
+    const t = T();
+    if (c <= 0) return true;
+    if (S.coins + (t.taxDue || 0) < c) return false;
+    const a = Math.min(S.coins, c);
+    S.coins -= a;
+    if (c > a) t.taxDue -= c - a;
+    return true;
+  }
+  // ค่าใช้จ่ายต่อวันตอนนี้ (ไฟ/น้ำ = ที่จะจ่ายตอนจบวัน · รักษา = ประมาณจากคนป่วยที่มีคนรักษาวันละราว ๆ)
+  G.welfareCost = function (k) {
+    if (k === 'power') {
+      if (!G.powerOn()) return 0;
+      const g = powerGrid(), lived = new Set(G.residents().map((c) => c.home));
+      let u = 0;
+      g.users.forEach((o) => { if ((o.type === 'house' || o.type === 'condo') && g.on.has(o.id)) u += useOf(o, lived); });
+      return u * WF.power.perUnit;
+    }
+    if (k === 'water') return liveHouses().filter(G.tapWater).length * WF.water.perHome;
+    if (k === 'med') {
+      const r = T().report && T().report.welfare;
+      if (r && r.cases) return r.cases * WF.med.perCase;
+      return Math.round(G.residents().length * 0.03) * WF.med.perCase; // ยังไม่เคยเปิด: ประมาณ 3% ของชาวเมืองต่อวัน
+    }
+    return 0;
+  };
+  // ส่วนของเมืองที่ได้ประโยชน์ (0–1): ไฟ = บ้านที่มีไฟ · น้ำ = บ้านที่ใช้น้ำประปา · รักษา = ชาวเมืองที่มีหมอดูแล (ไม่มีให้จ่ายก็ไม่ได้โบนัส)
+  G.welfareShare = function (k) {
+    if (k === 'med') { const res = G.residents(); return res.length ? res.filter((c) => G.careOf(c) !== 'none').length / res.length : 0; }
+    const hs = liveHouses();
+    if (!hs.length) return 0;
+    if (k === 'water') return hs.filter(G.tapWater).length / hs.length;
+    if (k === 'power') { if (!G.powerOn()) return 0; const g = powerGrid(); return hs.filter((h) => g.on.has(h.id)).length / hs.length; }
+    return 0;
+  };
+  // โบนัสความสุข + คะแนนค่าครองชีพ จากนโยบายที่เปิดอยู่ (ตามส่วนของเมืองที่ได้ประโยชน์)
+  G.welfareBonus = function () {
+    const out = { happy: 0, price: 0, by: {} };
+    WKEYS.forEach((k) => {
+      if (!G.welfare(k)) return;
+      const sh = G.welfareShare(k), hp = Math.round(WF[k].happy * sh);
+      out.happy += hp; out.price += Math.round((WF[k].price || 0) * sh); out.by[k] = hp;
+    });
+    return out;
+  };
+  // ค่ารักษาฟรี 1 คน (เรียกตอนป่วย) · คืน true = รัฐจ่ายแล้ว
+  function wfMed(c) {
+    if (!G.welfare('med') || !c.care || c.care === 'none') return false;
+    if (!wfPay(WF.med.perCase)) { S.welfare.med = false; wfOff.push('med'); return false; }
+    const w = wfS();
+    w.med$ = (w.med$ || 0) + WF.med.perCase;
+    w.cases = (w.cases || 0) + 1;
+    w.spent = (w.spent || 0) + WF.med.perCase;
+    return true;
+  }
+  let wfOff = [];
+  // จบวัน: จ่ายค่าไฟ ค่าน้ำ · สรุปค่ารักษาที่จ่ายไปตั้งแต่เมื่อวาน → รายงาน
+  function welfareEndDay() {
+    if (!S.welfare) { wfOff = []; return null; }
+    const w = S.welfare, out = { power: 0, water: 0, med: w.med$ || 0, cases: w.cases || 0, total: 0, off: wfOff.slice() };
+    wfOff = [];
+    ['power', 'water'].forEach((k) => {
+      if (!G.welfare(k)) return;
+      const c = Math.round(G.welfareCost(k));
+      if (!wfPay(c)) { w[k] = false; out.off.push(k); return; }
+      out[k] = c;
+      w.spent = (w.spent || 0) + c;
+    });
+    out.total = out.power + out.water + out.med;
+    w.med$ = 0; w.cases = 0;
+    return out.total || out.off.length ? out : null;
+  }
+  G.welfareEndDay = welfareEndDay; // ใช้ทดสอบ
   // =============================================================
   //  ไฟฟ้า (0.16): โรงไฟฟ้าส่งไฟไปตามถนนได้ทั้งเมือง แต่ไฟพอแค่ตามกำลังผลิต (1 หน่วย = บ้าน 1 หลัง)
   //  ไฟไม่พอ → ที่ที่อยู่ใกล้โรงไฟฟ้าได้ไฟก่อน
@@ -1510,7 +1624,8 @@
       if (Math.random() >= p) return;
       c.ill = pick(HC.ills);
       c.care = care;
-      c.sick = t.clock + HC.days[care] * D.DAY_LEN;
+      c.free = wfMed(c) ? 1 : 0; // (0.34) รักษาฟรี: รัฐจ่าย หายเร็วขึ้น
+      c.sick = t.clock + HC.days[care] * D.DAY_LEN * (c.free ? WF.med.speed : 1);
       newly.push(c);
     });
     if (newly.length) emit('sick', { list: newly });
@@ -1520,7 +1635,7 @@
     const t = T();
     G.sickList().forEach((c) => {
       const care = G.careOf(c);
-      const end = t.clock + HC.days[care] * D.DAY_LEN * 0.5;
+      const end = t.clock + HC.days[care] * D.DAY_LEN * 0.5 * (c.free ? WF.med.speed : 1);
       if (care !== c.care && end < c.sick) { c.sick = end; c.care = care; }
     });
   }
@@ -1533,6 +1648,7 @@
     S.citizens.forEach((c) => {
       if (c.sick && c.sick <= clock) {
         c.sick = 0;
+        delete c.free;
         emit('recover', { c });
       }
     });
@@ -1942,13 +2058,16 @@
     let best = null, bd = Infinity;
     for (const [x, y, k] of zoneArr) {
       if (k !== 'res') continue;
-      let ok = true, road = false;
+      let ok = true, road = false, pv = false;
       for (let i = 0; i < 2 && ok; i++)
         for (let j = 0; j < 2 && ok; j++) {
           if (G.zoneAt(x + i, y + j) !== 'res' || !buildable(x + i, y + j)) ok = false;
-          else if (roadOK(x + i, y + j)) road = true;
+          else {
+            if (roadOK(x + i, y + j)) road = true;
+            if (N4.some(([dx, dy]) => pavedSet.has((x + i + dx) + ',' + (y + j + dy)))) pv = true; // (0.33) คอนโดต้องติดถนนลาดยาง
+          }
         }
-      if (!ok || !road) continue;
+      if (!ok || !road || !pv) continue;
       const d = hall ? Math.hypot(x - hall.x, y - hall.y) : 0;
       if (d < bd) { bd = d; best = [x, y]; }
     }
@@ -2177,7 +2296,7 @@
   G.officeWanted = function () {
     if (!G.officeOn()) return false;
     const all = G.offices(true);
-    return !all.some(building) && !all.some((o) => G.workersAt(o).length < G.officeSlots()) && G.freeJobless() >= OF.minJobless;
+    return !all.some(building) && !all.some((o) => G.workersAt(o).length < G.officeSlots(o)) && G.freeJobless() >= OF.minJobless;
   };
   //   คืน { o } เมื่อสร้าง · { nospace } เมื่ออยากสร้างแต่ไม่มีที่ (บอกผู้เล่นไม่เกินทุก D.office.askEvery วัน) · null ถ้าไม่ต้องสร้าง
   G.buildOffice = function () {
@@ -2393,6 +2512,8 @@
     const jobs = js.adults ? Math.round((js.workers / js.adults) * 100) : 100;
     const health = G.healthScore(), safety = G.safetyScore(), clean = G.cleanScore();
     const v = { food, tax, beauty, water, price: ec.price, farm: ec.farm, jobs, health, safety, clean, housing: G.housingScore(), leisure: G.leisureScore(), edu: G.eduScore(), clothing: G.clothingScore(), power: G.powerScore() };
+    const wfb = G.welfareBonus(); // (0.34) ไฟ/น้ำฟรี ค่าครองชีพลดลง
+    if (wfb.price) v.price = Math.min(100, v.price + wfb.price);
     // นับเฉพาะเรื่องที่ปลดล็อกแล้ว แล้วคิดตามสัดส่วนน้ำหนัก
     let sw = 0, sv = 0;
     Object.keys(w).forEach((k) => { if (v[k] === undefined || !G.factorOn(k)) return; sw += w[k]; sv += w[k] * v[k]; });
@@ -2402,7 +2523,10 @@
     if (shopsBonus) target = Math.min(100, target + shopsBonus);
     const towerBonus = G.towerBonus(); // (0.27) หอคอยประจำเมือง ชาวเมืองภูมิใจ
     if (towerBonus) target = Math.min(100, target + towerBonus);
-    return Object.assign(v, { cpi: ec.cpi, target, shops: G.shopsScore(), shopsBonus, towerBonus });
+    const pavedBonus = G.pavedBonus(); // (0.33) บ้านติดถนนลาดยาง
+    if (pavedBonus) target = Math.min(100, target + pavedBonus);
+    if (wfb.happy) target = Math.min(100, target + wfb.happy); // (0.34) สวัสดิการรัฐ
+    return Object.assign(v, { cpi: ec.cpi, target, shops: G.shopsScore(), shopsBonus, towerBonus, paved: G.pavedScore(), pavedBonus, welfare: wfb });
   };
   // เรื่องที่ชาวเมืองไม่พอใจที่สุด
   G.worstFactor = function (f) {
@@ -2587,7 +2711,7 @@
   G.disSick = function (h) { // โอกาสป่วยเพิ่ม (ฝุ่น PM2.5)
     const a = G.disNow();
     if (!a || a.k !== 'smog') return 0;
-    return DK.smog.sick * (a.sev || 1) * (h && nearGreen(h) ? DK.smog.green : 1);
+    return DK.smog.sick * (a.sev || 1) * (h && nearGreen(h) ? DK.smog.green : 1) * (h && G.nextToPaved(h) ? D.road.smog : 1); // (0.33) ถนนลาดยาง ฝุ่นน้อยลง
   };
   // เตรียมรับมือ (จ่ายตอนได้รับคำเตือน)
   G.disPrepCost = function (k) {
@@ -2798,7 +2922,9 @@
     const ins = G.disOn() && disS().ins ? G.insPremium() : 0; // (0.28) เบี้ยประกันภัยเมือง
     if (ins) { S.coins = Math.max(0, S.coins - ins); disS().spent = (disS().spent || 0) + ins; }
     t.taxDue = (t.taxDue || 0) + tax; // ภาษีรออยู่ที่ศาลาว่าการ ให้ผู้เล่นแตะเก็บ
+    const welfare = welfareEndDay(); // (0.34) สวัสดิการรัฐ
     const events = [];
+    if (welfare && welfare.off.length) events.push({ k: 'welfareoff', text: `เงินในคลังไม่พอจ่ายสวัสดิการ หยุด${welfare.off.map((k) => WNAME[k]).join(' ')}ไว้ก่อน เปิดใหม่ได้ที่ศาลาว่าการ` });
 
     // เศรษฐกิจดี: ชาวเมืองสร้างบ้านเอง (0.15: บางครอบครัวสร้างตึกแถวเปิดร้านในโซนพาณิชย์ · ไม่มีที่ก็เข้าคอนโด)
     let nospace = false;
@@ -2838,11 +2964,12 @@
       } else {
         nospace = true;
         events.push({ k: 'nospace', text: 'มีครอบครัวอยากย้ายมา แต่ไม่มีที่ว่างในโซนที่อยู่อาศัยที่ถนนไปถึง วาดโซนสีเหลืองเพิ่ม หรือสร้างถนนไปถึงโซนที่วาดไว้'
-          + (S.level >= CD.level ? ' (ถ้ามีที่ว่าง 2×2 ติดถนน นักลงทุนจะมาสร้างคอนโด)' : '') });
+          + (S.level >= CD.level ? ' (ถ้ามีที่ว่าง 2×2 ติดถนนลาดยาง นักลงทุนจะมาสร้างคอนโด)' : '') });
       }
     }
     if (t.H >= TC.upgradeAt && Math.random() < 0.6) {
-      const cand = S.objects.filter((o) => o.type === 'house' && !o.b && !o.abandoned && !o.dmg && o.lvl < 3);
+      // (0.33) ตึกแถวต่อเติมเป็นชั้น 3 ได้ต้องติดถนนลาดยาง
+      const cand = S.objects.filter((o) => o.type === 'house' && !o.b && !o.abandoned && !o.dmg && o.lvl < 3 && !(o.shop && o.lvl >= 2 && !G.nextToPaved(o)));
       if (cand.length) {
         const h = pick(cand);
         h.lvl++;
@@ -2892,6 +3019,7 @@
     if (cd) events.push({ k: 'condo', text: `นักลงทุนเห็นว่าที่อยู่ไม่พอ เลยมาสร้างคอนโดในโซนที่อยู่อาศัย อยู่ได้ ${CD.cap} คน`, o: cd.id });
 
     t.report = { day: t.day, sold: t.sold, demand: t.buys.length, tax, workers, sick: js.sick, svc, H: t.H, protest, events, f, econ: er, gdp, tour: er.tour || 0, ins };
+    if (welfare) t.report.welfare = welfare;
     if (G.clothOn()) t.report.cloth = { sold: t.clothSold || 0, want: (t.cbuys || []).length, stock: G.clothStock() };
     t.day++;
     t.time = 0;
@@ -2919,6 +3047,7 @@
     healthTick();
     fireTick();
     portTick(); // (0.25) เรือสินค้า
+    paveTick(dt); // (0.33) กรมทางหลวงลาดยางถนน
     S.objects.forEach((o) => {
       if ((o.type === 'house' || o.type === 'mill' || o.type === 'textile' || o.type === 'condo' || o.type === 'office') && o.b && t.clock >= o.b) {
         if (o.type === 'condo') { o.b = 0; emit('built', { o, moved: condoOpen(o) }); return; }
@@ -2931,6 +3060,99 @@
     });
     if (t.time >= D.DAY_LEN) endDay();
   };
+
+  // =============================================================
+  //  ถนนลาดยาง (0.33): กรมทางหลวงส่งคนงานลาดยางถนนดินทีละช่อง เริ่มจากถนนใกล้ศาลาว่าการ ไล่ตามถนนออกไป (ใกล้ก่อน)
+  //  S.pave = { tiles: [[x, y]] ช่องที่ลาดยางแล้ว, cur: { x, y, p } ช่องที่กำลังทำ (p 0→1), off: หยุดไว้, n: ทำไปกี่ช่อง, spent: ใช้เงินไปเท่าไร, broke: เงินไม่พอ }
+  //  หักเงิน D.road.cost ตอนเริ่มแต่ละช่อง · ทำเฉพาะเวลางาน (D.road.work) · เร็วตามจำนวนคนงานที่ไม่ป่วย · ลานหิน/สะพานท่าเรือไม่ลาดยาง
+  // =============================================================
+  const RD = D.road;
+  function paveS() { if (!S.pave) S.pave = { tiles: [], cur: null, off: false, n: 0, spent: 0 }; return S.pave; }
+  G.isPaved = (x, y) => pavedSet.has(x + ',' + y);
+  G.pavedCount = () => pavedSet.size;
+  // ติดถนนลาดยางไหม (ช่องข้าง ๆ รอบอาคาร ไม่นับมุม)
+  G.nextToPaved = function (o) {
+    if (!pavedSet.size || !o || o.x === undefined) return false;
+    const n = G.size(o.type);
+    for (let i = -1; i <= n; i++)
+      for (let j = -1; j <= n; j++) {
+        if ((i < 0 || i >= n) === (j < 0 || j >= n)) continue;
+        if (pavedSet.has((o.x + i) + ',' + (o.y + j))) return true;
+      }
+    return false;
+  };
+  G.paveable = (x, y) => pathSet.has(x + ',' + y) && !plazaSet.has(x + ',' + y) && !pierSet.has(x + ',' + y);
+  G.paveCrew = () => { const o = G.services('highway')[0]; return o ? G.workersAt(o).filter((c) => !G.isSick(c)).length : 0; };
+  // ช่องถนนทั้งหมดที่ลาดยางได้ เรียงจากใกล้ศาลาว่าการตามถนน (ถนนที่ไม่ต่อกับศาลาว่าการอยู่ท้ายสุด)
+  function paveOrder() {
+    const hall = S.objects.find((o) => o.type === 'hall');
+    const seen = new Set(), q = [], out = [];
+    const push = (x, y) => { const k = x + ',' + y; if (!pathSet.has(k) || seen.has(k)) return; seen.add(k); q.push([x, y]); };
+    if (hall) { const n = G.size('hall'); for (let i = -1; i <= n; i++) for (let j = -1; j <= n; j++) push(hall.x + i, hall.y + j); }
+    for (let h = 0; ; h++) {
+      if (h >= q.length) {
+        const rest = S.paths.find(([x, y]) => !seen.has(x + ',' + y));
+        if (!rest) break;
+        push(rest[0], rest[1]);
+        if (h >= q.length) break;
+      }
+      const [x, y] = q[h];
+      if (G.paveable(x, y)) out.push([x, y]);
+      N4.forEach(([dx, dy]) => push(x + dx, y + dy));
+    }
+    return out;
+  }
+  G.paveOrder = paveOrder;
+  // ทดสอบ/เครื่องมือ: ลาดยางช่องเหล่านี้ทันที (ไม่หักเงิน)
+  G.pavedNow = function (cells) {
+    const ps = paveS();
+    cells.forEach(([x, y]) => { if (G.paveable(x, y) && !pavedSet.has(x + ',' + y)) ps.tiles.push([x, y]); });
+    rebuild();
+    emit('road', { paved: cells.length });
+  };
+  G.paveStat = function () {
+    const ps = paveS(), all = paveOrder();
+    return { done: all.filter(([x, y]) => pavedSet.has(x + ',' + y)).length, total: all.length, cur: ps.cur, off: !!ps.off, broke: !!ps.broke, n: ps.n || 0, spent: ps.spent || 0, crew: G.paveCrew() };
+  };
+  G.setPaving = function (on) { paveS().off = !on; emit('pave', { k: on ? 'on' : 'off' }); };
+  function paveTick(dt) {
+    if (!S.pave && !G.services('highway').length) return;
+    const ps = paveS();
+    if (ps.cur && !G.paveable(ps.cur.x, ps.cur.y)) ps.cur = null; // ถนนช่องนั้นโดนรื้อ (เงินที่จ่ายไปแล้วไม่คืน)
+    if (ps.off) return;
+    const crew = G.paveCrew();
+    const f = T().time / D.DAY_LEN;
+    if (!crew || f < RD.work[0] || f >= RD.work[1]) return;
+    if (!ps.cur) {
+      const nx = paveOrder().find(([x, y]) => !pavedSet.has(x + ',' + y));
+      if (!nx) return;
+      if (S.coins < RD.cost) { ps.broke = true; return; }
+      S.coins -= RD.cost;
+      ps.spent = (ps.spent || 0) + RD.cost;
+      ps.broke = false;
+      ps.cur = { x: nx[0], y: nx[1], p: 0 };
+      dirty = true;
+      emit('pave', { k: 'start', x: nx[0], y: nx[1] });
+    }
+    ps.cur.p += (dt * crew * RD.perWorker) / (D.DAY_LEN * (RD.work[1] - RD.work[0]));
+    if (ps.cur.p >= 1) {
+      const c = ps.cur;
+      ps.tiles.push([c.x, c.y]);
+      pavedSet.add(c.x + ',' + c.y);
+      ps.cur = null;
+      ps.n = (ps.n || 0) + 1;
+      dirty = true;
+      emit('road', { paved: 1 });
+      emit('pave', { k: 'done', x: c.x, y: c.y });
+    }
+  }
+  // ความสุข: บ้านที่ติดถนนลาดยางกี่ % (ใช้โชว์) และโบนัส
+  G.pavedScore = function () {
+    if (!pavedSet.size) return 0;
+    const hs = liveHouses();
+    return hs.length ? Math.round((100 * hs.filter(G.nextToPaved).length) / hs.length) : 0;
+  };
+  G.pavedBonus = () => Math.round((RD.bonus * G.pavedScore()) / 100);
 
   // =============================================================
   //  ท่าเรือ (0.25)

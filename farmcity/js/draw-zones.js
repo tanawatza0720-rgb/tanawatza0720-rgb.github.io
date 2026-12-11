@@ -302,7 +302,7 @@
     fillPoly(c, [P(0.5, 1.7, 17), P(1.36, 1.7, 17), P(1.36, 1.7, 23), P(0.5, 1.7, 23)], C.acc);
   }
   R.draw.office = function (ctx, o) {
-    const G = FC.G, clock = G.S.town.clock, pal = (o.v || 0) % 2, big = G.officeBig && G.officeBig();
+    const G = FC.G, clock = G.S.town.clock, pal = (o.v || 0) % 2, big = G.officeBig && G.officeBig(o);
     const e = big ? R.sprite('officebig|' + pal, [-104, -238, 230, 106], (c) => officeArt(c, pal, true))
       : R.sprite('office|' + pal, [-104, -178, 170, 106], (c) => officeArt(c, pal));
     const a = iso(o.x, o.y);
@@ -318,7 +318,7 @@
   };
   R.boundsFor.office = (o) => {
     const l = P(o.x, o.y + 2)[0], r = P(o.x + 2, o.y)[0];
-    return [l + 8, P(o.x + 0.6, o.y + 0.6, FC.G.officeBig && FC.G.officeBig() ? 232 : 172)[1], r, P(o.x + 2, o.y + 2)[1]];
+    return [l + 8, P(o.x + 0.6, o.y + 0.6, FC.G.officeBig && FC.G.officeBig(o) ? 232 : 172)[1], r, P(o.x + 2, o.y + 2)[1]];
   };
 
   // =========================================================
