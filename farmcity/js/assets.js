@@ -102,7 +102,10 @@
     // (0.18.4) กลุ่ม E อารมณ์ + F บริการ/เหตุการณ์ (Gemini)
     'happy okay sad angry health sick safety clean theft fire water power baby osm apor people trash sun ' +
     // (0.18.5) กลุ่ม G ปุ่ม + H อาคาร (Gemini) → ครบทุกไอคอนในเกมแล้ว
-    'barn board shop market gear sound mute cloud device hall house lot plot mill textile shophouse condo rock').split(' ');
+    'barn board shop market gear sound mute cloud device hall house lot plot mill textile shophouse condo rock ' +
+    // (0.45) ไอคอนของใหม่ตั้งแต่ 0.20 ที่เคยเป็นรูปวาดด้วยโค้ด (Canva · คำสั่งใน studio/canva_icons/prompts.txt)
+    'trophy news seafood fishery port ship chat coffee electric highway office mall stadium amusement university airport ' +
+    'citytower dis_flood dis_storm dis_drought dis_locust dis_smog').split(' ');
   A.iconIds = ICON_IDS;
   A.icons = new Map();
   A.icon = (id) => A.icons.get(id) || null;
