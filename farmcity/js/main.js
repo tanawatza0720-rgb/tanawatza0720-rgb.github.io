@@ -185,7 +185,7 @@
       const n = G.size(o.type);
       const cand = [];
       for (let i = 0; i < n; i++) cand.push([o.x + i, o.y + n], [o.x + n, o.y + i], [o.x + i, o.y - 1], [o.x - 1, o.y + i]);
-      const q = cand.find(([x, y]) => G.isPath(x, y) && !near(x, y));
+      const q = cand.find(([x, y]) => G.isPath(x, y) && !near(x, y) && !(G.isLamp && [-2, -1, 0, 1, 2].some((i) => [-2, -1, 0, 1, 2].some((j) => G.isLamp(x + i, y + j))))); // (0.35) ถนนที่มีไฟกิ่งแล้วไม่ต้องมีเสาไฟหน้าบ้าน
       if (q) { taken.add(q[0] + ',' + q[1]); out.push(q); }
     });
     lampCache = out;
@@ -266,6 +266,11 @@
     const lamps = lampTiles();
     const lampOn = G.darkness() > 0.3;
     lamps.forEach((q) => { const c = R.iso(q[0] + 0.5, q[1] + 0.5); if (vis(c[0], c[1], 60)) list.push({ d: (q[0] + q[1]) * 10 + 2, lamp: q }); });
+    // (0.35) ไฟกิ่งของการไฟฟ้า (บนถนนลาดยาง)
+    if (S.lamps && S.lamps.tiles.length) {
+      const lit = new Set(G.litLamps().map(([x, y]) => x + ',' + y));
+      S.lamps.tiles.forEach((q) => { const c = R.iso(q[0] + 0.5, q[1] + 0.5); if (vis(c[0], c[1], 80)) list.push({ d: (q[0] + q[1]) * 10 + 1.5, slamp: q, lit: lit.has(q[0] + ',' + q[1]) }); });
+    }
     list.sort((a, b) => a.d - b.d);
     drawn = new Map();
     list.forEach((it) => {
@@ -273,6 +278,7 @@
       if (it.car) { R.drawTruck(ctx, it.car, t); return; }
       if (it.sea) { it.sea(ctx); return; }
       if (it.lamp) { R.drawLamp(ctx, it.lamp[0], it.lamp[1], t, lampOn); return; }
+      if (it.slamp) { R.drawStreetLamp(ctx, it.slamp[0], it.slamp[1], t, it.lit && lampOn); return; }
       if (it.fb) { FC.W.drawFence(ctx, it.fb, false); return; }
       if (it.ff) { FC.W.drawFence(ctx, it.ff, true); return; }
       if (it.pb) { R.drawDike(ctx, it.pb, false); return; }

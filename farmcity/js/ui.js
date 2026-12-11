@@ -82,7 +82,8 @@
       if (r.tour) UI.toastQ(`นักท่องเที่ยวมาเที่ยวเมืองเรา จ่ายค่าเที่ยว +${fmt(r.tour)} เหรียญ`); // (0.27)
       if (r.ins) UI.toastQ(`เบี้ยประกันภัยเมือง -${fmt(r.ins)} เหรียญ`); // (0.28)
       if (r.welfare && r.welfare.total) UI.toastQ(`สวัสดิการรัฐเมื่อวาน -${fmt(r.welfare.total)} เหรียญ (${welfareParts(r.welfare)})`); // (0.34)
-      r.events.forEach((ev) => UI.toastQ(ev.text, ev.k === 'leave' || ev.k === 'welfareoff' ? 'warn' : ''));
+      if (r.roads && (r.roads.upkeep || r.roads.bill)) UI.toastQ([r.roads.upkeep ? `ค่าซ่อมถนนลาดยาง -${fmt(r.roads.upkeep)}` : '', r.roads.bill ? `ค่าไฟไฟถนน -${fmt(r.roads.bill)}` : ''].filter(Boolean).join(' · ') + ' เหรียญ'); // (0.35)
+      r.events.forEach((ev) => UI.toastQ(ev.text, ev.k === 'leave' || ev.k === 'welfareoff' || ev.k === 'roaddecay' || ev.k === 'lampdark' ? 'warn' : ''));
       if (r.protest) UI.toastQ('ชาวเมืองประท้วงหน้าศาลาว่าการ! แตะศาลาว่าการเพื่อดูว่าเขาไม่พอใจเรื่องอะไร', 'warn');
       if (r.cloth && r.cloth.want - r.cloth.sold >= 2) UI.toastQ(`เมื่อวานมีคนไปซื้อเสื้อผ้า ${r.cloth.want} คน ได้แค่ ${r.cloth.sold} คน`, 'warn');
       if (r.protest) FC.A.err(); else FC.A.coin();
@@ -659,13 +660,27 @@
           : !st.crew ? '<br>ยังไม่มีคนงาน (รอคนมาสมัคร)'
           : st.cur ? `<br>กำลังลาดยาง ${Math.floor(st.cur.p * 100)}% · ทำงาน 7 โมงเช้า ถึง 5 โมงเย็นครึ่ง`
           : '<br>คนงานพักอยู่ ทำงาน 7 โมงเช้า ถึง 5 โมงเย็นครึ่ง') +
-        `<br>ใช้ไปแล้ว ${fmt(st.spent)} เหรียญ · บ้านติดถนนลาดยาง ${G.pavedScore()}% (ความสุข +${G.pavedBonus()})`;
+        `<br>ใช้ไปแล้ว ${fmt(st.spent)} เหรียญ · บ้านติดถนนลาดยาง ${G.pavedScore()}% (ความสุข +${G.pavedBonus()})` +
+        (G.pavedCount() ? `<br>ค่าซ่อมถนนลาดยางวันละ ${fmt(G.pavedCount() * D.road.upkeep)} เหรียญ (ช่องละ ${D.road.upkeep}) · เงินไม่พอ ถนนจะชำรุดกลับเป็นถนนดิน` : ''); // (0.35)
+    }
+    if (o.type === 'electric') { // (0.35) ไฟถนน
+      const st = G.lampStat(), LT = D.lights;
+      lines = `ติดไฟถนนแล้ว ${st.n} ต้น (สว่าง ${st.lit}) · ต้นละ ${LT.cost} เหรียญ` +
+        (!G.pavedCount() ? '<br><b>ยังไม่มีถนนลาดยาง</b> ต้องสร้างกรมทางหลวงลาดยางถนนก่อน'
+          : st.off ? '<br><b>หยุดติดไฟอยู่</b>'
+          : st.broke ? '<br><b class="sicktxt">เงินไม่พอ</b> รอเงินครบ ' + LT.cost + ' เหรียญ'
+          : !st.crew ? '<br>ยังไม่มีช่าง (รอคนมาสมัคร)'
+          : st.cur ? `<br>กำลังตั้งเสาไฟ ${Math.floor(st.cur.p * 100)}% · ทำงาน 7 โมงเช้า ถึง 5 โมงเย็นครึ่ง`
+          : !st.room ? '<br><b>ติดครบทุกถนนลาดยางแล้ว</b> (ลาดยางถนนเพิ่ม ช่างจะไปติดให้)'
+          : '<br>ช่างพักอยู่ ทำงาน 7 โมงเช้า ถึง 5 โมงเย็นครึ่ง') +
+        (st.unpaid ? '<br><b class="sicktxt">ค้างค่าไฟ</b> ไฟถนนดับ 1 วัน' : st.n > st.lit ? `<br><b class="sicktxt">ไฟจากโรงไฟฟ้าไม่พอ</b> ไฟถนนดับ ${st.n - st.lit} ต้น (10 ต้นใช้ 1 หน่วย)` : '') +
+        `<br>ค่าไฟไฟถนนวันละ ${fmt(st.bill)} เหรียญ · บ้านที่ถนนหน้าบ้านสว่าง ${G.lightScore()}% (ความสุข +${G.lightBonus()} · ขโมยน้อยลง · เที่ยวดึกขึ้น)`;
     }
     if (D.power.out[o.type]) {
       // (0.16) โรงไฟฟ้า: บอกกำลังผลิตของโรงนี้ และไฟทั้งเมือง
       const st = G.powerStats();
       lines = `ผลิตไฟ ${D.power.out[o.type]} หน่วย (พอสำหรับบ้าน ${D.power.out[o.type]} หลัง)${o.type === 'solar' ? ' · มีแบตเตอรี่ใช้กลางคืน' : o.type === 'gasplant' ? ' · มีควัน บ้านใกล้ ๆ ไม่ชอบ' : ''}` +
-        `<br>ทั้งเมือง: ผลิต ${st.made} ใช้ ${st.need} หน่วย${st.made < st.need ? ' <b>ไฟไม่พอ</b>' : ''} · บ้านมีไฟ ${st.litHomes}/${st.homes} หลัง`;
+        `<br>ทั้งเมือง: ผลิต ${st.made} ใช้ ${st.need} หน่วย${st.made < st.need ? ' <b>ไฟไม่พอ</b>' : ''} · บ้านมีไฟ ${st.litHomes}/${st.homes} หลัง${st.lamps ? ` · ไฟถนน ${st.litLamps}/${st.lamps} ต้น` : ''}`;
       if (!G.powerOn()) lines += `<br>ความสุขเรื่องไฟฟ้าเริ่มนับที่เลเวล ${D.power.level}`;
     }
     if (o.type === 'school') lines += ` · เด็กในวงได้ไปโรงเรียน ${G.residents().filter((q) => q.kid && q.school === o.id).length} คน`;
@@ -682,7 +697,8 @@
       : `<br>สึกหรอ ${G.wearOf(o)}%${G.wearOf(o) >= D.disaster.wear.warnAt ? ' ใกล้ทรุดโทรม ซ่อมบำรุงได้' : ''}`;
     const bb = R.bounds(o);
     // (0.33) กรมทางหลวง: ปุ่มหยุด/ลาดยางต่อ
-    const pv = o.type === 'highway' && G.paveStat().total ? `<button class="btn ${G.paveStat().off ? 'green' : 'ghost'} sm" data-pave="1">${G.paveStat().off ? 'ลาดยางต่อ' : 'หยุดลาดยาง'}</button>` : '';
+    const pv = o.type === 'highway' && G.paveStat().total ? `<button class="btn ${G.paveStat().off ? 'green' : 'ghost'} sm" data-pave="1">${G.paveStat().off ? 'ลาดยางต่อ' : 'หยุดลาดยาง'}</button>`
+      : o.type === 'electric' && G.pavedCount() ? `<button class="btn ${G.lampStat().off ? 'green' : 'ghost'} sm" data-lamp="1">${G.lampStat().off ? 'ติดไฟต่อ' : 'หยุดติดไฟ'}</button>` : ''; // (0.35)
     let acts = actsHtml(o);
     if (pv) acts = acts ? acts.replace('<div class="acts">', '<div class="acts">' + pv) : `<div class="acts">${pv}</div>`;
     showBubble({ kind: 'obj', o, ax: c[0], ay: bb ? bb[1] + 8 : c[1] - (n > 1 ? 118 : 70) },
@@ -690,6 +706,8 @@
     wireActs(o, D.jobs[o.type] ? ' (คนทำงานจะตกงาน ไม่ได้เงินคืน)' : null);
     const pb = $('bubble').querySelector('[data-pave]');
     if (pb) pb.onclick = () => { FC.A.click(); G.setPaving(G.paveStat().off); UI.openServiceTip(o); };
+    const lb = $('bubble').querySelector('[data-lamp]');
+    if (lb) lb.onclick = () => { FC.A.click(); G.setLamping(G.lampStat().off); UI.openServiceTip(o); };
   };
 
   // =============================================================
@@ -1790,7 +1808,7 @@
   function powerLine() {
     const st = G.powerStats();
     if (!st.plants) return `<small class="flive">ยังไม่มีโรงไฟฟ้า บ้าน ${st.homes} หลังไม่มีไฟใช้ · ร้านค้า > บริการรัฐ</small>`;
-    return `<small class="flive">ผลิตไฟ ${st.made} หน่วย ใช้ ${st.need} หน่วย${st.made < st.need ? ' (ไม่พอ!)' : ''} · บ้านมีไฟ ${st.litHomes}/${st.homes} หลัง${st.factories ? ` · โรงงานมีไฟ ${st.litFactories}/${st.factories} แห่ง` : ''}${st.offices ? ` · ออฟฟิศมีไฟ ${st.litOffices}/${st.offices} แห่ง` : ''}</small>`;
+    return `<small class="flive">ผลิตไฟ ${st.made} หน่วย ใช้ ${st.need} หน่วย${st.made < st.need ? ' (ไม่พอ!)' : ''} · บ้านมีไฟ ${st.litHomes}/${st.homes} หลัง${st.factories ? ` · โรงงานมีไฟ ${st.litFactories}/${st.factories} แห่ง` : ''}${st.offices ? ` · ออฟฟิศมีไฟ ${st.litOffices}/${st.offices} แห่ง` : ''}${st.lamps ? ` · ไฟถนนสว่าง ${st.litLamps}/${st.lamps} ต้น (ใช้ ${st.lampUnits} หน่วย)` : ''}</small>`;
   }
   UI.powerLine = powerLine;
   // เครื่องนุ่งห่ม: ใครมีเสื้อผ้าใหม่ เสื้อผ้าในตลาด โรงทอผ้า
@@ -1983,7 +2001,13 @@
      if (gname === 'ชีวิตดี' && G.services('highway').length) {
        const sv = f.paved || 0;
        h += `<div class="fac"><div class="fhead"><b>ถนนลาดยางหน้าบ้าน</b><small>โบนัส: บ้านที่ติดถนนลาดยาง</small><span class="fval ${sv ? 'good' : 'mid'}">+${f.pavedBonus || 0}</span></div>` +
-         `<div class="fbar"><div class="good" style="width:${sv}%"></div></div><small class="flive">บ้านติดถนนลาดยาง ${sv}% · ฝุ่นน้อยลง ป่วยน้อยลง</small></div>`;
+         `<div class="fbar"><div class="good" style="width:${sv}%"></div></div><small class="flive">บ้านติดถนนลาดยาง ${sv}% · ฝุ่นน้อยลง ป่วยน้อยลง · ค่าซ่อมวันละ ${fmt(G.pavedCount() * D.road.upkeep)}</small></div>`;
+     }
+     // (0.35) ไฟถนนสว่างตอนกลางคืน
+     if (gname === 'ชีวิตดี' && G.services('electric').length) {
+       const sv = f.light || 0, ls = G.lampStat();
+       h += `<div class="fac"><div class="fhead"><b>ไฟถนนสว่าง</b><small>โบนัส: ถนนหน้าบ้านมีไฟกิ่งที่สว่าง</small><span class="fval ${sv ? 'good' : 'mid'}">+${f.lightBonus || 0}</span></div>` +
+         `<div class="fbar"><div class="good" style="width:${sv}%"></div></div><small class="flive">บ้านที่ถนนสว่าง ${sv}% · ไฟถนน ${ls.lit}/${ls.n} ต้น · ขโมยน้อยลง เที่ยวดึกขึ้น เมืองสวยขึ้น</small></div>`;
      }
      h += '</div>';
     });
@@ -2031,7 +2055,7 @@
       const r = t.report;
       const ec = r.econ;
       const econLine = ec ? ` · ค่าครองชีพ ${Math.round(ec.cpi * 100)}% ของปกติ` + (ec.farmers ? ` · ชาวนากำไรเฉลี่ย ${ec.avgProfit >= 0 ? '+' : ''}${Math.round(ec.avgProfit)}` : '') + (ec.upkeep ? ` · ค่าดูแล -${ec.upkeep}` : '') : '';
-      h += `<div class="sub">สรุปเมื่อวาน (วันที่ ${r.day})</div><div class="card report">${r.gdp ? `GDP ${fmt(r.gdp.v)} (${gdpPct(r.gdp.g)}) +${r.gdp.xp} XP · ` : ''}ขายอาหารได้ ${r.sold}/${r.demand} ชิ้น${r.cloth ? ` · เสื้อผ้า ${r.cloth.sold}/${r.cloth.want} ชุด` : ''} · ภาษี ${r.protest ? 'ไม่ได้ (ประท้วง)' : '+' + r.tax}${econLine}${r.sick ? ' · ป่วยหยุดงาน ' + r.sick + ' คน' : ''}${r.svc ? ' · ค่าดูแลบริการรัฐ -' + r.svc : ''}${r.welfare && r.welfare.total ? ' · สวัสดิการรัฐ -' + fmt(r.welfare.total) + ' (' + welfareParts(r.welfare) + ')' : ''}` +
+      h += `<div class="sub">สรุปเมื่อวาน (วันที่ ${r.day})</div><div class="card report">${r.gdp ? `GDP ${fmt(r.gdp.v)} (${gdpPct(r.gdp.g)}) +${r.gdp.xp} XP · ` : ''}ขายอาหารได้ ${r.sold}/${r.demand} ชิ้น${r.cloth ? ` · เสื้อผ้า ${r.cloth.sold}/${r.cloth.want} ชุด` : ''} · ภาษี ${r.protest ? 'ไม่ได้ (ประท้วง)' : '+' + r.tax}${econLine}${r.sick ? ' · ป่วยหยุดงาน ' + r.sick + ' คน' : ''}${r.svc ? ' · ค่าดูแลบริการรัฐ -' + r.svc : ''}${r.welfare && r.welfare.total ? ' · สวัสดิการรัฐ -' + fmt(r.welfare.total) + ' (' + welfareParts(r.welfare) + ')' : ''}${r.roads && r.roads.upkeep ? ' · ค่าซ่อมถนน -' + fmt(r.roads.upkeep) : ''}${r.roads && r.roads.bill ? ' · ค่าไฟไฟถนน -' + fmt(r.roads.bill) : ''}` +
         (r.events.length ? '<ul>' + r.events.map((e) => `<li>${e.text}</li>`).join('') + '</ul>' : '') + '</div>';
     }
     body.innerHTML = h;

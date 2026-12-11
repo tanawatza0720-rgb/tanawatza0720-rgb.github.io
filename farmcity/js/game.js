@@ -7,7 +7,7 @@
   const G = (FC.G = {});
   let S = null;
   let occ = [];
-  let pathSet = new Set(), pavedSet = new Set(); // (0.33) pavedSet = ช่องถนนที่ลาดยางแล้ว
+  let pathSet = new Set(), pavedSet = new Set(), lampSet = new Set(); // (0.33) pavedSet = ช่องถนนที่ลาดยางแล้ว · (0.35) lampSet = ช่องที่มีเสาไฟถนน
   let dirty = false;
   let lastSave = 0;
   const listeners = {};
@@ -24,7 +24,7 @@
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  const SIZES = { highway: 2, barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2, office: 2, mall: 2, stadium: 2, amusement: 2, university: 2, airport: 2, citytower: 2, reservoir: 2, agrilab: 2 };
+  const SIZES = { electric: 2, highway: 2, barn: 2, hall: 2, market: 2, coop: 2, mill: 2, hospital: 2, waterplant: 2, police: 2, firestation: 2, recycle: 2, school: 2, college: 2, park: 2, temple: 2, football: 2, textile: 2, condo: 2, solar: 2, gasplant: 2, hydro: 2, fishery: 2, port: 2, office: 2, mall: 2, stadium: 2, amusement: 2, university: 2, airport: 2, citytower: 2, reservoir: 2, agrilab: 2 };
   G.size = (type) => SIZES[type] || 1;
   G.isPath = (x, y) => pathSet.has(x + ',' + y);
   G.inMap = (x, y) => x >= 0 && y >= 0 && x < D.MAP_W && y < D.MAP_H;
@@ -258,6 +258,9 @@
     // (0.33) ถนนลาดยาง: เก็บเฉพาะช่องที่ยังเป็นถนนอยู่ (รื้อถนน/ลานหินแล้ว ยางหายไปด้วย)
     if (S.pave) S.pave.tiles = S.pave.tiles.filter(([x, y]) => pathSet.has(x + ',' + y) && !plazaSet.has(x + ',' + y));
     pavedSet = new Set(((S.pave && S.pave.tiles) || []).map(([x, y]) => x + ',' + y));
+    // (0.35) ไฟถนนอยู่ได้เฉพาะบนถนนลาดยาง (ถนนชำรุด/รื้อ = เสาไฟหายไปด้วย)
+    if (S.lamps) S.lamps.tiles = S.lamps.tiles.filter(([x, y]) => pavedSet.has(x + ',' + y));
+    lampSet = new Set(((S.lamps && S.lamps.tiles) || []).map(([x, y]) => x + ',' + y));
     occ = new Array(D.MAP_W * D.MAP_H).fill(null);
     S.objects.forEach((o) => {
       const n = G.size(o.type);
@@ -272,6 +275,7 @@
   //   noRoad = กลุ่มช่องว่างในโซนที่ยังไม่มีถนนไปถึง (ไว้วาดป้ายเตือน)
   let netSet = new Set(), farmNet = new Set(), penNet = new Set(), noRoad = [];
   const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
   // ถนนที่ต่อกันถึงช่องรอบศาลาว่าการ/ตลาด (pset = ชุดถนนที่จะคิด ใช้จำลองตอนรื้อถนนได้)
   function netFrom(pset) {
     const net = new Set();
@@ -1503,7 +1507,7 @@
   }
   let pwCache = null, pwKey = '';
   function powerGrid() {
-    const key = S.objects.length + ':' + S.nextId + ':' + S.citizens.length + ':' + Math.floor(T().clock / 3);
+    const key = S.objects.length + ':' + S.nextId + ':' + S.citizens.length + ':' + Math.floor(T().clock / 3) + ':' + (S.lamps ? S.lamps.tiles.length + (S.lamps.unpaid ? 'u' : '') : 0);
     if (pwCache && pwKey === key && pwCache.S === S) return pwCache;
     pwKey = key;
     const plants = G.plants(), made = plants.reduce((a, o) => a + G.plantOut(o), 0);
@@ -1522,7 +1526,14 @@
     let left = made, need = 0;
     const on = new Set();
     users.forEach(([o, u]) => { need += u; if (u <= left) { left -= u; on.add(o.id); } });
-    pwCache = { S, made, need, left, on, users: users.map((q) => q[0]) };
+    // (0.35) ไฟถนน: ใช้ไฟหลังบ้าน/โรงงาน (ไฟไม่พอ ไฟถนนดับก่อน · ต้นที่ติดก่อนสว่างก่อน) · ค้างค่าไฟ = ดับทั้งเมือง
+    const nl = S.lamps ? S.lamps.tiles.length : 0;
+    let lampsOn = 0;
+    if (nl && G.powerOn()) {
+      need += Math.ceil(nl / D.lights.perUnit);
+      if (!S.lamps.unpaid) { lampsOn = Math.min(nl, Math.floor(left + 1e-9) * D.lights.perUnit); left -= Math.ceil(lampsOn / D.lights.perUnit); }
+    }
+    pwCache = { S, made, need, left, on, users: users.map((q) => q[0]), lampsOn, litSet: null };
     return pwCache;
   }
   G.powerGrid = powerGrid;
@@ -1552,7 +1563,8 @@
     const off = g.users.filter((o) => o.type === 'office'); // (0.26)
     return { made: g.made, need: g.need, plants: G.plants().length, homes: homes.length, litHomes: homes.filter((o) => g.on.has(o.id)).length,
       factories: fac.length, litFactories: fac.filter((o) => g.on.has(o.id)).length, offices: off.length, litOffices: off.filter((o) => g.on.has(o.id)).length,
-      building: G.plants(true).length - G.plants().length };
+      building: G.plants(true).length - G.plants().length,
+      lamps: S.lamps ? S.lamps.tiles.length : 0, litLamps: g.lampsOn || 0, lampUnits: S.lamps ? Math.ceil(S.lamps.tiles.length / D.lights.perUnit) : 0 }; // (0.35) ไฟถนน
   };
 
   // =============================================================
@@ -1572,7 +1584,7 @@
   // ดึกแล้ว ชาวเมืองกลับบ้านนอน (คืนงานวัดอยู่เที่ยวได้นานกว่า)
   G.bedtime = function (p) {
     if (p === undefined) p = G.dayFrac();
-    return p >= (G.festivalToday && G.festivalToday() ? DN.festEnd : DN.sleep);
+    return p >= (G.festivalToday && G.festivalToday() ? DN.festEnd : DN.sleep + (lampSet.size ? D.lights.late * G.lightScore() / 100 : 0)); // (0.35) ถนนสว่าง เที่ยวได้ดึกขึ้น
   };
   // เวลาบนนาฬิกา เช่น "07:30"
   G.clockHour = function (p) {
@@ -1698,7 +1710,7 @@
     const js = G.jobStats();
     const share = js.adults ? js.jobless / js.adults : 0;
     const p0 = SC.theft + SC.jobless * share + (t.H < TC.complainAt ? SC.unhappy : 0);
-    const robbed = shuffle(liveHouses().filter((h) => Math.random() < p0 * G.policeGuard(h.x, h.y) * (G.powerOn() && G.hasPower(h) ? D.power.theft : 1))).slice(0, 2);
+    const robbed = shuffle(liveHouses().filter((h) => Math.random() < p0 * G.policeGuard(h.x, h.y) * (G.powerOn() && G.hasPower(h) ? D.power.theft : 1) * (G.nearLight(h) ? D.lights.theft : 1))).slice(0, 2); // (0.35) ถนนหน้าบ้านสว่าง ขโมยน้อยลง
     robbed.forEach((h) => t.crimes.push({ day: t.day, h: h.id }));
     // ขโมยเข้าตลาด: ของที่ผู้เล่นวางขายหายไปนิดหน่อย
     let stolen = 0;
@@ -2477,6 +2489,7 @@
       if (o.type === 'tree' && o.wild) return;
       pts += TC.beautyPoints[o.type] || 0;
     });
+    if (lampSet.size) pts += (powerGrid().lampsOn || 0) * D.lights.beauty; // (0.35) ไฟถนนสว่าง เมืองสวยขึ้น
     const base = Math.min(100, Math.round((pts / Math.max(1, pop) / TC.beautyPerCitizen) * 100));
     // ควันโรงสีทำให้บ้านใกล้ ๆ ไม่น่าอยู่
     const houses = S.objects.filter((o) => o.type === 'house' && !o.abandoned).length;
@@ -2526,7 +2539,9 @@
     const pavedBonus = G.pavedBonus(); // (0.33) บ้านติดถนนลาดยาง
     if (pavedBonus) target = Math.min(100, target + pavedBonus);
     if (wfb.happy) target = Math.min(100, target + wfb.happy); // (0.34) สวัสดิการรัฐ
-    return Object.assign(v, { cpi: ec.cpi, target, shops: G.shopsScore(), shopsBonus, towerBonus, paved: G.pavedScore(), pavedBonus, welfare: wfb });
+    const lightBonus = G.lightBonus(); // (0.35) ถนนสว่างตอนกลางคืน
+    if (lightBonus) target = Math.min(100, target + lightBonus);
+    return Object.assign(v, { cpi: ec.cpi, target, shops: G.shopsScore(), shopsBonus, towerBonus, paved: G.pavedScore(), pavedBonus, welfare: wfb, light: G.lightScore(), lightBonus });
   };
   // เรื่องที่ชาวเมืองไม่พอใจที่สุด
   G.worstFactor = function (f) {
@@ -2922,8 +2937,11 @@
     const ins = G.disOn() && disS().ins ? G.insPremium() : 0; // (0.28) เบี้ยประกันภัยเมือง
     if (ins) { S.coins = Math.max(0, S.coins - ins); disS().spent = (disS().spent || 0) + ins; }
     t.taxDue = (t.taxDue || 0) + tax; // ภาษีรออยู่ที่ศาลาว่าการ ให้ผู้เล่นแตะเก็บ
+    const roads = roadsEndDay(); // (0.35) ค่าซ่อมถนนลาดยาง + ค่าไฟไฟถนน
     const welfare = welfareEndDay(); // (0.34) สวัสดิการรัฐ
     const events = [];
+    if (roads && roads.decayed) events.push({ k: 'roaddecay', text: `งบซ่อมถนนไม่พอ ถนนลาดยางชำรุดกลับเป็นถนนดิน ${roads.decayed} ช่อง (ค่าซ่อมวันละ ${roads.tiles * RD.upkeep} เหรียญ)` });
+    if (roads && roads.dark) events.push({ k: 'lampdark', text: 'เงินไม่พอจ่ายค่าไฟไฟถนน การไฟฟ้าตัดไฟถนนไว้ 1 วัน' });
     if (welfare && welfare.off.length) events.push({ k: 'welfareoff', text: `เงินในคลังไม่พอจ่ายสวัสดิการ หยุด${welfare.off.map((k) => WNAME[k]).join(' ')}ไว้ก่อน เปิดใหม่ได้ที่ศาลาว่าการ` });
 
     // เศรษฐกิจดี: ชาวเมืองสร้างบ้านเอง (0.15: บางครอบครัวสร้างตึกแถวเปิดร้านในโซนพาณิชย์ · ไม่มีที่ก็เข้าคอนโด)
@@ -3020,6 +3038,7 @@
 
     t.report = { day: t.day, sold: t.sold, demand: t.buys.length, tax, workers, sick: js.sick, svc, H: t.H, protest, events, f, econ: er, gdp, tour: er.tour || 0, ins };
     if (welfare) t.report.welfare = welfare;
+    if (roads) t.report.roads = roads;
     if (G.clothOn()) t.report.cloth = { sold: t.clothSold || 0, want: (t.cbuys || []).length, stock: G.clothStock() };
     t.day++;
     t.time = 0;
@@ -3048,6 +3067,7 @@
     fireTick();
     portTick(); // (0.25) เรือสินค้า
     paveTick(dt); // (0.33) กรมทางหลวงลาดยางถนน
+    lampTick(dt); // (0.35) การไฟฟ้าติดไฟถนน
     S.objects.forEach((o) => {
       if ((o.type === 'house' || o.type === 'mill' || o.type === 'textile' || o.type === 'condo' || o.type === 'office') && o.b && t.clock >= o.b) {
         if (o.type === 'condo') { o.b = 0; emit('built', { o, moved: condoOpen(o) }); return; }
@@ -3153,6 +3173,119 @@
     return hs.length ? Math.round((100 * hs.filter(G.nextToPaved).length) / hs.length) : 0;
   };
   G.pavedBonus = () => Math.round((RD.bonus * G.pavedScore()) / 100);
+
+  // =============================================================
+  //  ไฟถนน (0.35): การไฟฟ้าส่งช่างติดเสาไฟกิ่งสีส้มบนถนนลาดยางทีละต้น เรียงตามถนนจากศาลาว่าการ (ห่างเสาอื่นอย่างน้อย 3 ช่อง)
+  //  S.lamps = { tiles: [[x, y]] ต้นที่ติดแล้ว (เรียงตามที่ติด), cur: { x, y, p }, off, broke, n, spent, unpaid: ค้างค่าไฟ (ดับทั้งเมือง 1 วัน) }
+  //  ไฟถนนใช้ไฟจากโรงไฟฟ้า (powerGrid → lampsOn) · รัฐจ่ายค่าไฟต้นที่สว่างตอนจบวัน
+  // =============================================================
+  const LT = D.lights;
+  function lampS() { if (!S.lamps) S.lamps = { tiles: [], cur: null, off: false, n: 0, spent: 0 }; return S.lamps; }
+  G.isLamp = (x, y) => lampSet.has(x + ',' + y);
+  G.lampCount = () => lampSet.size;
+  G.lampCrew = () => { const o = G.services('electric')[0]; return o ? G.workersAt(o).filter((c) => !G.isSick(c)).length : 0; };
+  // ห่างเสาอื่นอย่างน้อย 3 ช่อง (บนถนนตรง = ทุก 3 ช่อง)
+  const lampRoom = (x, y) => { if (!pavedSet.has(x + ',' + y)) return false; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (lampSet.has((x + i) + ',' + (y + j))) return false; return true; };
+  G.lampOrder = () => paveOrder().filter(([x, y]) => pavedSet.has(x + ',' + y));
+  // ต้นที่สว่างอยู่ (ไฟจากโรงไฟฟ้าพอ + ไม่ค้างค่าไฟ)
+  G.litLamps = function () {
+    if (!S.lamps || !S.lamps.tiles.length) return [];
+    return S.lamps.tiles.slice(0, powerGrid().lampsOn || 0);
+  };
+  function litSet() {
+    const g = powerGrid();
+    if (!g.litSet) g.litSet = new Set(G.litLamps().map(([x, y]) => x + ',' + y));
+    return g.litSet;
+  }
+  // ถนนหน้าบ้านสว่างไหม (มีไฟถนนที่สว่างห่างจากตัวบ้านไม่เกิน LT.radius ช่อง)
+  G.nearLight = function (o) {
+    if (!o || o.x === undefined || !lampSet.size) return false;
+    const ls = litSet();
+    if (!ls.size) return false;
+    const n = G.size(o.type), r = LT.radius;
+    for (let x = o.x - r; x < o.x + n + r; x++) for (let y = o.y - r; y < o.y + n + r; y++) if (ls.has(x + ',' + y)) return true;
+    return false;
+  };
+  G.lightScore = function () {
+    if (!lampSet.size) return 0;
+    const g = powerGrid();
+    if (g.lightScore !== undefined) return g.lightScore;
+    const hs = liveHouses();
+    return (g.lightScore = hs.length ? Math.round((100 * hs.filter(G.nearLight).length) / hs.length) : 0);
+  };
+  G.lightBonus = () => Math.round((LT.bonus * G.lightScore()) / 100);
+  G.lampStat = function () {
+    const ls = lampS(), room = G.lampOrder().filter(([x, y]) => lampRoom(x, y)).length;
+    return { n: ls.tiles.length, lit: (powerGrid().lampsOn || 0), room, cur: ls.cur, off: !!ls.off, broke: !!ls.broke, unpaid: !!ls.unpaid, spent: ls.spent || 0, crew: G.lampCrew(), bill: (powerGrid().lampsOn || 0) * LT.bill };
+  };
+  G.setLamping = function (on) { lampS().off = !on; emit('lamp', { k: on ? 'on' : 'off' }); };
+  function lampTick(dt) {
+    if (!S.lamps && !G.services('electric').length) return;
+    const ls = lampS();
+    if (ls.cur && !pavedSet.has(ls.cur.x + ',' + ls.cur.y)) ls.cur = null; // ถนนตรงนั้นชำรุด/โดนรื้อ
+    if (ls.off) return;
+    const crew = G.lampCrew();
+    const f = T().time / D.DAY_LEN;
+    if (!crew || f < RD.work[0] || f >= RD.work[1]) return;
+    if (!ls.cur) {
+      const nx = G.lampOrder().find(([x, y]) => lampRoom(x, y));
+      if (!nx) return;
+      if (S.coins < LT.cost) { ls.broke = true; return; }
+      S.coins -= LT.cost;
+      ls.spent = (ls.spent || 0) + LT.cost;
+      ls.broke = false;
+      ls.cur = { x: nx[0], y: nx[1], p: 0 };
+      dirty = true;
+      emit('lamp', { k: 'start', x: nx[0], y: nx[1] });
+    }
+    ls.cur.p += (dt * crew * LT.perWorker) / (D.DAY_LEN * (RD.work[1] - RD.work[0]));
+    if (ls.cur.p >= 1) {
+      const c = ls.cur;
+      ls.cur = null;
+      if (lampRoom(c.x, c.y)) { ls.tiles.push([c.x, c.y]); lampSet.add(c.x + ',' + c.y); ls.n = (ls.n || 0) + 1; }
+      dirty = true;
+      emit('lamp', { k: 'done', x: c.x, y: c.y });
+    }
+  }
+  G.lampsNow = function (cells) { // ทดสอบ: ติดไฟทันที (ไม่หักเงิน)
+    const ls = lampS();
+    cells.forEach(([x, y]) => { if (lampRoom(x, y)) { ls.tiles.push([x, y]); lampSet.add(x + ',' + y); } });
+    pwCache = null;
+    emit('lamp', { k: 'done' });
+  };
+  // จบวัน (0.35): ค่าซ่อมถนนลาดยาง + ค่าไฟไฟถนน · จ่ายไม่ครบ = ถนนชำรุดบางช่อง / ไฟถนนดับ 1 วัน
+  function roadsEndDay() {
+    const np = pavedSet.size, nl = S.lamps ? S.lamps.tiles.length : 0;
+    if (!np && !nl) return null;
+    const t = T(), out = { tiles: np, upkeep: 0, decayed: 0, lit: 0, bill: 0, dark: false };
+    if (np) {
+      const want = np * RD.upkeep, have = S.coins + (t.taxDue || 0);
+      const paidTiles = Math.min(np, Math.floor(have / RD.upkeep));
+      wfPay(paidTiles * RD.upkeep);
+      out.upkeep = paidTiles * RD.upkeep;
+      const unpaid = np - paidTiles;
+      if (unpaid > 0) {
+        const k = Math.max(1, Math.round(unpaid * RD.decay));
+        S.pave.tiles.splice(Math.max(0, S.pave.tiles.length - k), k); // ช่องที่ลาดยางทีหลังชำรุดก่อน
+        out.decayed = Math.min(k, np);
+        rebuild();
+        emit('road', { decayed: out.decayed });
+      }
+      if (want > out.upkeep) out.short = want - out.upkeep;
+    }
+    if (S.lamps) {
+      const lit = powerGrid().lampsOn || 0;
+      out.lit = lit;
+      if (S.lamps.unpaid) S.lamps.unpaid = false; // ดับมาแล้ว 1 วัน (ไม่มีค่าไฟ) → พรุ่งนี้ลองใหม่
+      else if (lit) {
+        if (wfPay(lit * LT.bill)) out.bill = lit * LT.bill;
+        else { S.lamps.unpaid = true; out.dark = true; }
+      }
+      pwCache = null;
+    }
+    return out;
+  }
+  G.roadsEndDay = roadsEndDay; // ใช้ทดสอบ
 
   // =============================================================
   //  ท่าเรือ (0.25)

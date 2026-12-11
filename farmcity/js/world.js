@@ -479,7 +479,15 @@
   const workHours = () => { const f = FC.G.S.town.time / FC.D.DAY_LEN, w = FC.D.road.work; return f >= w[0] && f < w[1]; };
   const along = (x, y) => (FC.G.isPath(x - 1, y) || FC.G.isPath(x + 1, y) ? 0 : 1); // ถนนช่องนี้วิ่งตามแกน x (0) หรือ y (1)
   RW.cur = () => { const ps = FC.G.S.pave; return ps && ps.cur && !ps.off ? ps.cur : null; };
+  RW.lampCur = () => { const ls = FC.G.S.lamps; return ls && ls.cur && !ls.off ? ls.cur : null; }; // (0.35) ช่างกำลังตั้งเสาไฟ
+  const cones = (ctx, pts) => pts.forEach(([gx, gy]) => {
+    const q = P(gx, gy, 0);
+    fillPoly(ctx, [[q[0] - 2.6, q[1]], [q[0] + 2.6, q[1]], [q[0], q[1] - 8]], '#ff7a1a');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(q[0] - 1.4, q[1] - 4.6, 2.8, 1.3);
+  });
   RW.ground = function (ctx, t) {
+    const lc = RW.lampCur();
+    if (lc) { const [bx, by] = R.streetLampBase(lc.x, lc.y); cones(ctx, [[bx + 0.3, by + 0.04], [bx + 0.04, by + 0.3], [bx - 0.04, by + 0.04]]); }
     const cur = RW.cur();
     if (!cur) return;
     const p = Math.max(0.04, Math.min(1, cur.p)), x = cur.x, y = cur.y, ax = along(x, y);
@@ -498,6 +506,7 @@
     });
   };
   const ROAD_MAN = { work: 1, job: 'highway', id: 2, face: 3 };
+  const ELEC_MAN = { work: 1, job: 'electric', id: 4, face: 6 };
   function drawRoller(ctx, gx, gy, r, t) {
     const a3 = R.asset('roller|' + r);
     const w = P(gx, gy, 0);
@@ -515,7 +524,13 @@
     bx(gx - h[0] * 0.12, gy - h[1] * 0.12, 0.14, 0.16, 9, 16, '#f6f2e8', '#ddd6c6', '#ff7a1a');
   }
   RW.items = function (t) {
-    const out = [], cur = RW.cur();
+    const out = [], cur = RW.cur(), lc = RW.lampCur();
+    if (lc && workHours()) { // (0.35) เสาไฟค่อย ๆ ตั้งขึ้น + ช่างการไฟฟ้ายืนข้างเสา
+      const rise = Math.max(0.15, Math.min(1, lc.p * 1.25)), x = lc.x, y = lc.y;
+      out.push({ d: (x + y) * 10 + 1.5, gx: x + 0.1, gy: y + 0.1, sea: (ctx) => R.drawStreetLamp(ctx, x, y, t, false, rise >= 1 ? undefined : rise) });
+      const [bx, by] = R.streetLampBase(x, y), wx = bx + 0.22, wy = by + 0.22;
+      out.push({ d: (wx + wy - 1) * 10 + 6, gx: wx, gy: wy, sea: (ctx) => R.drawVillager(ctx, { gx: wx, gy: wy, face: 6, seed: 0.61, moving: false, working: true, c: ELEC_MAN, shirt: '#6b3fa0' }, t) });
+    }
     if (!cur || !workHours()) return out;
     const x = cur.x, y = cur.y, ax = along(x, y), p = Math.max(0.1, Math.min(1, cur.p));
     // รถบดวิ่งกลับไปกลับมาบนส่วนที่ปูแล้ว

@@ -137,6 +137,31 @@
     circle(ctx, tp[0] + 5.5, tp[1] + 3, 1.7, lit ? '#fff3c0' : '#d9dfe2');
   };
   R.lampHead = (x, y) => { const [gx, gy] = R.lampSpot(x, y); const tp = P(gx, gy, LAMP_H); return [tp[0] + 5.5, tp[1] + 4]; };
+  // (0.35) ไฟกิ่งสีส้มของการไฟฟ้า (บนถนนลาดยาง): เสาสูงที่มุมหลังของช่อง กิ่งโค้งยื่นเข้ากลางถนน โคมโซเดียม
+  //   rise = 0–1 ตอนช่างกำลังตั้งเสา (ยังไม่มีกิ่ง/โคม)
+  const SL_H = 46;
+  // เสาตั้งที่ขอบถนนด้านหลัง กิ่งยื่นตั้งฉากกับแนวถนนเข้าไปกลางถนน (ถนนแนว x → เสาที่ขอบ −y · ถนนแนว y → เสาที่ขอบ −x)
+  const slAxis = (x, y) => (FC.G.isPath(x - 1, y) || FC.G.isPath(x + 1, y) || !(FC.G.isPath(x, y - 1) || FC.G.isPath(x, y + 1)) ? 0 : 1);
+  const slBase = (x, y) => (slAxis(x, y) ? [x + 0.06, y + 0.5] : [x + 0.5, y + 0.06]);
+  const slTip = (x, y) => (slAxis(x, y) ? [x + 0.46, y + 0.5] : [x + 0.5, y + 0.46]);
+  R.streetLampHead = (x, y) => { const [gx, gy] = slTip(x, y); return P(gx, gy, SL_H - 4); };
+  R.streetLampBase = slBase;
+  R.drawStreetLamp = function (ctx, x, y, t, lit, rise) {
+    const [gx, gy] = slBase(x, y), h = SL_H * (rise === undefined ? 1 : Math.max(0.15, rise));
+    const b = P(gx, gy, 0), tp = P(gx, gy, h);
+    ell(ctx, b[0], b[1], 3.6, 1.6, 0, 'rgba(0,0,0,.2)');
+    ctx.fillStyle = '#9aa3a8'; ctx.fillRect(b[0] - 2.2, b[1] - 3, 4.4, 3); // ฐานคอนกรีต
+    ctx.strokeStyle = '#6f797e'; ctx.lineWidth = 2.4; line(ctx, b, tp);
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 0.7; line(ctx, [b[0] - 0.7, b[1]], [tp[0] - 0.7, tp[1]]);
+    if (rise !== undefined && rise < 1) return;
+    const [tx, ty] = slTip(x, y), a = P(tx, ty, SL_H - 2);
+    ctx.strokeStyle = '#6f797e'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(tp[0], tp[1]); ctx.quadraticCurveTo(tp[0] + (a[0] - tp[0]) * 0.35, tp[1] - 7, a[0], a[1]); ctx.stroke();
+    // โคม: ฝาครอบเทาเข้ม + หน้าโคมสีส้ม (กลางวันสีครีม)
+    rrect(ctx, a[0] - 5, a[1] - 1.5, 10, 3.6, 1.8); ctx.fillStyle = '#4b555b'; ctx.fill();
+    ell(ctx, a[0], a[1] + 2.6, 4, 1.5, 0, lit ? '#ffb347' : '#efe6d2');
+  };
+
 
   // ---------------------------------------------------------
   //  กลางคืน
@@ -243,6 +268,16 @@
       const f = P(car.gx + dx * 0.42, car.gy + dy * 0.42, 9);
       put(white, f[0], f[1], 16, 0.75 * lights);
     });
+    // (0.35) ไฟกิ่งสีส้มของการไฟฟ้า
+    if (G.litLamps) {
+      const sodium = glow('sodium', '255,150,45');
+      G.litLamps().forEach(([x, y]) => {
+        const h = R.streetLampHead(x, y);
+        put(sodium, h[0], h[1], 26, 0.9 * lights);
+        const g = P(x + 0.5, y + 0.5, 0);
+        put(sodium, g[0], g[1], 50, 0.42 * lights);
+      });
+    }
     (lamps || []).forEach(([x, y]) => {
       const h = R.lampHead(x, y);
       put(white, h[0], h[1], 34, 0.75 * lights);

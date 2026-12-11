@@ -7,7 +7,7 @@ window.FC = window.FC || {};
 (function () {
   const D = {};
 
-  D.VERSION = '0.34.0';
+  D.VERSION = '0.35.0';
   D.SAVE_KEY = 'farmcity_save_v4';
   D.OLD_SAVE_KEY = 'farmcity_save_v3'; // เซฟจากเวอร์ชัน 0.4 (เกาะเล็ก) จะถูกย้ายมาเกาะใหม่ให้อัตโนมัติ
 
@@ -140,6 +140,7 @@ window.FC = window.FC || {};
     { id: 'school', cat: 'บริการรัฐ', name: 'โรงเรียน', desc: 'เด็กในวงรอบได้ไปโรงเรียน (+การศึกษา) โตขึ้นมีความรู้ ได้งานดี จ่ายภาษีมากขึ้น · ครู 3 คน · ค่าดูแล 4/วัน · ต้องติดถนน', basePrice: 400, growth: 1.8, level: 4 },
     { id: 'college', cat: 'บริการรัฐ', name: 'วิทยาลัย', desc: 'ผู้ใหญ่ทั้งเมืองได้เรียนต่อ ทุกคนมีความรู้ จ่ายภาษีมากขึ้น · อาจารย์ 4 คน · ค่าดูแล 8/วัน · ต้องติดถนน', basePrice: 900, growth: 2, level: 7, max: 1 },
     { id: 'highway', cat: 'บริการรัฐ', name: 'กรมทางหลวง', desc: 'คนงานทยอยลาดยางถนนดินทั้งเมืองให้เอง เริ่มจากแถวศาลาว่าการ ช่องละ 20 เหรียญ (หยุดได้) · บ้านติดถนนลาดยางมีความสุขขึ้น ฝุ่นน้อยลง · ตึกแถวชั้น 3 คอนโด ออฟฟิศสูง ต้องติดถนนลาดยาง · คนงาน 4 คน · ต้องติดถนน · ค่าดูแล 5/วัน', basePrice: 1000, growth: 1, level: 8, max: 1 }, // (0.33) D.road
+    { id: 'electric', cat: 'บริการรัฐ', name: 'การไฟฟ้า', desc: 'ช่างไฟฟ้าทยอยติดเสาไฟกิ่งสีส้มบนถนนลาดยางให้เอง ต้นละ 50 เหรียญ (หยุดได้) · กลางคืนถนนสว่าง ขโมยน้อยลง ชาวเมืองมีความสุข เที่ยวกลางคืนได้นานขึ้น เมืองสวยขึ้น · ไฟถนนใช้ไฟจากโรงไฟฟ้า (10 ต้นต่อ 1 หน่วย) รัฐจ่ายค่าไฟต้นละ 1/วัน · ช่าง 4 คน · ต้องติดถนน · ค่าดูแล 5/วัน', basePrice: 1500, growth: 1, level: 9, max: 1 }, // (0.35) D.lights
     // (0.16) ไฟฟ้า: กำลังไฟ 1 หน่วย = บ้าน 1 หลัง (ดู D.power)
     { id: 'turbine', cat: 'บริการรัฐ', name: 'กังหันลม', desc: 'ผลิตไฟ 6 หน่วย ไม่มีควัน · ต้องอยู่ใกล้ทะเล (ห่างไม่เกิน 2 ช่อง) และติดถนน · ค่าดูแล 1/วัน', basePrice: 150, growth: 1.35, level: 6 },
     { id: 'solar', cat: 'บริการรัฐ', name: 'โซลาร์ฟาร์ม', desc: 'ผลิตไฟ 10 หน่วย สะอาด ไม่มีควัน มีแบตเตอรี่เก็บไฟไว้ใช้กลางคืน · ใช้ที่ 2×2 ติดถนน · ค่าดูแล 1/วัน', basePrice: 260, growth: 1.4, level: 6 },
@@ -177,7 +178,7 @@ window.FC = window.FC || {};
   // (0.23.1) ส่งแล้ว/ทิ้งแล้ว คนใหม่มาสั่งหลังสุ่ม 60–180 วินาที (เดิม 20 วินาทีตายตัว) กันปั๊มเงินจากคำสั่งซื้อ
   D.orders = { slots: 3, refillMin: 60, refillMax: 180, coinBonus: 1.5, xpBonus: 0.5 };
   D.treeRemoveCost = 10;
-  D.removeCost = { highway: 0, fishery: 0, port: 0, tree: 10, bush: 5, rock: 15, flowers: 0, bench: 0, hedge: 0, plot: 0, priceboard: 0, coop: 0, mill: 0, clinic: 0, hospital: 0, watertower: 0, waterplant: 0, policebox: 0, police: 0, firestation: 0, trashbank: 0, recycle: 0, trash: 3, school: 0, college: 0, playground: 0, park: 0, temple: 0, football: 0, textile: 0, field: 0, house: 0, well: 0, pen: 0, turbine: 0, solar: 0, gasplant: 0, hydro: 0, mall: 0, stadium: 0, amusement: 0, university: 0, airport: 0, citytower: 0, pump: 0, weather: 0, reservoir: 0, agrilab: 0 };
+  D.removeCost = { electric: 0, highway: 0, fishery: 0, port: 0, tree: 10, bush: 5, rock: 15, flowers: 0, bench: 0, hedge: 0, plot: 0, priceboard: 0, coop: 0, mill: 0, clinic: 0, hospital: 0, watertower: 0, waterplant: 0, policebox: 0, police: 0, firestation: 0, trashbank: 0, recycle: 0, trash: 3, school: 0, college: 0, playground: 0, park: 0, temple: 0, football: 0, textile: 0, field: 0, house: 0, well: 0, pen: 0, turbine: 0, solar: 0, gasplant: 0, hydro: 0, mall: 0, stadium: 0, amusement: 0, university: 0, airport: 0, citytower: 0, pump: 0, weather: 0, reservoir: 0, agrilab: 0 };
   // (0.14) house: 0 = รื้อได้ฟรีเฉพาะบ้านร้าง · บ้านที่มีคนอยู่ ที่นาที่มีเจ้าของ โรงสี โรงทอผ้า ต้องเวนคืน (D.expro)
 
   // ---------- ชาวนา (ชาวเมืองปลูกเอง) ----------
@@ -223,6 +224,7 @@ window.FC = window.FC || {};
     // (0.28) รับมือภัย
     weather: { slots: 2, name: 'นักอุตุนิยมวิทยา', place: 'สถานีอุตุนิยมวิทยา' },
     highway: { slots: 4, name: 'คนงานกรมทางหลวง', place: 'กรมทางหลวง' }, // (0.33) ลาดยางถนน
+    electric: { slots: 4, name: 'ช่างการไฟฟ้า', place: 'การไฟฟ้า' }, // (0.35) ติดไฟถนน
     reservoir: { slots: 2, name: 'เจ้าหน้าที่อ่างเก็บน้ำ', place: 'อ่างเก็บน้ำ' },
     agrilab: { slots: 4, name: 'นักวิจัยการเกษตร', place: 'ศูนย์วิจัยการเกษตร' },
     office: { slots: 6, name: 'พนักงานออฟฟิศ', place: 'อาคารสำนักงาน' }, // (0.26) นักลงทุนสร้างในโซนพาณิชย์ (D.office)
@@ -301,6 +303,7 @@ window.FC = window.FC || {};
     pump:        { radius: 9, upkeep: 2 },
     weather:     { radius: 99, upkeep: 3 },
     highway:     { radius: 99, upkeep: 5 }, // (0.33)
+    electric:    { radius: 99, upkeep: 5 }, // (0.35)
     reservoir:   { radius: 99, upkeep: 3 },
     agrilab:     { radius: 99, upkeep: 4 },
   };
@@ -470,6 +473,21 @@ window.FC = window.FC || {};
     work: [0.04, 0.58], // ทำงานช่วงไหนของวัน (7 โมงเช้า ถึงราว 5 โมงครึ่ง)
     bonus: 4,          // ความสุขเพิ่มสูงสุด (ทุกบ้านติดถนนลาดยาง)
     smog: 0.5,         // ฝุ่น PM2.5: บ้านติดถนนลาดยาง โอกาสป่วยเหลือเท่านี้
+    upkeep: 1,         // (0.35) ค่าซ่อมถนนลาดยาง ต่อช่องต่อวัน (จ่ายตอนจบวัน · คลังไม่พอหักภาษีที่รอเก็บ)
+    decay: 0.1,        // (0.35) จ่ายไม่ครบ: ช่องที่ไม่ได้ซ่อม ชำรุดกลับเป็นถนนดินวันละเท่านี้ (อย่างน้อย 1 ช่อง · ช่องที่ลาดยางทีหลังก่อน)
+  };
+  // (0.35) ไฟถนน: การไฟฟ้าส่งช่างติดเสาไฟกิ่งสีส้มบนถนนลาดยาง (ไม่ติดชิดกัน · เริ่มจากแถวศาลาว่าการ)
+  D.lights = {
+    level: 9,
+    cost: 50,          // ค่าติดต่อต้น (หักตอนเริ่มติด)
+    perWorker: 3,      // ต้นต่อวันต่อช่างหนึ่งคน (ช่าง 4 คน = วันละ 12 ต้น)
+    perUnit: 10,       // ไฟถนนกี่ต้นใช้ไฟ 1 หน่วย (ไฟไม่พอ: บ้านได้ไฟก่อน ไฟถนนดับ)
+    bill: 1,           // ค่าไฟที่รัฐจ่าย ต่อต้นที่สว่าง ต่อวัน
+    radius: 2,         // บ้านที่อยู่ห่างไฟถนนที่สว่างไม่เกินกี่ช่อง นับว่า "ถนนหน้าบ้านสว่าง"
+    theft: 0.6,        // บ้านที่ถนนสว่าง โอกาสโดนขโมยเหลือเท่านี้
+    bonus: 3,          // ความสุขเพิ่มสูงสุด (ทุกบ้านถนนสว่าง)
+    late: 0.06,        // ชาวเมืองกลับบ้านนอนช้าลงสูงสุดเท่านี้ (สัดส่วนของวัน · ตามบ้านที่ถนนสว่าง)
+    beauty: 0.5,       // คะแนนความสวยต่อต้นที่สว่าง
   };
 
   // (0.26) อาคารสำนักงาน: นักลงทุนสร้างในโซนพาณิชย์ (ที่ 2×2 ติดถนน) เมื่อเมืองใหญ่และมีคนว่างงาน
