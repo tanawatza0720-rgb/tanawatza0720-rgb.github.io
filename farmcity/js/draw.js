@@ -475,20 +475,24 @@
       c.restore();
     });
   }
+  const CROP_FRAME = [0, 1, 2, 3, 4, 4]; // ช่วงโต 6 ช่วง → ภาพ 3D 5 ภาพ
   R.drawCrops = function (ctx, f, info, t, pop) {
     if (!f.crop) return;
     const ready = info.state === 'ready';
     const bucket = ready ? 6 : Math.min(5, Math.floor(info.p * 6));
     const g = ready ? 1 : (bucket + 0.6) / 6;
     const variant = f.id % 3;
-    const e = R.sprite('crop|' + f.crop + '|' + bucket + '|' + variant, [-56, -78, 56, 56], (c) => cropArt(c, f.crop, g, ready, variant));
+    // (0.42) ภาพ 3D: 6 ภาพต่อชนิด (0–4 กำลังโต · 5 พร้อมเก็บ) × 2 แบบ · ฐานต้นยกขึ้น 6 px ให้ตรงสันร่องดิน
+    const e3 = FC.ASSETS && FC.ASSETS.crop ? FC.ASSETS.crop(f.crop, ready ? 5 : CROP_FRAME[bucket], f.id % 2) : null;
+    const e = e3 ? null : R.sprite('crop|' + f.crop + '|' + bucket + '|' + variant, [-56, -78, 56, 56], (c) => cropArt(c, f.crop, g, ready, variant));
     const a = iso(f.x, f.y);
-    const sw = Math.sin(t * 1.9 + f.id * 1.7) * (ready ? 0.05 : 0.025);
+    const sw = Math.sin(t * 1.9 + f.id * 1.7) * (ready ? 0.05 : 0.025) * (e3 ? 0.6 : 1);
     ctx.save();
     ctx.translate(a[0], a[1] + TH / 2);
     if (pop > 0) { const k = 1 + Math.sin(pop * Math.PI) * 0.22; ctx.scale(k, k); }
     ctx.transform(1, 0, sw, 1, 0, 0);
-    ctx.drawImage(e.cv, e.x0, e.y0 - TH / 2, e.w, e.h);
+    if (e3) ctx.drawImage(e3.img, e3.sx, e3.sy, e3.sw, e3.sh, e3.x0, e3.y0 - TH / 2 - 6, e3.w, e3.h);
+    else ctx.drawImage(e.cv, e.x0, e.y0 - TH / 2, e.w, e.h);
     ctx.restore();
     if (ready) {
       const ph = (t * 0.6 + hash(f.id, 11)) % 1;

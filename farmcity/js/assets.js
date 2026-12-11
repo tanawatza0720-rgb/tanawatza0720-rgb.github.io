@@ -45,6 +45,27 @@
     return { img: aniImg, sx: f[0], sy: f[1], sw: f[2], sh: f[3], x0: f[4], y0: f[5], w: f[2] / man.s, h: f[3] / man.s };
   };
 
+  // (0.42) พืชในแปลง 3D: แผ่นภาพรายชนิด (assets/crops/<ชนิด>.webp) โหลดตอนต้องวาดชนิดนั้นครั้งแรก · ระหว่างรอใช้ภาพ 2D เดิม
+  const cropImg = {};
+  // คืน { img, sx, sy, sw, sh, x0, y0, w, h } (พิกเซลโลกจากมุมบนของช่อง · ฐานต้นที่ความสูง 0) หรือ null
+  A.crop = function (crop, frame, v) {
+    const man = window.FC_CROPS;
+    if (!man || !man.c || !man.c[crop]) return null;
+    let st = cropImg[crop];
+    if (!st) {
+      st = cropImg[crop] = { img: null };
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => { st.img = img; };
+      img.onerror = () => { st.bad = true; };
+      img.src = 'assets/crops/' + crop + '.webp?v=' + man.v;
+    }
+    if (!st.img) return null;
+    const f = man.c[crop][frame + '|' + v];
+    if (!f) return null;
+    return { img: st.img, sx: f[0], sy: f[1], sw: f[2], sh: f[3], x0: f[4], y0: f[5], w: f[2] / man.s, h: f[3] / man.s };
+  };
+
   // (0.17.5–0.18.5) ไอคอนวาดใหม่ด้วย Canva AI / Gemini (assets/icons/ui/<id>.webp) ใช้แทนไอคอนที่วาดด้วยโค้ด · ครบ 104 รูปตั้งแต่ 0.18.5 (รูปวาดด้วยโค้ดยังอยู่ ใช้ตอนโหลดรูปไม่ได้)
   // เพิ่มไอคอนใหม่: วางไฟล์ชื่อเดียวกับ id ไอคอน แล้วเติมชื่อในรายการนี้ · เปลี่ยนภาพแล้วเพิ่มเลข ICON_V
   const ICON_V = '1';
