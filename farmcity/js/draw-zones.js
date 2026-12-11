@@ -238,9 +238,11 @@
     if (o.b && !o.open && !ab) return base(ctx, o, t, opt); // กำลังสร้างครั้งแรก: นั่งร้านแบบบ้าน
     const doorX = G.isPath(o.x + 1, o.y) && !G.isPath(o.x, o.y + 1);
     const k = shopKind(o), pal = k.pal || 0;
-    const key = 'shop|' + k.id + '|' + lvl + '|' + (doorX ? 1 : 0); // (0.41) ภาพแยกตามชนิดร้าน
+    // (0.41) ภาพแยกตามชนิดร้าน · (0.44) แต่ละชนิดมี 2 แบบตึก (k.f) เลือกจาก o.v · T ใช้คีย์เดิม
+    const forms = k.f || ['T'], fm = forms[(o.v || 0) % forms.length];
+    const key = 'shop|' + k.id + '|' + (fm === 'T' ? '' : fm + '|') + lvl + '|' + (doorX ? 1 : 0);
     let e = R.sprite(key, [-56, -100, 100, 62], (c) => shopArt(c, pal, lvl));
-    if (ab) e = darkOf(e, key);
+    if (ab) e = darkOf(e, key + (e.asset ? '' : '|2d')); // ภาพ 3D ยังไม่มา (โหลดตอนใช้) อย่าจำภาพมืดแบบ 2D แทน
     const a = iso(o.x, o.y);
     R.blit(ctx, e, a[0], a[1]);
     if (ab) {

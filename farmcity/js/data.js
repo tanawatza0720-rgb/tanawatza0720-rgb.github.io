@@ -7,7 +7,7 @@ window.FC = window.FC || {};
 (function () {
   const D = {};
 
-  D.VERSION = '0.43.0';
+  D.VERSION = '0.44.0';
   D.SAVE_KEY = 'farmcity_save_v4';
   D.OLD_SAVE_KEY = 'farmcity_save_v3'; // เซฟจากเวอร์ชัน 0.4 (เกาะเล็ก) จะถูกย้ายมาเกาะใหม่ให้อัตโนมัติ
 
@@ -447,12 +447,19 @@ window.FC = window.FC || {};
     expro: 1.3,      // เวนคืนตึกแถวแพงกว่าบ้านธรรมดา (เสียร้านด้วย)
     bonus: 4,        // ความสุขเพิ่มสูงสุด (ทุกบ้านมีร้านใกล้ ๆ) ไม่มีร้านก็ไม่ลด
     kinds: [
-      { id: 'rice', name: 'ร้านข้าวแกง', sign: 'ข้าวแกง', pal: 0, sc: '#b8392f' },
-      { id: 'grocery', name: 'ร้านชำ', sign: 'ร้านชำ', pal: 1, sc: '#2f66ad' },
-      { id: 'coffee', name: 'ร้านกาแฟ', sign: 'กาแฟ', pal: 2, sc: '#2f6b45' },
-      { id: 'barber', name: 'ร้านตัดผม', sign: 'ตัดผม', pal: 0, sc: '#2b4f8f' },
-      { id: 'pharmacy', name: 'ร้านขายยา', sign: 'ขายยา', pal: 1, sc: '#1f8a4c' },
-      { id: 'repair', name: 'ร้านซ่อมรถ', sign: 'ซ่อมรถ', pal: 2, sc: '#c0601a' },
+      { id: 'rice', name: 'ร้านข้าวแกง', sign: 'ข้าวแกง', pal: 0, sc: '#b8392f', f: ['T', 'W'] },
+      { id: 'grocery', name: 'ร้านชำ', sign: 'ร้านชำ', pal: 1, sc: '#2f66ad', f: ['T', 'M'] },
+      { id: 'coffee', name: 'ร้านกาแฟ', sign: 'กาแฟ', pal: 2, sc: '#2f6b45', f: ['T', 'S'] },
+      { id: 'barber', name: 'ร้านตัดผม', sign: 'ตัดผม', pal: 0, sc: '#2b4f8f', f: ['T', 'S'] },
+      { id: 'pharmacy', name: 'ร้านขายยา', sign: 'ขายยา', pal: 1, sc: '#1f8a4c', f: ['T', 'M'] },
+      { id: 'repair', name: 'ร้านซ่อมรถ', sign: 'ซ่อมรถ', pal: 2, sc: '#c0601a', f: ['T', 'W'] },
+      // (0.44) ร้านชนิดใหม่ · f = แบบตึกที่ใช้ได้ (เลือกจาก o.v): T ตึกแถวปูน · S ชิโนโปรตุกีส · W ห้องแถวไม้ · M โมเดิร์น
+      { id: 'noodle', name: 'ร้านก๋วยเตี๋ยว', sign: 'ก๋วยเตี๋ยว', pal: 0, sc: '#b8392f', f: ['W', 'S'] },
+      { id: 'bakery', name: 'ร้านเบเกอรี่', sign: 'เบเกอรี่', pal: 2, sc: '#8a5a2b', f: ['S', 'M'] },
+      { id: 'florist', name: 'ร้านดอกไม้', sign: 'ดอกไม้', pal: 2, sc: '#c2185b', f: ['S', 'M'] },
+      { id: 'clothes', name: 'ร้านเสื้อผ้า', sign: 'เสื้อผ้า', pal: 1, sc: '#6a3fa0', f: ['M', 'S'] },
+      { id: 'phone', name: 'ร้านมือถือ', sign: 'มือถือ', pal: 1, sc: '#1f6fb8', f: ['M', 'T'] },
+      { id: 'gold', name: 'ร้านทอง', sign: 'ร้านทอง', pal: 0, sc: '#a8740a', f: ['S', 'T'] },
     ],
   };
   // (0.15) คอนโด: นักลงทุนสร้างในโซนบ้านเมื่อเลเวลสูงและที่อยู่ไม่พอ (ที่ 2×2 ติดถนน)

@@ -7,7 +7,28 @@
   const FC = (window.FC = window.FC || {});
   const A = (FC.ASSETS = { map: new Map(), loaded: 0, total: 0 });
 
-  A.get = (key) => A.map.get(key) || null;
+  // (0.44) ภาพบางชุด (man.lazy เช่น ตึกแถวทุกแบบ) ไม่โหลดตอนเปิดเกม: โหลดตอนเกมขอใช้ครั้งแรก ระหว่างรอวาดแบบ 2D ไปก่อน
+  let lazyKeys = null;
+  const LAZYING = new Set();
+  function addEntry(k, it, img, man) {
+    const b = it.b;
+    const e = { cv: img, x0: b[0], y0: b[1], w: b[2] - b[0], h: b[3] - b[1], asset: true };
+    if (it.m && it.mg) e.mk = unpackMask(it.m, it.mg, man.mc || 4);
+    A.map.set(k, e);
+  }
+  function lazyLoad(key) {
+    const man = window.FC_SPRITES;
+    if (!man || !man.lazy || LAZYING.has(key)) return;
+    if (!lazyKeys) lazyKeys = new Set(man.lazy);
+    if (!lazyKeys.has(key) || !man.items[key]) return;
+    LAZYING.add(key);
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => addEntry(key, man.items[key], img, man);
+    img.src = 'assets/sprites/' + man.items[key].f + '?v=' + man.v;
+  }
+  A.get = (key) => A.map.get(key) || (lazyLoad(key), null);
+  A.isLazy = (key) => { const man = window.FC_SPRITES; if (!man || !man.lazy) return false; if (!lazyKeys) lazyKeys = new Set(man.lazy); return lazyKeys.has(key); };
   // (0.37) ภาพแบบมีหิมะ (assets/sprites/snow/) ใช้กับของบนเกาะหิมะ · โหลดตอนใช้ครั้งแรก ระหว่างรอใช้ภาพปกติไปก่อน
   const SNOW = new Map(), SNOWING = new Set();
   let snowKeys = null;
@@ -99,7 +120,8 @@
   A.load = function (done) {
     const man = window.FC_SPRITES;
     if (!man || !man.items) { done(); return; }
-    const keys = Object.keys(man.items);
+    const lz = new Set(man.lazy || []);
+    const keys = Object.keys(man.items).filter((k) => !lz.has(k));
     A.total = keys.length + ICON_IDS.length;
     const scr = document.getElementById('loading');
     const bar = document.getElementById('loadFill');
@@ -124,10 +146,7 @@
       const img = new Image();
       img.decoding = 'async';
       img.onload = () => {
-        const b = it.b;
-        const e = { cv: img, x0: b[0], y0: b[1], w: b[2] - b[0], h: b[3] - b[1], asset: true };
-        if (it.m && it.mg) e.mk = unpackMask(it.m, it.mg, man.mc || 4);
-        A.map.set(k, e);
+        addEntry(k, it, img, man);
         step();
       };
       img.onerror = step;
