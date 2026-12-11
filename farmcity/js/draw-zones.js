@@ -277,11 +277,11 @@
       return;
     }
     R.blit(ctx, e, a[0], a[1]);
-    R.wallText(ctx, o.x + 0.95, o.y + 1.59, 25.8, 'คอนโด', 6.4, pal ? '#b5523f' : '#2f7f93', 30);
+    // (0.38) แบบ 1 ขาวตัดฟ้า / แบบ 2 เบจอิฐส้ม (Tripo) · ไม่ติดป้ายชื่อ
   };
   R.boundsFor.condo = (o) => {
     const l = P(o.x, o.y + 2)[0], r = P(o.x + 2, o.y)[0];
-    return [l + 10, P(o.x + 0.6, o.y + 0.6, 132)[1], r - 4, P(o.x + 2, o.y + 2)[1]];
+    return [l + 10, P(o.x + 0.8, o.y + 0.75, 150)[1], r - 4, P(o.x + 2, o.y + 2)[1]];
   };
 
   // =========================================================
@@ -314,11 +314,11 @@
       return;
     }
     R.blit(ctx, e, a[0], a[1]);
-    R.wallText(ctx, o.x + 0.93, o.y + 1.712, 20, 'ออฟฟิศ', 6, OFFICE_COL[pal].sign, 34);
+    // (0.38) โมเดล Tripo · ไม่ติดป้ายชื่อ
   };
   R.boundsFor.office = (o) => {
     const l = P(o.x, o.y + 2)[0], r = P(o.x + 2, o.y)[0];
-    return [l + 8, P(o.x + 0.6, o.y + 0.6, FC.G.officeBig && FC.G.officeBig(o) ? 232 : 172)[1], r, P(o.x + 2, o.y + 2)[1]];
+    return [l + 8, P(o.x + 0.9, o.y + 1.0, FC.G.officeBig && FC.G.officeBig(o) ? 205 : 170)[1], r, P(o.x + 2, o.y + 2)[1]];
   };
 
   // =========================================================

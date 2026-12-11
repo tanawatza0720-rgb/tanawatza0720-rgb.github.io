@@ -218,15 +218,9 @@
       return;
     }
     R.blit(ctx, e, a[0], a[1]);
-    // ป้ายชื่อเหนือประตู (เอียงตามผนังด้าน +y)
-    const sg = P(o.x + 0.75, o.y + 1.53, 38);
-    ctx.save();
-    ctx.translate(sg[0], sg[1]);
-    ctx.transform(1, 0.5, 0, 1, 0, 0);
-    text(ctx, 'โรงสี', 0, 0, '600 7.5px Mitr, sans-serif', '#8f3f2c', 30);
-    ctx.restore();
+    // (0.38) โมเดล Tripo ไม่ติดป้ายชื่อ (เจ้าของเกมบอกว่าไม่สวย)
     // ควันจากปล่อง
-    const top = P(o.x + 1.72, o.y + 0.42, 112);
+    const top = P(o.x + 0.17, o.y + 1.06, 80); // (0.38) ยอดปล่องอิฐของโมเดล Tripo
     for (let i = 0; i < 5; i++) {
       const ph = (t * 0.32 + i / 5 + (o.id % 7) * 0.13) % 1;
       const x = top[0] + ph * 22 + Math.sin(t * 1.3 + i * 2) * 3, y = top[1] - ph * 44;
@@ -237,7 +231,7 @@
   };
   R.boundsFor.mill = (o) => {
     const l = P(o.x, o.y + 2)[0], r = P(o.x + 2, o.y)[0];
-    return [l, P(o.x + 1.7, o.y + 0.4, 116)[1], r + 10, P(o.x + 2, o.y + 2)[1]];
+    return [l, P(o.x + 0.17, o.y + 1.06, 84)[1], r + 10, P(o.x + 2, o.y + 2)[1]];
   };
 
   // ---------------------------------------------------------

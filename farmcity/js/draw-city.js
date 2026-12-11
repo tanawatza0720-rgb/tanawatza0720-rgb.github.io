@@ -492,11 +492,11 @@
       return;
     }
     R.blit(ctx, e, a[0], a[1]);
-    wallText(ctx, o.x + 0.75, o.y + 1.125, 27.5, 'โรงทอผ้า', 6.4, '#3d64a8', 34);
+    // (0.38) โมเดล Tripo ไม่ติดป้ายชื่อ
   };
   R.boundsFor.textile = (o) => {
     const l = P(o.x, o.y + 2)[0], r = P(o.x + 2, o.y)[0];
-    return [l, P(o.x + 0.3, o.y + 0.3, 80)[1], r + 6, P(o.x + 2, o.y + 2)[1]];
+    return [l, P(o.x + 0.54, o.y + 0.55, 66)[1], r + 6, P(o.x + 2, o.y + 2)[1]];
   };
 
   // กองขยะ (มีแมลงวันบินวน)
